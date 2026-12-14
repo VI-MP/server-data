@@ -1,0 +1,46 @@
+# Keeps server.cfg and resources/ in step with the main repo's testdata/example (VI-MP/VI-MP, develop), where the
+# server's tests use them: every hour, and on demand (Actions > Sync > Run workflow). The new files must pass
+# tools/check.py; nothing is committed when they fail or when nothing changed.
+name: Sync
+on:
+  schedule:
+    - cron: "29 * * * *"
+  workflow_dispatch:
+  repository_dispatch:
+    types: [server-data-changed]
+concurrency: sync
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      SOURCE_REPO: VI-MP/VI-MP
+      SOURCE_REF: develop
+      SOURCE_DIR: testdata/example
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the main repo's folder
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SOURCE_REPO }}
+          ref: ${{ env.SOURCE_REF }}
+          path: .source
+          sparse-checkout: ${{ env.SOURCE_DIR }}
+          sparse-checkout-cone-mode: true
+      - name: Check it
+        run: python3 tools/check.py ".source/$SOURCE_DIR"
+      - name: Commit what changed
+        run: |
+          set -euo pipefail
+          src=".source/$SOURCE_DIR"
+          cp "$src/server.cfg" server.cfg
+          rsync -a --delete "$src/resources/" resources/
+          rev=$(git -C .source rev-parse --short HEAD)
+          rm -rf .source
+          git add -A server.cfg resources
+          if git diff --cached --quiet; then echo "already up to date"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: sync from $SOURCE_REPO@$SOURCE_REF ($rev) $SOURCE_DIR"
+          git push

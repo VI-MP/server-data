@@ -17,7 +17,8 @@ same from inside the client. When it ends, jumps are played your own way again.
 
 Styles (client `jump_mode` ways): 18 (default) `TASK_JUMP`, and the sender's height when no jump animation comes
 in 400 ms (16: in 150 ms; 17: a standing copy cleared first); 5 only the sender's height (the default before); 15 only `TASK_JUMP`; also 6 `TASK_CLIMB`, 9 `TASK_CLIMB`
-and the height, 8 `_TASK_JUMP_2` and the height.
+and the height, 8 `_TASK_JUMP_2` and the height. 19 and 20 are 18 with a standing copy held differently: 19 `TASK_STAND_STILL(2600)` given every 2 s
+(not endless), 20 no task, only a move blend ratio of 0 (`/jumptest 18 19 20` compares them).
 
 Unattended: `set jumptest_auto "18 5 15"` (and optionally `set jumptest_auto_wait 30`) in `server.cfg` starts the
 test by itself once a player and the bot have both been in that many seconds (once per server start).

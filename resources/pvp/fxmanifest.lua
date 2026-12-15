@@ -1,5 +1,6 @@
 fx_version 'cerulean'
 game 'common'
+version '1.0.1'
 lua54 'yes'
 description 'The players' PvP commands: /passive, /pvp and /team'
 

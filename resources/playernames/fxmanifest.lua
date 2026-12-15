@@ -1,5 +1,6 @@
 fx_version 'cerulean'
 game 'common'
+version '1.0.1'
 lua54 'yes'
 description 'Name tags over the other players, for every player'
 

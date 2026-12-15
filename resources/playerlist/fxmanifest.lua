@@ -1,6 +1,6 @@
 fx_version 'cerulean'
 game 'common'
-version '1.0.1'
+version '1.0.2'
 lua54 'yes'
 description 'The player list for every player'
 

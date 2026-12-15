@@ -40,7 +40,7 @@ own from) and `jumptest`; `jumptest` and `pma-test` are test resources for VI:MP
 
 ### Updating an older server.cfg
 
-Voice chat became the `voice` resource in the VI:MP release after 0.3.2 (before, it was always on). A `server.cfg` from before has
+Voice chat became the `voice` resource after VI:MP 0.3.3-beta.1 (until then it was always on). A `server.cfg` from before has
 no `ensure voice`, so its players would have no voice: add the line (and copy `resources/voice` if your folder
 lacks it). VI:MP's window does this once by itself for the `server\server.cfg` it hosts, unless that file already
 names `voice` (even as `#ensure voice`) or `pma-voice`.

@@ -1,6 +1,6 @@
 fx_version 'cerulean'
 game 'common'
-version '1.0.1'
+version '1.0.2'
 lua54 'yes'
 description 'Every other player on the minimap and the map, for every player'
 

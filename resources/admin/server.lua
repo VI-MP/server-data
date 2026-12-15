@@ -19,19 +19,24 @@ local function where(id)
 end
 
 -- A player by id, by name, or by the start of a name that only one has.
-local function find(text)
+local function find(text, require_unique)
     local id = tonumber(text)
     if id then
         id = math.tointeger(id)
         if id and GetPlayerName(id) then return id end
         return nil, ('no player %s'):format(text)
     end
-    local wanted, matches = text:lower(), {}
+    local wanted, matches, exact = text:lower(), {}, {}
     for _, p in ipairs(GetPlayers()) do
         local name = GetPlayerName(p):lower()
-        if name == wanted then return tonumber(p) end
+        if name == wanted then
+            if not require_unique then return tonumber(p) end
+            exact[#exact + 1] = tonumber(p)
+        end
         if name:sub(1, #wanted) == wanted then matches[#matches + 1] = tonumber(p) end
     end
+    if #exact == 1 then return exact[1] end
+    if #exact > 1 then return nil, ('more than one player is named %s; use an id'):format(text) end
     if #matches == 1 then return matches[1] end
     return nil, #matches == 0 and ('no player %s'):format(text) or ('more than one player starts with %s'):format(text)
 end
@@ -103,6 +108,32 @@ RegisterCommand('bring', function(src, args)
         print(('%s brought %s'):format(GetPlayerName(src), GetPlayerName(id)))
     end
 end, true)
+
+local function chat_moderation(src, args, muted)
+    if #args == 0 then return reply(src, muted and 'usage: /mute <id|name>' or 'usage: /unmute <id|name>') end
+    local id, why = find(table.concat(args, ' '), true)
+    if not id then return reply(src, why) end
+    local ok, err = VimpModeratePlayerChat(src, id, muted)
+    if not ok then return reply(src, err) end
+end
+
+local occupied = {}
+for _, command in ipairs(GetRegisteredCommands()) do
+    if command.name == 'mute' or command.name == 'unmute' then
+        occupied[#occupied + 1] = ('/%s (%s)'):format(command.name, command.resource)
+    end
+end
+if #occupied > 0 then
+    print(('chat moderation commands not registered: already in use: %s'):format(table.concat(occupied, ', ')))
+else
+    RegisterCommand('mute', function(src, args)
+        chat_moderation(src, args, true)
+    end, true)
+
+    RegisterCommand('unmute', function(src, args)
+        chat_moderation(src, args, false)
+    end, true)
+end
 
 RegisterCommand('announce', function(src, args)
     local text = table.concat(args, ' ')

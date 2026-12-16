@@ -13,6 +13,7 @@
 -- Each part gets OK or BAD by the limits below, and a summary per style and kind comes at the end of the run.
 
 local MIN_RISE = 0.25
+local MIN_RISE_ANIM = 0.15 -- with the jump animation the game's own jump plays: its height is the game's, not the bot's 0.55 m
 local AFTER_MS = 1500     -- watched after the bot's part ends (the copy is ~0.2 s behind, then settles)
 local JERK = 15.0         -- m/s2 sideways, speeds taken over 100 ms (a frame's position repeats now and then): more is a snap
 local LIMITS = { lat = 0.35, speedLo = 80, speedHi = 135, drift = 0.3, face = 25, over = 0.4 }
@@ -87,7 +88,7 @@ local function measure(s, kind, n, height, speed, line, dur)
     local me = PlayerPedId()
     local prev, prev2 = nil, nil -- { t, x, y, z }
     local win = {}
-    local trace, lastTrace = {}, -1000 -- every 100 ms: ms since the part began, along the line (m), sideways (m), heading
+    local trace, lastTrace = {}, -1000 -- every 100 ms: ms since the part began, along the line (m), sideways (m), heading, height (m)
     local t0 = GetGameTimer()
     local untilT = t0 + dur + AFTER_MS
     while GetGameTimer() < untilT do
@@ -150,7 +151,9 @@ local function measure(s, kind, n, height, speed, line, dur)
         if t - lastTrace >= 100 then
             lastTrace = t
             local rx, ry = c.x - fx, c.y - fy
-            trace[#trace + 1] = ('%d:%.2f/%.2f/%.0f'):format(t - t0, rx * ux + ry * uy, rx * uy - ry * ux, headingDeg(ped))
+            local a, l = rx * ux + ry * uy, rx * uy - ry * ux
+            if not moving then a, l = c.x - c0.x, c.y - c0.y end -- standing: east/north of where it stood
+            trace[#trace + 1] = ('%d:%.2f/%.2f/%.0f/%.2f'):format(t - t0, a, l, headingDeg(ped), c.z - c0.z)
         end
         prev2, prev = prev, cur
     end
@@ -175,7 +178,7 @@ local function measure(s, kind, n, height, speed, line, dur)
         bad[#bad + 1] = 'drift'
     end
     if jump then
-        if rise < MIN_RISE then bad[#bad + 1] = 'rise' end
+        if rise < (anim and MIN_RISE_ANIM or MIN_RISE) then bad[#bad + 1] = 'rise' end
         if not anim then bad[#bad + 1] = 'anim' end
     end
     if aim and (not face or face > LIMITS.face) then bad[#bad + 1] = 'face' end
@@ -190,7 +193,7 @@ local function measure(s, kind, n, height, speed, line, dur)
     if spd then r.speed, r.speedN = r.speed + spd, r.speedN + 1 end
     if drift > r.drift then r.drift = drift end
     if jump then
-        if rise >= MIN_RISE then r.pass = r.pass + 1 end
+        if rise >= (anim and MIN_RISE_ANIM or MIN_RISE) then r.pass = r.pass + 1 end
         if anim then r.anim = r.anim + 1 end
         r.rise = r.rise + rise
     end
@@ -217,7 +220,7 @@ RegisterNetEvent('jumptest:seg', function(kind, n, height, speed, line, dur)
 end)
 
 RegisterNetEvent('jumptest:done', function(why)
-    say('summary (OK = no snap, no stop, on its line, at speed, and for a jump: rose ' .. MIN_RISE .. ' m with the animation):')
+    say('summary (OK = no snap, no stop, on its line, at speed, and for a jump: the animation and rose ' .. MIN_RISE_ANIM .. ' m):')
     for _, s in ipairs(order) do
         local parts = {}
         for kind, r in pairs(results[s]) do
@@ -234,4 +237,71 @@ RegisterNetEvent('jumptest:done', function(why)
         say(('style %d: %s'):format(s, table.concat(parts, ' | ')))
     end
     results, order = {}, {}
+end)
+
+-- jt_probe (server console): TASK_JUMP on our own ped or the bot's copy, and which tasks come and go for 1.5 s.
+RegisterNetEvent('jumptest:probe', function(b, what, variant)
+    CreateThread(function()
+        local ped = PlayerPedId()
+        if what == 'copy' then
+            local p = GetPlayerFromServerId(b or -1)
+            ped = p ~= -1 and GetPlayerPed(p) or 0
+        end
+        if ped == 0 or not DoesEntityExist(ped) then return say('probe ' .. what .. ': no ped') end
+        local function sweep()
+            local t = {}
+            for i = 0, 599 do if truthy(GetIsTaskActive(ped, i)) then t[i] = true end end
+            return t
+        end
+        local function list(t)
+            local l = {}
+            for i = 0, 599 do if t[i] then l[#l + 1] = tostring(i) end end
+            return table.concat(l, ' ')
+        end
+        local prev = sweep()
+        say(('probe %s v%d: speed %.2f tasks %s'):format(what, variant, GetEntitySpeed(ped) or 0, list(prev)))
+        if variant == 1 then ClearPedTasks(ped, false, false) Wait(0) end
+        if variant == 2 then SetPedMoveRateOverride(ped, 1.0) end
+        if variant == 3 then ForcePedMotionState(ped, -1871534317, false, 0, false) Wait(0) end
+        if variant == 4 then
+            local h = math.rad(headingDeg(ped))
+            SetEntityVelocity(ped, -math.sin(h) * 1.2, math.cos(h) * 1.2, 0.0)
+            Wait(0)
+        end
+        if variant == 5 then TaskStandStill(ped, 1) Wait(0) end
+        local z0 = GetEntityCoords(ped, true, false).z
+        if variant == 10 then ForcePedMotionState(ped, -668482597, false, 0, false) Wait(0) end
+        if variant == 11 then ForcePedMotionState(ped, -530524, false, 0, false) Wait(0) end
+        if variant == 12 then SetPedDesiredMoveBlendRatio(ped, 1.0) end
+        if variant < 6 or (variant >= 10 and variant <= 13) then TaskJump(ped, false) end
+        if variant == 14 then TaskJump(ped, true) end
+        if variant == 8 or variant == 9 then
+            local h, c = math.rad(headingDeg(ped)), GetEntityCoords(ped, true, false)
+            local d = variant == 8 and 1.0 or 1.5
+            TaskJump2(ped, vector3(c.x - math.sin(h) * d, c.y + math.cos(h) * d, c.z + (variant == 9 and 0.6 or 0.0)), 0)
+        end
+        local long = variant == 7 and 25000 or 1500
+        local t0, anim, rise, changes, prevJ = GetGameTimer(), -1, 0.0, {}, false
+        while GetGameTimer() - t0 < long do
+            Wait(0)
+            local ms = GetGameTimer() - t0
+            if variant == 13 and ms < 300 then SetPedDesiredMoveBlendRatio(ped, 1.0) end
+            local j = truthy(IsPedJumping(ped)) or truthy(IsPedClimbing(ped))
+            if anim < 0 and j then anim = ms end
+            if variant == 7 and j ~= (prevJ or false) then changes[#changes + 1] = ms .. ':' .. (j and 'JUMPING' or 'landed') end
+            prevJ = j
+            rise = math.max(rise, GetEntityCoords(ped, true, false).z - z0)
+            local now = sweep()
+            local d = {}
+            for i = 0, 599 do
+                if now[i] and not prev[i] then d[#d + 1] = '+' .. i end
+                if prev[i] and not now[i] then d[#d + 1] = '-' .. i end
+            end
+            if #d > 0 then changes[#changes + 1] = ms .. ':' .. table.concat(d, ',') end
+            prev = now
+        end
+        print('[jumptest] probe full: ' .. table.concat(changes, ' '))
+        say(('probe %s v%d: jumping at %s ms, rose %.2f m; %s'):format(what, variant, anim >= 0 and tostring(anim) or 'never',
+            rise, table.concat(changes, ' ')))
+    end)
 end)

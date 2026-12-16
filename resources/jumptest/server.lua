@@ -177,3 +177,20 @@ RegisterCommand('jt_setr', function(src, args)
     SetConvarReplicated(args[1], v)
     print(('jt_setr: %s = "%s"'):format(args[1], v))
 end, true)
+
+-- From the server console: `jt_probe <self|copy> [variant]` makes the tester's own ped or the bot's copy jump with
+-- TASK_JUMP from the tester's client and logs which tasks come and go (GET_IS_TASK_ACTIVE 0-599) for 1.5 s.
+-- Variants (what comes first): 0 nothing, 1 CLEAR_PED_TASKS, 2 move rate 1, 3 FORCE_PED_MOTION_STATE idle,
+-- 4 a small push forward, 5 TASK_STAND_STILL(1) then the jump a frame later, 6 just watch (no jump).
+RegisterCommand('jt_probe', function(src, args)
+    if src ~= 0 then return end
+    local tester, bot
+    for _, p in ipairs(GetPlayers()) do
+        local n = GetPlayerName(p)
+        if n and n:lower():find('^jumpbot') then bot = tonumber(p) elseif n then tester = tonumber(p) end
+    end
+    if not tester then return print('jt_probe: no player') end
+    lastTester = tester
+    TriggerClientEvent('jumptest:probe', tester, bot or -1, args[1] or 'self', tonumber(args[2] or '0') or 0)
+    print(('jt_probe: %s variant %s sent to %d'):format(args[1] or 'self', args[2] or '0', tester))
+end, true)

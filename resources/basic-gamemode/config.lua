@@ -18,3 +18,11 @@ Config.model = nil
 -- Put the player back at Config.spawn (and in Config.model) after dying. The game brings them back first, at a
 -- hospital; this moves them a couple of seconds later.
 Config.respawn = true
+
+-- The doors of the hospitals. The game brings a dead player back at a hospital, but for some of them on the roof:
+-- a player who comes back within 150 m of one of these is put at its door instead. { x = , y = , z = , heading = },
+-- the place where a player stands (not the ground below, and no ground is looked for); without a heading the
+-- player keeps the one the game gave. Not used when Config.spawn and Config.respawn send the player elsewhere.
+Config.hospitals = {
+    { x = -1176.7, y = 1062.4, z = 6.5 },
+}

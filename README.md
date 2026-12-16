@@ -25,7 +25,7 @@ The full guide, with every setting and how to open the ports: [vimp.app/host](ht
 | `oxmysql`, `mysql-async` | FiveM's `MySQL.*` for scripts, on the server's own database (SQLite) |
 | `sessionmanager` | Who is in the session, for scripts and the server window |
 | `spawnmanager` | Spawn points, `spawnPlayer` and auto-respawn |
-| `basic-gamemode` | Where players start, who they are and that they come back after dying, with `spawnmanager` |
+| `basic-gamemode` | Where players start, who they are and that they come back after dying, with `spawnmanager`; a player the game brings back on a hospital's roof is put at its door |
 | `hardcap` | Refuses players past `sv_maxclients` |
 | `chat` | The text chat, with who joins, leaves and dies (for every player) |
 | `playerlist` | The player list (for every player) |

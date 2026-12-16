@@ -13,7 +13,8 @@ RegisterCommand('prop', function(_, args)
     local h = GetEntityHeading(ped) -- radians in GTA VI
     local x, y = pos.x - math.sin(h) * 3.0, pos.y + math.cos(h) * 3.0
     CreateThread(function()
-        local obj = CreateObject(model, x, y, pos.z, false, false, false)
+        -- GetEntityCoords gives the hips, about 1 m above the feet.
+        local obj = CreateObject(model, x, y, pos.z - 1.0, false, false, false)
         if obj == 0 then
             TriggerEvent('chat:addMessage', { args = { 'mapdemo', 'the game would not make ' .. model } })
         else

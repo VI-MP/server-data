@@ -64,7 +64,7 @@ local function line(text, y, colour, size)
 end
 
 CreateThread(function()
-    -- Off for this player (resource_drawing=0 in their vimp.ini): try again now and then, quietly.
+    -- A client without the drawing natives (older than this resource): try again now and then, quietly.
     local canDraw = false
     while true do
         local s = GetVimpVoiceState()

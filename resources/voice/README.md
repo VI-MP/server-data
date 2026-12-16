@@ -8,7 +8,6 @@ Voice chat for every player: push to talk, heard by the players nearby, with a H
 
 - Each player picks the microphone, speakers, volume and push-to-talk key in the launcher's Settings or the F2 menu (N by default).
 - `setr voice_range 15`: metres you are heard at. `setr voice_hud off`: no HUD (draw your own with `GetVimpVoiceState()`).
-- The HUD uses VI:MP's resource drawing, which each player turns on with `resource_drawing=1` while it is experimental.
 - pma-voice can take its place: ensure that instead.
 
 ```
@@ -21,7 +20,6 @@ Chat de voz para cada jugador: pulsar para hablar, lo oyen los jugadores cercano
 
 - Cada jugador elige micrófono, parlantes, volumen y tecla para hablar en los Ajustes del launcher o en el menú F2 (N por defecto).
 - `setr voice_range 15`: metros a los que te oyen. `setr voice_hud off`: sin HUD (dibuja el tuyo con `GetVimpVoiceState()`).
-- El HUD usa el dibujo de recursos de VI:MP, que cada jugador activa con `resource_drawing=1` mientras sea experimental.
 - pma-voice puede reemplazarlo: haz `ensure` de ese en su lugar.
 
 ```
@@ -34,7 +32,6 @@ Chat de voz para cada jogador: aperte para falar, ouvido pelos jogadores próxim
 
 - Cada jogador escolhe microfone, alto-falantes, volume e tecla para falar nas Configurações do launcher ou no menu F2 (N por padrão).
 - `setr voice_range 15`: metros em que você é ouvido. `setr voice_hud off`: sem HUD (desenhe o seu com `GetVimpVoiceState()`).
-- O HUD usa o desenho de recursos do VI:MP, que cada jogador ativa com `resource_drawing=1` enquanto for experimental.
 - O pma-voice pode substituí-lo: dê `ensure` nele em vez deste.
 
 ```
@@ -47,7 +44,6 @@ Le chat vocal pour chaque joueur : appuyer pour parler, entendu par les joueurs 
 
 - Chaque joueur choisit son micro, ses haut-parleurs, le volume et la touche pour parler dans les Paramètres du launcher ou le menu F2 (N par défaut).
 - `setr voice_range 15` : distance en mètres à laquelle on vous entend. `setr voice_hud off` : pas de HUD (dessinez le vôtre avec `GetVimpVoiceState()`).
-- Le HUD utilise le dessin de ressources de VI:MP, que chaque joueur active avec `resource_drawing=1` tant qu'il est expérimental.
 - pma-voice peut la remplacer : faites plutôt `ensure` de celle-ci.
 
 ```
@@ -60,7 +56,6 @@ Sprachchat für jeden Spieler: Push-to-Talk, gehört von den Spielern in der Nä
 
 - Jeder Spieler wählt Mikrofon, Lautsprecher, Lautstärke und Sprechtaste in den Einstellungen des Launchers oder im F2-Menü (standardmäßig N).
 - `setr voice_range 15`: Meter, in denen man dich hört. `setr voice_hud off`: kein HUD (zeichne dein eigenes mit `GetVimpVoiceState()`).
-- Das HUD nutzt das Ressourcen-Zeichnen von VI:MP, das jeder Spieler mit `resource_drawing=1` einschaltet, solange es experimentell ist.
 - pma-voice kann sie ersetzen: stattdessen diese per `ensure` starten.
 
 ```

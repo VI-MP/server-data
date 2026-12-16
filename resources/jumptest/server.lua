@@ -168,3 +168,12 @@ end)
 AddEventHandler('onResourceStop', function(name)
     if name == GetCurrentResourceName() then SetConvarReplicated('vimp_jump_style', '') end
 end)
+
+-- From the server console, for A/B runs: `jt_setr <convar> <value>` sets a replicated convar now (the console has no
+-- `setr` once the server runs), e.g. `jt_setr jumptest_plan stand` or `jt_setr vimp_stop_slide 0.6`.
+RegisterCommand('jt_setr', function(src, args)
+    if src ~= 0 or not args[1] then return end
+    local v = table.concat(args, ' ', 2)
+    SetConvarReplicated(args[1], v)
+    print(('jt_setr: %s = "%s"'):format(args[1], v))
+end, true)

@@ -31,11 +31,19 @@ The full guide, with every setting and how to open the ports: [vimp.app/host](ht
 | `playerlist` | The player list (for every player) |
 | `playernames` | Name tags over the other players (for every player) |
 | `playerblips` | The other players on the minimap and the map (for every player) |
+| `voice` | Voice chat: push to talk, heard by the players nearby (`setr voice_range 15`), and its HUD (for every player). VI:MP has no voice chat of its own: without a voice resource no microphone opens. `pma-voice` can take its place |
 | `pvp` | `/passive`, `/pvp` and `/team` |
 | `admin` | `/players`, `/tp`, `/bring` and `/announce`, only for who you allow in `server.cfg` |
 
 In `resources/` but off (remove the `#` in `server.cfg`): `vimp-speedometer`, `hello` (an example to start your
 own from) and `jumptest`; `jumptest` and `pma-test` are test resources for VI:MP's developers.
+
+### Updating an older server.cfg
+
+Voice chat became the `voice` resource after VI:MP 0.3.3-beta.10 (until then it was built in and always on). A `server.cfg` from before has
+no `ensure voice`, so its players would have no voice: add the line (and copy `resources/voice` if your folder
+lacks it). VI:MP's window does this once by itself for the `server\server.cfg` it hosts, unless that file already
+names `voice` (even as `#ensure voice`) or `pma-voice`.
 
 ## Changing them
 

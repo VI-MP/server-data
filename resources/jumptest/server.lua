@@ -10,6 +10,14 @@
 local DEFAULT_STYLES = { 18, 5, 15 }
 
 local run = nil -- { tester, bot, styles, i }
+
+-- What the bot does each round (`set jumptest_plan walk`, read at each round): its number goes to the bot with
+-- jumptest:go (bot/src/jumptest.rs plan()).
+local PLANS = { jumps = 0, walk = 1, stand = 2, run = 3, runjump = 4, aim = 5, aimrun = 6, walkjump = 7 }
+local function planNow()
+    local p = GetConvar('jumptest_plan', 'jumps')
+    return PLANS[p] or tonumber(p) or 0, p
+end
 local lastTester = nil -- the summary comes after the run ends
 
 local function say(target, text)
@@ -41,7 +49,8 @@ local function nextRound()
     local style = run.styles[run.i]
     if not style then return finish('all styles done') end
     SetConvarReplicated('vimp_jump_style', tostring(style))
-    TriggerClientEvent('jumptest:round', run.tester, run.bot, style, run.i, #run.styles)
+    local planN, planName = planNow()
+    TriggerClientEvent('jumptest:round', run.tester, run.bot, style, run.i, #run.styles, planName)
     -- A moment for the style to reach the player's game, then the bot goes.
     SetTimeout(1500, function()
         if not run then return end
@@ -52,7 +61,7 @@ local function nextRound()
             if c.x ~= 0.0 or c.y ~= 0.0 then h = { c.x, c.y, c.z } end
         end
         if h then
-            TriggerClientEvent('jumptest:go', run.bot, run.tester, h[1] + 0.0, h[2] + 0.0, h[3] + 0.0, (h[4] or -1.0) + 0.0)
+            TriggerClientEvent('jumptest:go', run.bot, run.tester, h[1] + 0.0, h[2] + 0.0, h[3] + 0.0, (h[4] or -1.0) + 0.0, planN)
         else
             TriggerClientEvent('jumptest:go', run.bot, run.tester)
         end
@@ -67,7 +76,7 @@ local function start(tester, args)
     local styles = {}
     for _, a in ipairs(args) do
         local n = tonumber(a)
-        if n and n >= 0 and n <= 20 then styles[#styles + 1] = math.floor(n) end
+        if n and n >= 0 and n <= 30 then styles[#styles + 1] = math.floor(n) end
     end
     if #styles == 0 then styles = DEFAULT_STYLES end
     if run then finish('started again') end
@@ -108,9 +117,16 @@ end)
 RegisterCommand('jumptest', function(src, args)
     local tester = src
     if src == 0 then
-        tester = tonumber(table.remove(args, 1) or '')
+        local who = table.remove(args, 1) or ''
+        tester = tonumber(who)
+        if who == 'any' then
+            for _, p in ipairs(GetPlayers()) do
+                local n = GetPlayerName(p)
+                if n and not n:lower():find('^jumpbot') then tester = tonumber(p) break end
+            end
+        end
         if not tester or not GetPlayerName(tester) then
-            return print('from the console: jumptest <player id> [styles...]')
+            return print('from the console: jumptest <player id | any> [styles...]')
         end
     end
     if args[1] == 'stop' then return finish('stopped') end
@@ -120,6 +136,12 @@ end, false)
 RegisterNetEvent('jumptest:jump', function(kind, n, height)
     if run and source == run.bot then
         TriggerClientEvent('jumptest:jump', run.tester, kind, n, height)
+    end
+end)
+
+RegisterNetEvent('jumptest:seg', function(...)
+    if run and source == run.bot then
+        TriggerClientEvent('jumptest:seg', run.tester, ...)
     end
 end)
 

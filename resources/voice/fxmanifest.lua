@@ -1,10 +1,10 @@
 fx_version 'cerulean'
 game 'common'
 lua54 'yes'
-description 'Voice chat for every player: proximity voice, push to talk'
+description 'Voice chat for every player: proximity voice, push to talk, and its HUD'
 
--- No script: while this resource runs, every player has VI:MP's voice chat (the client opens the microphone and
--- plays the others, the server relays the voice) and the voice icon. Stop it and nobody has voice: the server
--- relays nothing and no player's microphone is opened. docs/VOICE.md.
--- pma-voice also turns voice on (it says provide 'mumble-voip'), so a server running pma-voice needs no
--- `ensure voice`. A voice resource of your own: name it voice, or say provide 'voice'.
+-- VI:MP carries voice (microphone, Opus, the server's relay, FiveM's Mumble natives) but has no voice chat of its
+-- own: this resource is it. While it runs, every player is heard by those within voice_range and sees the voice HUD.
+-- Stop it and no player's microphone opens. pma-voice (or a voice resource of your own) can take its place.
+-- docs/VOICE.md in VI-MP/VI-MP.
+client_script 'client.lua'

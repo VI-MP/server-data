@@ -275,6 +275,9 @@ RegisterNetEvent('jumptest:probe', function(b, what, variant)
         if variant == 12 then SetPedDesiredMoveBlendRatio(ped, 1.0) end
         if variant < 6 or (variant >= 10 and variant <= 13) then TaskJump(ped, false) end
         if variant == 14 then TaskJump(ped, true) end
+        local h0 = headingDeg(ped)
+        if variant == 15 then ClearPedTasks(ped, false, false) TaskAchieveHeading(ped, (h0 + 90.0) % 360.0, 2000) end
+        if variant == 16 then ClearPedTasks(ped, false, false) TaskAchieveHeading(ped, math.rad((h0 + 90.0) % 360.0), 2000) end
         if variant == 8 or variant == 9 then
             local h, c = math.rad(headingDeg(ped)), GetEntityCoords(ped, true, false)
             local d = variant == 8 and 1.0 or 1.5
@@ -301,7 +304,7 @@ RegisterNetEvent('jumptest:probe', function(b, what, variant)
             prev = now
         end
         print('[jumptest] probe full: ' .. table.concat(changes, ' '))
-        say(('probe %s v%d: jumping at %s ms, rose %.2f m; %s'):format(what, variant, anim >= 0 and tostring(anim) or 'never',
-            rise, table.concat(changes, ' ')))
+        say(('probe %s v%d: jumping at %s ms, rose %.2f m, heading %.0f -> %.0f; %s'):format(what, variant,
+            anim >= 0 and tostring(anim) or 'never', rise, h0, headingDeg(ped), table.concat(changes, ' ')))
     end)
 end)

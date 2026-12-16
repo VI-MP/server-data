@@ -5,7 +5,6 @@
 --
 -- Convars (server.cfg, setr so the players get them):
 --   setr voice_range 15     metres you are heard at
---   setr voice_hud on       the voice HUD, bottom right (off: draw your own, with GetVimpVoiceState)
 
 local function range()
     local r = tonumber(GetConvar('voice_range', '15')) or 15
@@ -26,12 +25,8 @@ CreateThread(function()
     end
 end)
 
--- The HUD: drawn with VI:MP's resource drawing (DrawVimpText / DrawVimpRect), which a player may not have on yet;
--- then it is simply not drawn.
-local function hudOn()
-    local v = string.lower(GetConvar('voice_hud', 'on'))
-    return v ~= 'off' and v ~= '0' and v ~= 'false' and v ~= 'no'
-end
+-- The HUD, bottom right: drawn with VI:MP's resource drawing (DrawVimpText / DrawVimpRect). A server with a voice
+-- HUD of its own changes this file (GetVimpVoiceState gives what to show).
 
 local CREAM, MIST, OK, WARN, DANGER, PLATE = 0xFFF3E4, 0xC9C2D6, 0x7EE0A8, 0xF2C14E, 0xFF6B6B, 0x1C1730
 local talkSince, loudAt = 0, 0
@@ -68,7 +63,7 @@ CreateThread(function()
     local canDraw = false
     while true do
         local s = GetVimpVoiceState()
-        if not s or not hudOn() then
+        if not s then
             talkSince = 0
             Wait(250)
         elseif not canDraw then

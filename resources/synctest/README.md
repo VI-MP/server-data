@@ -30,7 +30,9 @@ Left to right:
 | `car` | In its car: drives to the far end, stops, backs up to the near end |
 | `carride` | Walks to its car, gets in, drives to the far end, backs up, gets out and walks off |
 
-The lanes start 8 m in front of you. `config.lua` sets the spot, the lanes' length (25 m) and the space between
+The lanes start 8 m in front of you, where you end up standing. The game only says where the ground is once it has
+loaded it: the resource asks from high up, then from lower and lower over the spot, and if it still gets no answer
+lets you down from `Config.fallbackZ` (6 m). `config.lua` sets the spot, the lanes' length (25 m) and the space between
 them (3 m; the car lanes get 3 m more). The bots send what a player's game sends (poses, the MOTION, WEAPON and
 VEHICLE nodes, jump, shot, melee and get in / get out events, the car's controls), so what you see is your client
 playing another player's moves, not the bots' own animation. They take the ground to be as high as where you

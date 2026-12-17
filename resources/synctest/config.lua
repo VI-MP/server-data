@@ -7,6 +7,11 @@ Config = {}
 -- community-placed, approximate point), where there is room for all of them.
 Config.spot = { x = -2860.3, y = -273.3, z = 0.0 }
 
+-- When the game does not say where the ground is at the spot (it found none on the first try in the game), the
+-- player is let down from this height (metres) and the lanes go where they land: keep it a little above the ground
+-- there, so the fall does not hurt.
+Config.fallbackZ = 6.0
+
 -- Each lane's length and the space between two lanes (metres). 11 lanes: 9 people's, then 2 cars a little farther
 -- apart, about 45 m wide in all.
 Config.length = 25.0

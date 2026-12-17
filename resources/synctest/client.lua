@@ -16,6 +16,64 @@ end
 
 local moving = false
 
+-- The ground under x, y, probed from `from` down (nil if the game has not loaded it).
+local function groundAt(x, y, from)
+    local found, gz = GetGroundZFor_3dCoord(x, y, from)
+    if found and gz and gz > -50.0 then return gz end
+    return nil
+end
+
+-- Standing still on the ground again (not falling, not in the air, hardly moving) for half a second, up to `ms`.
+local function settle(ped, ms)
+    local deadline = GetGameTimer() + ms
+    local still = 0
+    while GetGameTimer() < deadline and still < 5 do
+        Wait(100)
+        if IsPedFalling(ped) or IsEntityInAir(ped) or IsPedRagdoll(ped) or (GetEntitySpeed(ped) or 0.0) > 0.5 then
+            still = 0
+        else
+            still = still + 1
+        end
+    end
+end
+
+-- To x, y on the ground. The game finds the ground only where it has loaded it, which it does around the player:
+-- first from high up (as the trainer does), then from lower and lower heights over the spot, and if it still says
+-- nothing, the player is let down from Config.fallbackZ. Either way the lanes go where the player ends up standing.
+local function toGround(ped, x, y, z, heading)
+    local function at(h)
+        SetEntityCoords(ped, x, y, h)
+        if heading then SetEntityHeading(ped, heading + 0.0) end
+    end
+    if z and z ~= 0.0 then
+        RequestCollisionAtCoord(x, y, z)
+        at(z)
+        return 'given'
+    end
+    FreezeEntityPosition(ped, true)
+    local deadline = GetGameTimer() + 4000
+    while GetGameTimer() < deadline do
+        at(800.0)
+        RequestCollisionAtCoord(x, y, 800.0)
+        Wait(100)
+        local gz = groundAt(x, y, 1000.0)
+        if gz then at(gz + 1.0) FreezeEntityPosition(ped, false) return 'found from 800 m' end
+    end
+    for _, h in ipairs({ 150.0, 100.0, 60.0, 35.0, 20.0, 10.0 }) do
+        at(h)
+        local stepEnd = GetGameTimer() + 700
+        while GetGameTimer() < stepEnd do
+            RequestCollisionAtCoord(x, y, h)
+            Wait(100)
+            local gz = groundAt(x, y, h + 50.0)
+            if gz then at(gz + 1.0) FreezeEntityPosition(ped, false) return ('found from %.0f m'):format(h) end
+        end
+    end
+    at((Config.fallbackZ or 6.0) + 0.0)
+    FreezeEntityPosition(ped, false)
+    return 'not found: let down from ' .. tostring(Config.fallbackZ or 6.0)
+end
+
 RegisterNetEvent('synctest:goto', function(x, y, z, heading)
     if moving then return end
     moving = true
@@ -27,28 +85,10 @@ RegisterNetEvent('synctest:goto', function(x, y, z, heading)
         moving = false
         return
     end
-    -- High up first, the ground loaded, then on it: z = 0 means "find the ground".
-    local high = (z and z ~= 0.0) and z or 200.0
-    RequestCollisionAtCoord(x, y, high)
-    SetEntityCoords(ped, x, y, high)
-    FreezeEntityPosition(ped, true)
-    if heading then SetEntityHeading(ped, heading + 0.0) end
-    local ground = z ~= 0.0 and z or nil
-    local deadline = GetGameTimer() + 8000
-    while not ground and GetGameTimer() < deadline do
-        RequestCollisionAtCoord(x, y, high)
-        Wait(250)
-        local found, gz = GetGroundZFor_3dCoord(x, y, 1000.0)
-        if found then ground = gz end
-    end
-    if not ground then
-        print('[synctest] no ground found at the spot: the lanes go where you stand')
-    else
-        SetEntityCoords(ped, x, y, ground + 1.0)
-    end
-    Wait(1000)
-    FreezeEntityPosition(ped, false)
-    Wait(500)
+    local how = toGround(ped, x, y, z, heading)
+    settle(ped, 8000)
+    local c = GetEntityCoords(ped)
+    print(('[synctest] ground %s; standing at %.1f %.1f %.1f'):format(how, c.x, c.y, c.z))
     moving = false
     report()
 end)

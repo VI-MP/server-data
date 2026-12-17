@@ -33,7 +33,7 @@ Left to right:
 | `crouch` | Walks crouched |
 | `aim` | Walks to the far end and back with a pistol up at you |
 | `shoot` | Stands at the near end and shoots bursts of three down its lane (0-damage shots) |
-| `melee` | Stands at the near end facing you, fights the air 4 s, stops 3 s |
+| `melee` | Stands at the near end and fights `sync-shoot`, its neighbour, 4 s, stops 3 s (a fight with no one shows nothing on a copy) |
 | `car` | In its car: drives to the far end, stops, backs up to the near end |
 | `carride` | Walks to its car, gets in, drives to the far end, backs up, gets out and walks off |
 

@@ -44,6 +44,65 @@ local function bots()
     return out
 end
 
+-- Cars on the lanes are hidden from everyone before the bots line up: the ones the bots of an earlier run left
+-- behind (the server keeps a car its owner left for a while: vimp_vehicle_keep), the bots' own (they take new ones),
+-- and anybody else's parked there. The server cannot delete a car, so it moves it to a routing bucket no player is
+-- in (SetEntityRoutingBucket): the games are told it is gone, and the server drops it once no one has used it for
+-- vimp_vehicle_keep minutes. A car within 4 m of a player (one being driven) is left alone.
+local HIDDEN_BUCKET = 7713
+
+local function lanesCentre(f)
+    local h = math.rad(f[4])
+    local fx, fy = -math.sin(h), math.cos(h)
+    local rx, ry = fy, -fx
+    -- 8 m ahead the lanes start, `length` long; the people's lanes are centred, the cars' to the right.
+    local ahead = 8.0 + Config.length / 2.0
+    local side = Config.gap * 2.0 + 3.0
+    return f[1] + fx * ahead + rx * side, f[2] + fy * ahead + ry * side
+end
+
+local function sweep()
+    local f = field or spotField()
+    if not f or not GetAllVehicles then return 0 end
+    local cx, cy = lanesCentre(f)
+    local r = Config.clearRadius or 40.0
+    local people = {}
+    for _, p in ipairs(GetPlayers()) do
+        if not isBot(p) then
+            local c = GetEntityCoords(GetPlayerPed(p))
+            people[#people + 1] = c
+        end
+    end
+    local n = 0
+    for _, v in ipairs(GetAllVehicles()) do
+        local c = GetEntityCoords(v)
+        if (c.x ~= 0.0 or c.y ~= 0.0) and (c.x - cx) ^ 2 + (c.y - cy) ^ 2 <= r * r then
+            local driven = false
+            for _, p in ipairs(people) do
+                if (c.x - p.x) ^ 2 + (c.y - p.y) ^ 2 < 16.0 then driven = true break end
+            end
+            if not driven then
+                SetEntityRoutingBucket(v, HIDDEN_BUCKET)
+                n = n + 1
+            end
+        end
+    end
+    if n > 0 then print(('%d car(s) on the lanes hidden'):format(n)) end
+    return n
+end
+
+-- Clear the lanes, then (a moment later, so the bots' new cars are not caught) every bot lines up.
+local resetting = false
+local function reset(who)
+    if resetting then return end
+    resetting = true
+    sweep()
+    SetTimeout(1500, function()
+        resetting = false
+        for _, b in ipairs(bots()) do sendGo(b, who) end
+    end)
+end
+
 local function start(src, here)
     local list = bots()
     if #list == 0 then
@@ -70,7 +129,7 @@ RegisterNetEvent('synctest:here', function(x, y, z, heading)
     if src ~= tester then return end
     if type(x) ~= 'number' or type(y) ~= 'number' or type(z) ~= 'number' then return end
     field = { x + 0.0, y + 0.0, z + 0.0, (tonumber(heading) or 0.0) + 0.0 }
-    for _, b in ipairs(bots()) do sendGo(b, src) end
+    reset(src)
     say(src, ('lanes at %.1f %.1f %.1f, heading %.0f: left to right walk, run, sprint, jump, runjump, crouch, aim, shoot, melee, car, carride'):format(x, y, z, tonumber(heading) or 0.0))
 end)
 
@@ -84,10 +143,16 @@ RegisterCommand('synctest', function(src, args)
         -- From the server console: /synctest [here|stop] <player id>.
         local id = tonumber(args[2] or args[1])
         if what == 'stop' then return stop(0) end
-        if not id then return print('[synctest] from the console: synctest [here|stop] <player id>') end
+        if what == 'clear' then sweep() return reset() end
+        if not id then return print('[synctest] from the console: synctest clear | stop | [here] <player id>') end
         return start(id, what == 'here')
     end
     if what == 'stop' then return stop(src) end
+    if what == 'clear' then
+        local n = sweep()
+        say(src, ('%d car(s) on the lanes hidden; the bots take new ones'):format(n))
+        return reset()
+    end
     start(src, what == 'here')
 end, false)
 
@@ -101,7 +166,7 @@ CreateThread(function()
     while true do
         Wait(2000)
         for _, b in ipairs(bots()) do
-            if not placed[b] then sendGo(b) end
+            if not placed[b] then reset() break end
         end
     end
 end)

@@ -19,6 +19,10 @@ Config.fallbackZ = 6.0
 Config.length = 25.0
 Config.gap = 3.0
 
+-- Cars within this many metres of the lanes' middle are hidden from everyone each time the bots line up (the ones an
+-- earlier run left, and anybody's parked there): /synctest clear does it at any time.
+Config.clearRadius = 40.0
+
 -- Start by itself for the first player who is not a bot, once the bots and that player have been in this many
 -- seconds (once per server start), as /synctest would. nil: only by /synctest.
 Config.autoStartAfter = 15

@@ -12,6 +12,12 @@ glance how other players look in your game.
    at the spot (as soon as they join), so the others in the server see them there and not at 0, 0. From the server console:
    `synctest [here|stop] <player id>`.
 
+Each time the bots line up, the cars on the lanes are hidden from everyone first (`Config.clearRadius`, 40 m from
+the lanes' middle): the ones bots of an earlier run left behind, and anybody's parked there; a car within 4 m of a
+player is left alone. The server cannot delete a car, so it moves it to a routing bucket no one is in, and drops it
+once unused for `vimp_vehicle_keep` minutes. `/synctest clear` does it at any time. The bots let their own cars go
+when they leave by themselves (`--seconds`); killed, their cars are cleared the next time.
+
 With `Config.autoStartAfter` (15 s by default) it starts by itself for the first player who joins with the bots
 there, once per server start: no keys needed for an unattended run.
 

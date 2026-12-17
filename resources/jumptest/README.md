@@ -22,3 +22,17 @@ and the height, 8 `_TASK_JUMP_2` and the height. 19 and 20 are 18 with a standin
 
 Unattended: `set jumptest_auto "18 5 15"` (and optionally `set jumptest_auto_wait 30`) in `server.cfg` starts the
 test by itself once a player and the bot have both been in that many seconds (once per server start).
+
+## Plans and measures
+
+`set jumptest_plan <plan>` (read at each round) picks what the bot does: `jumps` (default: 3 standing, 3 walking and
+3 running jumps), `walk` (4 walks across), `run` (4 runs across), `stand` (5 standing jumps), `runjump` (4 running
+jumps), `walkjump` (4 walking jumps), `aim` (aiming at you standing, then walking) and `aimrun` (aiming while running).
+From the server console: `jumptest any 21` starts a round for the first player who is not the bot.
+
+For each part your game follows the bot's copy every frame and prints one line, OK or BAD with why: `jerks` (its
+speed changed faster than a person's, over 100 ms: a snap), `zsnaps` (its height jumped), `back` (it went backwards),
+`stalls` (it nearly stopped halfway), `lat` (how far it left the bot's line), `speed` (its speed against the bot's in
+the middle of the line), `ends` (how far from the bot's stop it stopped), `drift` (standing parts), `rose`/`anim`
+(jumps) and `face` (aiming: how far it faced away from you). `vimp.log` also gets a `trace` line per part (every
+100 ms: time, metres along the line, metres beside it, heading).

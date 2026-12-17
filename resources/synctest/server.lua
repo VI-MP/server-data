@@ -5,6 +5,24 @@
 
 local BOT_PREFIX = 'sync-'
 local tester = nil
+-- Where the lanes are now ({ x, y, z, heading }): Config.spot until a player lines them up somewhere else. Every bot
+-- gets it as soon as it is in (without it a bot has no place, and the others' games showed it at 0, 0).
+local field = nil
+local placed = {} -- bot id -> true once it got the lanes
+
+local function spotField()
+    local s = Config.spot
+    if not s or not s.z or s.z == 0.0 then return nil end
+    return { s.x + 0.0, s.y + 0.0, s.z + 0.0, (s.heading or 0.0) + 0.0 }
+end
+
+local function sendGo(bot, who)
+    local f = field or spotField()
+    if not f then return false end
+    TriggerClientEvent('synctest:go', bot, who or 0, f[1], f[2], f[3], f[4], Config.length + 0.0, Config.gap + 0.0)
+    placed[bot] = true
+    return true
+end
 
 local function say(target, text)
     print(text) -- the server log names the resource
@@ -51,11 +69,8 @@ RegisterNetEvent('synctest:here', function(x, y, z, heading)
     local src = source
     if src ~= tester then return end
     if type(x) ~= 'number' or type(y) ~= 'number' or type(z) ~= 'number' then return end
-    local list = bots()
-    for _, b in ipairs(list) do
-        TriggerClientEvent('synctest:go', b, src, x + 0.0, y + 0.0, z + 0.0, (tonumber(heading) or 0.0) + 0.0,
-            Config.length + 0.0, Config.gap + 0.0)
-    end
+    field = { x + 0.0, y + 0.0, z + 0.0, (tonumber(heading) or 0.0) + 0.0 }
+    for _, b in ipairs(bots()) do sendGo(b, src) end
     say(src, ('lanes at %.1f %.1f %.1f, heading %.0f: left to right walk, run, sprint, jump, runjump, crouch, aim, shoot, melee, car, carride'):format(x, y, z, tonumber(heading) or 0.0))
 end)
 
@@ -78,6 +93,17 @@ end, false)
 
 AddEventHandler('playerDropped', function()
     if source == tester then tester = nil end
+    placed[source] = nil
+end)
+
+-- Bots that came in since: to the lanes (the spot, or where the last /synctest put them).
+CreateThread(function()
+    while true do
+        Wait(2000)
+        for _, b in ipairs(bots()) do
+            if not placed[b] then sendGo(b) end
+        end
+    end
 end)
 
 -- Config.autoStartAfter: by itself for the first player who is not a bot, once per server start.

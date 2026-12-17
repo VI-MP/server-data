@@ -8,7 +8,8 @@ glance how other players look in your game.
    `sync-run` and so on: the name tags say which lane is which.
 3. In game, on foot, type `/synctest`. It takes you to the test spot (`Config.spot`: a runway of the airport),
    and the bots line up in front of you, the lanes running the way you face. `/synctest here` lines them up
-   where you stand instead, `/synctest stop` stops them where they are. From the server console:
+   where you stand instead, `/synctest stop` stops them where they are. Until then the bots already run their lanes
+   at the spot (as soon as they join), so the others in the server see them there and not at 0, 0. From the server console:
    `synctest [here|stop] <player id>`.
 
 With `Config.autoStartAfter` (15 s by default) it starts by itself for the first player who joins with the bots

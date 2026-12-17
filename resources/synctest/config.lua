@@ -2,10 +2,12 @@
 Config = {}
 
 -- Where /synctest takes you: { x = , y = , z = , heading = }. z = 0 finds the ground there; without a heading you
--- keep the one you had. The lanes start 8 m in front of you and run the way you face. The default is a runway of
+-- keep the one you had. The bots run their lanes there, facing the heading, from
+-- the moment they join; /synctest puts you behind them. The lanes start 8 m in front of you and run the way you face. The default is a runway of
 -- Vice City International Airport ("Runway", Airport, from the GTA VI Landmarks Data by gtadb.org, CC BY 4.0: a
 -- community-placed, approximate point), where there is room for all of them.
-Config.spot = { x = -2860.3, y = -273.3, z = 0.0 }
+-- z = 4.7 is where a player stood there in the game (17 Dec), so the bots can wait there before anyone asks.
+Config.spot = { x = -2860.3, y = -273.1, z = 4.7, heading = 0.0 }
 
 -- When the game does not say where the ground is at the spot (it found none on the first try in the game), the
 -- player is let down from this height (metres) and the lanes go where they land: keep it a little above the ground

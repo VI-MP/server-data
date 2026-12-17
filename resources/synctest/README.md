@@ -1,0 +1,37 @@
+# synctest
+
+A row of bots in front of you, each doing one thing a player does over and over on its own lane, to see at a
+glance how other players look in your game.
+
+1. On the server: `ensure synctest` (in `server.cfg`, or in the server console).
+2. Start the bots against that server: `vimp-bot --synctest --server <ip>:7788`. They join as `sync-walk`,
+   `sync-run` and so on: the name tags say which lane is which.
+3. In game, on foot, type `/synctest`. It takes you to the test spot (`Config.spot`: a runway of the airport),
+   and the bots line up in front of you, the lanes running the way you face. `/synctest here` lines them up
+   where you stand instead, `/synctest stop` stops them where they are. From the server console:
+   `synctest [here|stop] <player id>`.
+
+With `Config.autoStartAfter` (15 s by default) it starts by itself for the first player who joins with the bots
+there, once per server start: no keys needed for an unattended run.
+
+Left to right:
+
+| Lane | What the bot does |
+|---|---|
+| `walk` | Walks to the far end, stops 2 s, turns and walks back |
+| `run` | The same, running (4 m/s) |
+| `sprint` | The same, sprinting (6.5 m/s) |
+| `jump` | Stands at the near end facing you and jumps every 3 s |
+| `runjump` | Runs to the far end and back, jumping every 2.5 s |
+| `crouch` | Walks crouched |
+| `aim` | Walks to the far end and back with a pistol up at you |
+| `shoot` | Stands at the near end and shoots bursts of three down its lane (0-damage shots) |
+| `melee` | Stands at the near end facing you, fights the air 4 s, stops 3 s |
+| `car` | In its car: drives to the far end, stops, backs up to the near end |
+| `carride` | Walks to its car, gets in, drives to the far end, backs up, gets out and walks off |
+
+The lanes start 8 m in front of you. `config.lua` sets the spot, the lanes' length (25 m) and the space between
+them (3 m; the car lanes get 3 m more). The bots send what a player's game sends (poses, the MOTION, WEAPON and
+VEHICLE nodes, jump, shot, melee and get in / get out events, the car's controls), so what you see is your client
+playing another player's moves, not the bots' own animation. They take the ground to be as high as where you
+stand: keep to flat ground.

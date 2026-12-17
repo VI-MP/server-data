@@ -34,13 +34,17 @@ Left to right:
 | `aim` | Walks to the far end and back with a pistol up at you |
 | `shoot` | Stands at the near end and shoots bursts of three down its lane (0-damage shots) |
 | `melee` | Stands at the near end and fights `sync-shoot`, its neighbour, 4 s, stops 3 s (a fight with no one shows nothing on a copy) |
+| `rifle` | Stands at the near end with its back to you and an assault rifle on its back: draws it, aims down its lane, fires a burst of six, lowers it and puts it back on its back, every 10 s |
 | `car` | In its car: drives to the far end, stops, backs up to the near end |
 | `carride` | Walks to its car, gets in, drives to the far end, backs up, gets out and walks off |
+| `steer` | Sits in its parked car (handbrake on) and turns the wheel all the way left, then all the way right, every 8 s |
+| `ambulance` | Sits in a parked ambulance, engine and headlights on: siren lights alone 4 s, then with the sound 5 s, three honks of the horn, the hazard lights, the high beams, every 18 s |
 
 The lanes start 8 m in front of you, where you end up standing. The game only says where the ground is once it has
 loaded it: the resource asks from high up, then from lower and lower over the spot, and if it still gets no answer
 lets you down from `Config.fallbackZ` (6 m). `config.lua` sets the spot, the lanes' length (25 m) and the space between
-them (3 m; the car lanes get 3 m more). The bots send what a player's game sends (poses, the MOTION, WEAPON and
-VEHICLE nodes, jump, shot, melee and get in / get out events, the car's controls), so what you see is your client
+them (3 m; the car lanes get 3 m more). The bots send what a player's game sends (poses, the MOTION, WEAPON, LOADOUT and
+VEHICLE nodes, jump, shot, melee and get in / get out events, the car's controls and its state: lights, siren,
+horn, indicators), so what you see is your client
 playing another player's moves, not the bots' own animation. They take the ground to be as high as where you
 stand: keep to flat ground.

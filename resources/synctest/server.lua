@@ -1,6 +1,8 @@
 -- synctest: /synctest takes you to Config.spot (an airport runway by default) and lines up the bots of
 -- `vimp-bot --synctest` in front of you, one lane each: walk, run, sprint, standing jumps, running jumps, crouch,
--- aiming, shooting, melee, a car that drives and backs up, and one that gets in and out of its car. They keep going
+-- aiming, shooting, melee, a rifle drawn from the back, fired and put back, a car that drives and backs up, one that
+-- gets in and out of its car, one that turns its wheel left and right, and an ambulance with its siren, horn and
+-- lights. They keep going
 -- until /synctest stop. /synctest here lines them up where you stand instead.
 
 local BOT_PREFIX = 'sync-'
@@ -50,14 +52,17 @@ end
 -- in (SetEntityRoutingBucket): the games are told it is gone, and the server drops it once no one has used it for
 -- vimp_vehicle_keep minutes. A car within 4 m of a player (one being driven) is left alone.
 local HIDDEN_BUCKET = 7713
+-- The bots' car lanes (car, carride, steer, ambulance), on the right of the people's.
+local CAR_LANES = 4
 
 local function lanesCentre(f)
     local h = math.rad(f[4])
     local fx, fy = -math.sin(h), math.cos(h)
     local rx, ry = fy, -fx
-    -- 8 m ahead the lanes start, `length` long; the people's lanes are centred, the cars' to the right.
+    -- 8 m ahead the lanes start, `length` long; the people's lanes are centred, the cars' (CAR_LANES of them, each
+    -- 3 m farther apart) to the right.
     local ahead = 8.0 + Config.length / 2.0
-    local side = Config.gap * 2.0 + 3.0
+    local side = CAR_LANES * (Config.gap + 3.0) / 2.0
     return f[1] + fx * ahead + rx * side, f[2] + fy * ahead + ry * side
 end
 
@@ -130,7 +135,7 @@ RegisterNetEvent('synctest:here', function(x, y, z, heading)
     if type(x) ~= 'number' or type(y) ~= 'number' or type(z) ~= 'number' then return end
     field = { x + 0.0, y + 0.0, z + 0.0, (tonumber(heading) or 0.0) + 0.0 }
     reset(src)
-    say(src, ('lanes at %.1f %.1f %.1f, heading %.0f: left to right walk, run, sprint, jump, runjump, crouch, aim, shoot, melee, car, carride'):format(x, y, z, tonumber(heading) or 0.0))
+    say(src, ('lanes at %.1f %.1f %.1f, heading %.0f: left to right walk, run, sprint, jump, runjump, crouch, aim, shoot, melee, rifle, car, carride, steer, ambulance'):format(x, y, z, tonumber(heading) or 0.0))
 end)
 
 RegisterNetEvent('synctest:incar', function()

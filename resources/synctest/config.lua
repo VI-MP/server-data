@@ -14,8 +14,8 @@ Config.spot = { x = -2860.3, y = -273.1, z = 4.7, heading = 0.0 }
 -- there, so the fall does not hurt.
 Config.fallbackZ = 6.0
 
--- Each lane's length and the space between two lanes (metres). 14 lanes: 10 people's, then 4 cars a little farther
--- apart, about 51 m wide in all.
+-- Each lane's length and the space between two lanes (metres). 15 lanes: 10 people's, then 5 cars a little farther
+-- apart, about 57 m wide in all.
 Config.length = 25.0
 Config.gap = 3.0
 

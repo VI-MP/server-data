@@ -38,6 +38,7 @@ Left to right:
 | `car` | In its car: drives to the far end, stops, backs up to the near end |
 | `carride` | Walks to its car, gets in, drives to the far end, backs up, gets out and walks off |
 | `steer` | Sits in its parked car (handbrake on) and turns the wheel all the way left, then all the way right, every 8 s |
+| `hazards` | Sits in its parked car, engine on: the left indicator 3 s, the right one 3 s, then both (hazard lights) 3 s, every 13.5 s |
 | `ambulance` | Sits in a parked ambulance, engine and headlights on: siren lights alone 4 s, then with the sound 5 s, three honks of the horn, the hazard lights, the high beams, every 18 s |
 
 The lanes start 8 m in front of you, where you end up standing. The game only says where the ground is once it has

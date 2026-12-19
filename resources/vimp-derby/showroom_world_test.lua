@@ -11,6 +11,13 @@ function DerbyWorldShowroomTest.new()
         if type(_ENV[n]) ~= 'function' then return nil end
     end
     local api = {}
+    local expires = nil
+    local function eligible()
+        return expires and (expires - GetGameTimer()) % 4294967296 < 2501 and expires ~= GetGameTimer()
+    end
+    RegisterNetEvent('derby:showroomTrial', function(active)
+        expires = active == true and ((GetGameTimer()+2500) % 4294967296) or nil
+    end)
     local nextId, active, queued, busy = 0, nil, nil, false
     local owned = {}
     local function remove(handle, model)
@@ -23,12 +30,14 @@ function DerbyWorldShowroomTest.new()
             local job = queued
             queued = nil
             local p = job.pos
-            local ok, handle = pcall(CreateVehicle,job.model,p.x,p.y,p.z,p.heading)
+            local ok, handle
+            if eligible() then ok,handle=pcall(CreateVehicle,job.model,p.x,p.y,p.z,p.heading) end
             if ok and type(handle) == 'number' and handle > 0 and DoesEntityExist(handle)
                 and GetEntityModel(handle) == job.model then
                 owned[handle] = job.model
-                if active ~= job then
+                if active ~= job or not eligible() then
                     remove(handle, job.model)
+                    if active == job then job.result = false end
                 else
                     local prepared = pcall(function()
                         FreezeEntityPosition(handle,true)
@@ -45,7 +54,7 @@ function DerbyWorldShowroomTest.new()
         busy = false
     end
     function api.begin(model,pos)
-        if active then return nil end
+        if active or not eligible() then return nil end
         nextId = nextId + 1
         local job = {id=nextId,model=model,pos=pos}
         active, queued = job, job
@@ -54,6 +63,7 @@ function DerbyWorldShowroomTest.new()
     end
     function api.poll(id)
         if not active or active.id ~= id then return false end
+        if not eligible() then api.cancel(id); return false end
         local r = active.result
         if r ~= nil then active=nil end
         return r
@@ -74,7 +84,7 @@ function DerbyWorldShowroomTest.new()
     end
     function api.exists(handle)
         local model=owned[handle]
-        return model ~= nil and DoesEntityExist(handle) and GetEntityModel(handle) == model
+        return eligible() and model ~= nil and DoesEntityExist(handle) and GetEntityModel(handle) == model
     end
     return api
 end

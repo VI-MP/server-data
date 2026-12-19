@@ -42,7 +42,9 @@ The checked-in garage and entry coordinates near the existing lobby are **starti
 
 ## Showroom preview (development)
 
-Stock clients can browse and equip a car, but the 3D view stays off. The resource does not call the regular network-capable vehicle spawner for a preview. Enabling it requires a core build with scoped, cancellable preview entities and a surveyed `Config.Garage.Showroom.Anchor` (`x`, `y`, `z` and optional `heading`). No anchor is set by default. Test the 3D view with two clients: only the garage user should see the preview, and Escape, leaving the garage, or starting a round must clear its vehicle and camera. The chat alternatives continue to work independently of NUI.
+The selector switches to a fixed elevated **in-game camera** aimed at a real vehicle from the selected model. NUI is just the catalog overlay: it does not render the car. On public servers the in-game shot requires a verified owner-scoped provider and a surveyed `Config.Garage.Showroom.Anchor` (`x`, `y`, `z` and optional `heading`).
+
+For a dedicated **single-client test instance only**, set `Config.Garage.Showroom = { AllowWorldSpawnForTest = true, Anchor = { x = ..., y = ..., z = ..., heading = ... } }` using a surveyed paved point outside traffic and the arena. No test anchor is set by default. The test provider freezes the real car, disables collision and locks it, replaces stale selections, and deletes the car on normal exit. Do not enable it on public servers or reload the resource while a car is loading: the regular game spawner cannot guarantee cleanup if the resource VM dies or the native itself times out. The chat catalog remains available without NUI.
 
 ## Commands
 

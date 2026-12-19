@@ -39,7 +39,6 @@
 	let previewModel = null, previewStatus = 'unavailable', previewSupported = false;
 	let previewSeq = 0, previewRequest = 0, previewDebounce = null, previewTimeout = null;
 	let modelCards = new Map(), garageNotice = '', equipRequest = null;
-	let rotationRequest = null, nextRotationAt = 0;
 	const same = (a, b) => a != null && b != null && String(a) === String(b);
 	const myQueue = () => state?.queue.find(mine);
 	const near = () => zones.filter(z => z.distance <= 22 || z.inside).sort((a,b) => Number(b.inside) - Number(a.inside) || a.distance - b.distance)[0];
@@ -133,15 +132,15 @@
 		const model=models.find(x=>x.id===previewModel);
 		const equipped=models.find(x=>x.id===selected);
 		const status=$('garage-preview-status'), label=$('garage-preview-model'), equip=$('garage-equip');
-		const fallback=$('garage-preview-fallback'), left=$('garage-rotate-left'), right=$('garage-rotate-right');
+		const fallback=$('garage-preview-fallback'), left=$('garage-previous'), right=$('garage-next');
 		if (label) label.textContent=model?.label??'Sin vehículo';
-		if (status) status.textContent=!model?'No hay vehículos disponibles.':previewStatus==='ready'?'Vista 3D lista.':previewStatus==='loading'?'Cargando vista 3D…':'Vista 3D no disponible. Aún puedes equipar el auto.';
+		if (status) status.textContent=!model?'No hay vehículos disponibles.':previewStatus==='ready'?'Cámara del garaje lista.':previewStatus==='loading'?'Preparando el auto…':'Cámara del garaje no disponible. Aún puedes equipar el auto.';
 		if (fallback) show(fallback,!!model&&previewStatus==='unavailable');
 		if (equip) {
 			equip.disabled=!model||selected===previewModel||!!pending;
 			equip.textContent=pending?'Guardando…':model&&selected===previewModel?'Equipado':'Equipar auto';
 		}
-		for (const button of [left,right]) if (button) button.disabled=!model||previewStatus!=='ready';
+		for (const button of [left,right]) if (button) button.disabled=models.length < 2;
 		$('garage-feedback').textContent=garageNotice || (!model?'No hay autos habilitados.':pending?'Esperando confirmación…':equipped?'Equipado: '+equipped.label:'Elige un auto y presiona Equipar.');
 	}
 	function clearPreviewTimers() {
@@ -158,8 +157,6 @@
 		if (!garageOpen||previewModel===id||!models.some(model=>model.id===id)) return;
 		clearPreviewTimers();
 		previewModel=id;
-		rotationRequest=null;
-		nextRotationAt=0;
 		const request=previewRequest=++previewSeq;
 		previewStatus=previewSupported?'loading':'unavailable';
 		drawGarageControls();
@@ -186,13 +183,12 @@
 		garageNoticeTimer=setTimeout(release,5200);
 		post('garageSelect',{id}).then(ok=>{if(!ok&&!request.acknowledged)release();});
 	}
-	function rotateModel(direction) {
-		if (!garageOpen||previewStatus!=='ready'||rotationRequest||performance.now()<nextRotationAt) return;
-		nextRotationAt=performance.now()+90;
-		const request=rotationRequest={};
-		post('garageRotate',{direction}).then(()=>{
-			if(rotationRequest===request)rotationRequest=null;
-		});
+	function browseAdjacent(direction) {
+		const i=models.findIndex(model=>model.id===previewModel);
+		if (models.length<2) return;
+		const model=models[(i+direction+models.length)%models.length];
+		browseModel(model.id);
+		modelCards.get(model.id)?.button.focus({preventScroll:true});
 	}
 	function renderGarage(m) {
 		const wasOpen=garageOpen, oldSelected=selected;
@@ -202,7 +198,7 @@
 		if (!garageOpen) {
 			clearPreviewTimers(); clearTimeout(garageNoticeTimer);
 			closing=false; pending=null; equipRequest=null; garageNotice=''; garageEscapeDown=false;
-			previewModel=null; previewRequest=0; previewSupported=false; rotationRequest=null; nextRotationAt=0;
+			previewModel=null; previewRequest=0; previewSupported=false;
 			if (wasOpen&&$('garage').contains(document.activeElement)) document.activeElement.blur();
 			renderZones();renderLobby();renderBar();renderRoster();show($('feed'),localView());return;
 		}
@@ -245,8 +241,8 @@
 	$('garage-models').addEventListener('click',e=>{const b=e.target.closest('[data-model]');if(b)browseModel(b.dataset.model);});
 	$('garage-close').addEventListener('click',closeGarage);
 	$('garage-equip')?.addEventListener('click',equipModel);
-	$('garage-rotate-left')?.addEventListener('click',()=>rotateModel(-1));
-	$('garage-rotate-right')?.addEventListener('click',()=>rotateModel(1));
+	$('garage-previous')?.addEventListener('click',()=>browseAdjacent(-1));
+	$('garage-next')?.addEventListener('click',()=>browseAdjacent(1));
 	document.addEventListener('keydown',e=>{
 		if(!garageOpen)return;
 		// Keep NUI focus through this press: Windows still reports a held Escape to the game after WM_KEYDOWN.
@@ -254,7 +250,7 @@
 		if ((e.key==='Enter'||e.key===' ')&&e.repeat) {e.preventDefault();return;}
 		if (e.key==='ArrowLeft'||e.key==='ArrowRight') {
 			e.preventDefault();
-			if (!e.repeat) rotateModel(e.key==='ArrowLeft'?-1:1);
+			if (!e.repeat) browseAdjacent(e.key==='ArrowLeft'?-1:1);
 			return;
 		}
 		if (e.key==='Tab') {
@@ -265,12 +261,7 @@
 			else if (!e.shiftKey&&(focused===last||!all.includes(focused))) {e.preventDefault();first.focus();}
 		} else if (e.key==='ArrowDown'||e.key==='ArrowUp') {
 			e.preventDefault();
-			const i=models.findIndex(model=>model.id===previewModel), d=e.key==='ArrowDown'?1:-1;
-			if (models.length) {
-				const model=models[(i+d+models.length)%models.length];
-				browseModel(model.id);
-				modelCards.get(model.id)?.button.focus({preventScroll:true});
-			}
+			if (!e.repeat) browseAdjacent(e.key==='ArrowDown'?1:-1);
 		}
 	});
 	document.addEventListener('keyup',e=>{

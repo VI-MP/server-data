@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vimp-derby</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+	<!-- Arriba al centro: fase, arena y reloj -->
+	<div id="bar" class="hidden">
+		<span class="brand">DERBY</span>
+		<span id="bar-text" role="status"></span>
+		<span id="bar-time" class="time" role="timer" aria-label="Tiempo restante"></span>
+	</div>
+
+	<aside id="panels" aria-label="Estado del Derby">
+		<section id="lobby" class="panel hidden" aria-labelledby="lobby-title">
+			<h2 id="lobby-title" class="panel-title">LOBBY</h2>
+			<div id="lobby-status" class="lobby-status" role="status"></div>
+			<div id="lobby-count" class="lobby-count"></div>
+			<ul id="lobby-list" aria-label="Jugadores en cola"></ul>
+			<div id="lobby-more" class="hint hidden"></div>
+			<div class="hint">/dd salir · /dd entrar · /dd top</div>
+		</section>
+
+		<section id="roster" class="panel hidden" aria-labelledby="alive-label">
+			<h2 id="alive-label" class="panel-title">EN JUEGO <span id="alive-count"></span></h2>
+			<ul id="alive-list" aria-label="Pilotos en juego"></ul>
+			<h3 id="out-heading" class="section-title hidden">ELIMINADOS <span id="out-count"></span></h3>
+			<ul id="out-list" aria-label="Pilotos eliminados"></ul>
+		</section>
+	</aside>
+
+	<div id="feed"></div>
+
+	<div id="big" class="hidden"></div>
+	<div id="sub" class="hidden"></div>
+	<div id="warn" class="hidden" role="status"><div id="warn-text"></div><div id="warn-time"></div></div>
+
+	<!-- Vida de tu propio auto y marcador de choque -->
+	<div id="hit-toast" class="hidden"></div>
+	<div id="myhp" class="hidden">
+		<div class="myhp-top"><span>VIDA DEL AUTO</span><span id="myhp-val">100%</span></div>
+		<div id="myhp-track" class="myhp-track" role="meter" aria-label="Vida del auto" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="myhp-fill"></div></div>
+	</div>
+
+	<div id="winner" class="hidden" role="status">
+		<div id="winner-label" class="winner-label">GANADOR</div>
+		<div id="winner-name"></div>
+		<div id="winner-detail"></div>
+	</div>
+
+	<script src="app.js"></script>
+</body>
+</html>

@@ -46,6 +46,8 @@ The checked-in garage and entry coordinates near the existing lobby are **starti
 | --- | --- |
 | `/dd entrar` / `/dd salir` | Opt back in on a valid entry pad / leave the queue or withdraw from a match |
 | `/ddgarage` / `/ddpower` | Open the garage near its marker / arm the charged ram during a match |
+| `/ddringrate 8\|15` | Compare 8 Hz (default) and 15 Hz near a visible projected ring, on this client only |
+| `/ddring off` / `/ddring on` | Hide or restore the world ring without affecting map pins or the queue |
 | `/dd estado` / `/dd top` | Show the current phase or top scores |
 | `/ddadmin start` / `/ddadmin stop` | Force-start a queued round or stop the current match |
 | `/ddadmin arenas` / `/ddadmin arena <id>` | List arenas or pick the next one |

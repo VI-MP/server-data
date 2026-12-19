@@ -36,7 +36,8 @@ The full guide, with every setting and how to open the ports: [vimp.app/host](ht
 | `admin` | `/players`, `/tp`, `/bring` and `/announce`, only for who you allow in `server.cfg` |
 
 In `resources/` but off (remove the `#` in `server.cfg`): `vimp-speedometer`, `hello` (an example to start your
-own from) and `jumptest`; `jumptest` and `pma-test` are test resources for VI:MP's developers.
+own from), `jumptest`, and [`vimp-derby`](resources/vimp-derby/README.md) (Destruction Derby for a dedicated instance).
+`jumptest` and `pma-test` are test resources for VI:MP's developers.
 
 ### Updating an older server.cfg
 

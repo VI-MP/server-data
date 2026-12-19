@@ -12,3 +12,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 tools/check.py .
+
+      - name: Install Lua 5.4
+        run: sudo apt-get update && sudo apt-get install -y lua5.4
+      - name: Check Derby scripts and HUD
+        run: |
+          for file in resources/vimp-derby/*.lua; do luac5.4 -p "$file" || exit 1; done
+          node --check resources/vimp-derby/html/app.js
+      - name: Test Derby zone geometry
+        run: lua5.4 resources/vimp-derby/tests/zone_test.lua
+      - name: Test Derby round and lobby logic
+        working-directory: resources/vimp-derby
+        run: lua5.4 tests/server_spec.lua
+      - name: Test Derby client lifecycle
+        working-directory: resources/vimp-derby
+        run: lua5.4 tests/client_spec.lua client.lua

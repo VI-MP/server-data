@@ -3,15 +3,18 @@ game 'common'
 lua54 'yes'
 
 name 'vimp-derby'
-description 'Destruction Derby: un lobby, una partida a la vez, autos en una plataforma y si te caes quedas fuera'
-version '1.1.0'
+description 'Derby Arcade for VI:MP: free-roam lobby, a garage and arena entry pads'
+version '1.2.0'
 
 shared_scripts {
 	'config.lua',
 	'zone.lua',
 }
 server_script 'server.lua'
-client_script 'client.lua'
+client_scripts {
+	'client.lua',
+	'zones_client.lua',
+}
 
 ui_page 'html/index.html'
 files {

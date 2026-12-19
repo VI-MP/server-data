@@ -33,6 +33,139 @@ end
 
 local function hud(msg) SendNUIMessage(msg) end
 
+-- Garage state is private and confirmed by the server. Never send model keys to JS:
+-- the game's 64-bit keys are not exactly representable as JavaScript numbers.
+local garageOpen, selectedModel, pendingModel = false, nil, nil
+local pendingAt = 0
+local power, lastPowerRequest = nil, nil
+
+local function garageConfig() return Config.Garage or {} end
+local function knownModel(id)
+	if type(id) ~= 'string' or #id > 40 or not id:match('^[a-z0-9_-]+$') then return nil end
+	for _, model in ipairs(garageConfig().Models or {}) do
+		if model.id == id and model.model then return model end
+	end
+end
+
+local function finite(n)
+	return type(n) == 'number' and n == n and n > -math.huge and n < math.huge
+end
+
+local function inGarage()
+	local z, ped = (state and state.garage) or garageConfig().Zone, PlayerPedId()
+	if cur or type(z) ~= 'table' or not exists(ped) or try(IsEntityDead, ped) ~= false
+		or try(GetVehiclePedIsIn, ped, false) ~= 0 then return false end
+	local pos = try(GetEntityCoords, ped, false)
+	if not pos then return false end
+	local x, y, h = pos.x or pos[1], pos.y or pos[2], pos.z or pos[3]
+	local radius, height = z.radius or 5.0, z.height or 3.0
+	if not (finite(x) and finite(y) and finite(h) and finite(z.x) and finite(z.y) and finite(z.z)
+		and finite(radius) and radius > 0 and finite(height) and height > 0) then return false end
+	return not (x == 0 and y == 0 and h == 0) and math.abs(h - z.z) <= height
+		and (x - z.x)^2 + (y - z.y)^2 <= radius^2
+end
+
+local function showGarage()
+	local models = {}
+	if garageOpen then
+		for _, model in ipairs(garageConfig().Models or {}) do
+			if knownModel(model.id) then
+				models[#models + 1] = { id = model.id, label = tostring(model.label or model.id) }
+			end
+		end
+	end
+	hud({ type = 'garage', open = garageOpen, models = models, selected = selectedModel,
+		pending = pendingModel, key = garageConfig().Key ~= false and (garageConfig().Key or 'J') or '' })
+end
+
+local function closeGarage()
+	if not garageOpen then return end
+	garageOpen = false
+	try(SetNuiFocus, false, false)
+	showGarage()
+end
+
+local function openGarage(quiet)
+	if garageOpen then closeGarage(); return end
+	if not inGarage() then
+		if not quiet then TriggerEvent('chat:addMessage', {args = {'[Derby]', 'Acércate a pie a la zona de garaje.'}}) end
+		return
+	end
+	if try(IsNuiFocused) == true or type(SetNuiFocus) ~= 'function' then return end
+	garageOpen = true
+	showGarage()
+	if not pcall(SetNuiFocus, true, true) then closeGarage() end
+end
+
+local function powerAvailable()
+	return Config.Power and Config.Power.Enabled == true and cur and cur.alive and not cur.reported
+		and cur.phase == 'running'
+end
+
+local function remaining(untilMs)
+	return math.max(0, (untilMs or 0) - GetGameTimer())
+end
+
+local function showPower()
+	local on = powerAvailable() and true or false
+	local p = on and power and power.matchId == cur.matchId and power or nil
+	hud({ type = 'power', enabled = on, matchId = on and cur.matchId or nil,
+		armedMs = p and remaining(p.armedUntil) or 0, cooldownMs = p and remaining(p.coolUntil) or 0,
+		key = (Config.Power or {}).Key ~= false and ((Config.Power or {}).Key or 'H') or '' })
+end
+
+local function requestPower()
+	if not powerAvailable() then return false end
+	local ped, veh = PlayerPedId(), cur.veh
+	if not exists(ped) or not exists(veh) or try(GetVehiclePedIsIn, ped, false) ~= veh
+		or try(GetPedInVehicleSeat, veh, -1) ~= ped then return false end
+	local t = GetGameTimer()
+	if (lastPowerRequest and t - lastPowerRequest < 500)
+		or (power and power.matchId == cur.matchId and (remaining(power.armedUntil) > 0 or remaining(power.coolUntil) > 0))
+		then return false end
+	lastPowerRequest = t
+	TriggerServerEvent('derby:power', cur.matchId)
+	return true -- sent, not granted; only derby:powerState can show an armed charge
+end
+
+RegisterNetEvent('derby:profile', function(p)
+	local m = type(p) == 'table' and knownModel(p.modelId)
+	if not m then return end
+	selectedModel, pendingModel = m.id, nil
+	if garageOpen then showGarage() end
+end)
+
+RegisterNetEvent('derby:powerState', function(p)
+	if type(p) ~= 'table' or not cur or p.matchId ~= cur.matchId or not cur.alive or cur.phase == 'over'
+		or not finite(p.armedMs) or not finite(p.cooldownMs) then return end
+	local t = GetGameTimer()
+	power = {matchId = cur.matchId, armedUntil = t + math.max(0, p.armedMs), coolUntil = t + math.max(0, p.cooldownMs)}
+	showPower()
+end)
+
+RegisterNUICallback('garageSelect', function(data, cb)
+	local m = type(data) == 'table' and knownModel(data.id)
+	if not garageOpen or not inGarage() then closeGarage(); cb({ok = false}); return end
+	if not m or pendingModel then cb({ok = false}); return end
+	pendingModel, pendingAt = m.id, GetGameTimer()
+	TriggerServerEvent('derby:garageSelect', m.id)
+	showGarage()
+	cb({ok = true})
+end)
+RegisterNUICallback('garageClose', function(_, cb) closeGarage(); cb({ok = true}) end)
+RegisterNUICallback('powerActivate', function(_, cb) cb({ok = requestPower()}) end)
+RegisterCommand('ddgarage', function() openGarage(false) end, false)
+RegisterCommand('ddgarage_use', function() openGarage(true) end, false)
+RegisterCommand('ddpower', function() requestPower() end, false)
+if type(RegisterKeyMapping) == 'function' then
+	if garageConfig().Key ~= false then
+		RegisterKeyMapping('ddgarage_use', 'Derby: abrir garaje', 'keyboard', garageConfig().Key or 'J')
+	end
+	if Config.Power and Config.Power.Enabled and Config.Power.Key ~= false then
+		RegisterKeyMapping('ddpower', 'Derby: activar ariete', 'keyboard', Config.Power.Key or 'H')
+	end
+end
+
 local function setCoords(ent, x, y, z)
 	try(SetEntityCoords, ent, x + 0.0, y + 0.0, z + 0.0, false, false, false, false, -1.0)
 end
@@ -176,6 +309,7 @@ local function spawnCar(job, owner, models, first, x, y, z, heading)
 				deleteOwnedCar(record, false)
 				return nil
 			end
+			record.fallback = i ~= first
 			return record
 		end
 	end
@@ -191,6 +325,8 @@ RegisterNetEvent('derby:prepare', function(data)
 	if type(data) ~= 'table' or type(data.matchId) ~= 'number' or data.matchId <= lastPrepareId
 		or (state and state.matchId and data.matchId < state.matchId) then return end
 	lastPrepareId = data.matchId
+	closeGarage()
+	power, lastPowerRequest = nil, nil
 	local job = startMovement()
 	local old = cur
 	if old then deleteRoundCars(old, true) end
@@ -226,9 +362,19 @@ RegisterNetEvent('derby:prepare', function(data)
 		if not gz then fail('no ground'); return end
 		if not moveWithFreeze(job, ped, x, y, gz + 1.0) then fail('player unavailable'); return end
 
-		local record = spawnCar(job, round, Config.Vehicles, data.vehicle or 1, x, y, gz + 0.6, (s.heading or 0.0) + 0.0)
+		local m = knownModel(data.modelId)
+		local models, first = Config.Vehicles, data.vehicle or 1
+		if m then
+			models, first = {m.model}, 1
+			local fallback = Config.Vehicles and Config.Vehicles[1]
+			if fallback and fallback ~= m.model then models[2] = fallback end
+		end
+		local record = spawnCar(job, round, models, first, x, y, gz + 0.6, (s.heading or 0.0) + 0.0)
 		if not record then fail('vehicle'); return end
 		local veh = record.handle
+		if m and record.fallback then
+			hud({ type = 'toast', text = 'Tu auto favorito no cargó. Usarás el de respaldo esta ronda.', cls = 'info' })
+		end
 		if ped ~= PlayerPedId() or not exists(ped) or try(IsEntityDead, ped) ~= false then
 			fail('player unavailable')
 			return
@@ -529,6 +675,7 @@ RegisterNetEvent('derby:go', function(matchId)
 	if not cur or cur.matchId ~= matchId or not cur.alive or cur.phase ~= 'frozen' then return end
 	local round = cur
 	cur.phase = 'running'
+	showPower()
 	updateProtection()
 	if exists(cur.veh) then
 		try(FreezeEntityPosition, cur.veh, false)
@@ -553,6 +700,7 @@ RegisterNetEvent('derby:eliminated', function(matchId, reason, place, reasonCode
 	local job = startMovement()
 	if reasonCode == 'wrecked' and exists(round.veh) then explodeMyCar(round.veh) end
 	round.alive, round.reported, round.phase = false, true, 'eliminated'
+	showPower()
 	hud({ type = 'personal', mode = 'eliminated', reason = reason, place = place })
 	CreateThread(function()
 		Wait(3000)
@@ -565,6 +713,7 @@ RegisterNetEvent('derby:cleanup', function(matchId)
 	local round = cur
 	local wasAlive = round.alive
 	round.phase = 'over'
+	showPower()
 	-- Preserve a return already in flight. Otherwise replace the eliminated/prepare job, so only this one moves.
 	local alreadyReturning = round.returned
 	local job = alreadyReturning and movement or startMovement()
@@ -583,7 +732,7 @@ RegisterNetEvent('derby:cleanup', function(matchId)
 end)
 
 RegisterNetEvent('derby:toLobby', function()
-	if cur or not Config.AutoJoin or not Config.TeleportToLobbyOnJoin or not lobbyEligible then return end
+	if Config.Entry or cur or not Config.AutoJoin or not Config.TeleportToLobbyOnJoin or not lobbyEligible then return end
 	local job = startMovement('join-lobby')
 	CreateThread(function() toLobby(job) end)
 end)
@@ -637,6 +786,8 @@ RegisterNetEvent('derby:capture', function()
 end)
 
 RegisterNUICallback('ready', function(_, cb)
+	if garageOpen and not inGarage() then closeGarage() else showGarage() end
+	showPower()
 	if state then
 		local latest = {}
 		for k, v in pairs(state) do latest[k] = v end
@@ -698,11 +849,12 @@ RegisterNUICallback('copyResult', function(data, cb)
 	if not req.retried then
 		req.retried = true
 		CreateThread(function()
+			if garageOpen or try(IsNuiFocused) == true then pendingCopy = nil; return end
 			SetNuiFocus(true, false)
 			Wait(80)
 			hud({ type = 'copy', text = req.text, seq = req.seq })
 			Wait(120)
-			SetNuiFocus(false, false)
+			if not garageOpen then SetNuiFocus(false, false) end
 		end)
 	else
 		pendingCopy = nil
@@ -792,6 +944,7 @@ end, false)
 
 AddEventHandler('onClientResourceStop', function(res)
 	if res == GetCurrentResourceName() then
+		closeGarage()
 		cancelMovement()
 		releaseProtection()
 		for _, record in pairs(myCars) do deleteOwnedCar(record, true) end
@@ -802,6 +955,14 @@ end)
 CreateThread(function()
 	while true do
 		Wait(250)
+		if garageOpen and not inGarage() then closeGarage() end
+		if pendingModel and GetGameTimer() - pendingAt >= 4000 then
+			pendingModel = nil
+			if garageOpen then
+				showGarage()
+				hud({type = 'toast', text = 'El servidor no confirmó la selección. Vuelve a intentarlo.', cls = 'info'})
+			end
+		end
 		updateProtection()
 	end
 end)

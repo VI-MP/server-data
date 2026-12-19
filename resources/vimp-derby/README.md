@@ -33,12 +33,16 @@ Only start one resource that controls player spawning and round placement on a s
 ## Lobby, garage and entry pads
 
 - **Lobby:** meet other players freely. This is not a queue.
-- **Garage:** enter on foot and open it with **J** or `/ddgarage`. Pick a vehicle for future rounds; the server saves the selection when a stable player identity is available. Vehicle cards are previews, not extra vehicles. The menu releases controls when you leave or move to the grid.
+- **Garage:** enter on foot and open it with **J** or `/ddgarage`. Pick a vehicle for future rounds; the server saves the selection when a stable player identity is available. Browse the catalog without changing the saved vehicle, then use **Equipar** to save it. The camera and temporary preview are client-local and the menu never joins a queue. The menu releases controls when you leave or move to the grid.
 - **Arena entry:** look for the named native map marker or the contextual zone hint. Stand briefly on the pad for your chosen arena. Leaving the pad before the match reserves its drivers takes you out of the queue. The actual fighting platform is distinct from the entry pad. The server validates height as well as horizontal distance so another floor does not count.
 - **Charged ram:** when you are an active driver, **H** or `/ddpower` arms your next corroborated collision for a short window. It spends the charge and adds bonus Derby HP damage only on a valid hit; other drivers get a cue to avoid you. No physical push is applied to other cars.
 - The experience uses the project's [VI:MP identity kit](https://github.com/VI-MP/VI-MP/blob/687eba4b2cdc7d1930627485565fc9fde5f3f3ff/docs/IDENTITY.md). The HUD distinguishes statuses with words and symbols, not just color.
 
 The checked-in garage and entry coordinates near the existing lobby are **starting points**, not surveyed locations. In GTA, confirm that each pad is reachable at its configured Z, does not overlap the garage or another pad, and has a clear approach on foot. Validate the map markers and the NUI fallback on the server/client build you deploy. Actual GTA paint or tuning parts are not part of this version.
+
+## Showroom preview (development)
+
+Stock clients can browse and equip a car, but the 3D view stays off. The resource does not call the regular network-capable vehicle spawner for a preview. Enabling it requires a core build with scoped, cancellable preview entities and a surveyed `Config.Garage.Showroom.Anchor` (`x`, `y`, `z` and optional `heading`). No anchor is set by default. Test the 3D view with two clients: only the garage user should see the preview, and Escape, leaving the garage, or starting a round must clear its vehicle and camera. The chat alternatives continue to work independently of NUI.
 
 ## Commands
 
@@ -46,6 +50,7 @@ The checked-in garage and entry coordinates near the existing lobby are **starti
 | --- | --- |
 | `/dd entrar` / `/dd salir` | Opt back in on a valid entry pad / leave the queue or withdraw from a match |
 | `/ddgarage` / `/ddpower` | Open the garage near its marker / arm the charged ram during a match |
+| `/dd autos` / `/dd auto <id>` | List available vehicle IDs and your selection / select your car while on foot in the garage and out of the match. Works when the NUI is unavailable and never queues you. |
 | `/dd estado` / `/dd top` | Show the current phase or top scores |
 | `/ddadmin start` / `/ddadmin stop` | Force-start a queued round or stop the current match |
 | `/ddadmin arenas` / `/ddadmin arena <id>` | List arenas or pick the next one |

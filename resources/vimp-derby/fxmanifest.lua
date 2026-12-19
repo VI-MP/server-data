@@ -12,6 +12,8 @@ shared_scripts {
 }
 server_script 'server.lua'
 client_scripts {
+	'showroom_camera.lua',
+	'preview_vehicle_client.lua',
 	'client.lua',
 	'zones_client.lua',
 }

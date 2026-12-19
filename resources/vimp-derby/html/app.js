@@ -132,7 +132,7 @@
 		if (typeof m.key==='string') garageKey=shortText(m.key,14);
 		document.body.classList.toggle('in-garage',garageOpen);show($('garage'),garageOpen);
 		if(!garageOpen) {
-			clearTimeout(garageNoticeTimer);closing=false; pending=null;
+			clearTimeout(garageNoticeTimer);closing=false; pending=null;garageEscapeDown=false;
 			if(wasOpen&&$('garage').contains(document.activeElement)) document.activeElement.blur();
 			renderZones();renderLobby();renderBar();renderRoster();show($('feed'),localView());return;
 		}
@@ -146,6 +146,7 @@
 		if (!wasOpen) ($('garage-models').querySelector('[aria-pressed="true"]') || $('garage-models').firstElementChild || $('garage-close')).focus({preventScroll:true});
 		resetZoneView();
 	}
+	let garageEscapeDown=false;
 	async function closeGarage() {
 		if(!garageOpen||closing)return; closing=true;
 		if(!await post('garageClose',{})&&garageOpen)$('garage-feedback').textContent='No se pudo cerrar. Pulsa Esc para reintentar.';
@@ -155,7 +156,8 @@
 	$('garage-close').addEventListener('click',closeGarage);
 	document.addEventListener('keydown',e=>{
 		if(!garageOpen)return;
-		if(e.key==='Escape'){e.preventDefault();closeGarage();return;}
+		// Keep NUI focus through this press: Windows still reports a held Escape to the game after WM_KEYDOWN.
+		if(e.key==='Escape'){e.preventDefault();if(!e.repeat)garageEscapeDown=true;return;}
 		const all=Array.from($('garage').querySelectorAll('button'));
 		if(!all.length)return;
 		if(e.key==='Tab'){
@@ -167,6 +169,15 @@
 			all[(Math.max(i,0)+d+all.length)%all.length].focus();
 		}
 	});
+	document.addEventListener('keyup',e=>{
+		if(e.key!=='Escape')return;
+		const closingPress=garageEscapeDown;
+		garageEscapeDown=false;
+		if(!garageOpen||!closingPress)return;
+		e.preventDefault();
+		closeGarage();
+	});
+	window.addEventListener('blur',()=>{garageEscapeDown=false;});
 	function tickPower(){
 		const el=$('power');
 		const valid=!!(power?.enabled && state?.phase==='running' && same(power.matchId,state.matchId) && isPlaying() && !garageOpen);

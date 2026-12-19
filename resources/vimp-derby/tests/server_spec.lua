@@ -1,194 +1,21 @@
--- Execute the Derby server scripts with a deterministic FiveM/VI:MP host double.
--- Run from the resource directory: lua5.4 tests/server_spec.lua
-local function copy(v)
-    if type(v) ~= 'table' then return v end
-    local out = {}
-    for k, item in pairs(v) do out[k] = copy(item) end
-    return out
-end
-
-local function equal(actual, expected, label)
-    if actual ~= expected then
-        error(('%s: expected %s, got %s'):format(label, tostring(expected), tostring(actual)), 2)
-    end
-end
-
-local function contains(rows, id)
-    for _, r in ipairs(rows or {}) do if r.id == id then return r end end
-end
-
-local function host()
-    local h = { now = 10000, serial = 0, jobs = {}, events = {}, commands = {}, output = {},
-        players = {}, peds = {}, vehicles = {}, kvp = {}, json = {}, logs = {} }
-    local env = setmetatable({ math = setmetatable({ randomseed = function() end,
-        random = function(first) return first end }, { __index = math }) }, { __index = _G })
-    local function addJob(ms, thread)
-        h.serial = h.serial + 1
-        h.jobs[#h.jobs + 1] = { at = h.now + ms, n = h.serial, thread = thread }
-    end
-    env.CreateThread = function(fn) addJob(0, coroutine.create(fn)) end
-    env.Wait = coroutine.yield
-    env.SetTimeout = function(ms, fn) addJob(ms, coroutine.create(fn)) end
-    env.GetGameTimer = function() return h.now end
-    env.GetCurrentResourceName = function() return 'vimp-derby' end
-    function h:advance(ms)
-        local finish = self.now + ms
-        local runs = 0
-        while true do
-            table.sort(self.jobs, function(a, b) return a.at < b.at or a.at == b.at and a.n < b.n end)
-            if not self.jobs[1] or self.jobs[1].at > finish then break end
-            runs = runs + 1
-            assert(runs < 10000, 'scheduler did not advance')
-            local job = table.remove(self.jobs, 1)
-            self.now = job.at
-            local ok, wait = coroutine.resume(job.thread)
-            assert(ok, debug.traceback(job.thread, tostring(wait)))
-            if coroutine.status(job.thread) ~= 'dead' then addJob(math.max(wait or 0, 1), job.thread) end
-        end
-        self.now = finish
-    end
-    env.RegisterNetEvent = function(name, fn) h.events[name] = fn end
-    env.AddEventHandler = env.RegisterNetEvent
-    env.RegisterCommand = function(name, fn, restricted)
-        h.commands[name] = { fn = fn, restricted = restricted }
-    end
-    env.TriggerClientEvent = function(name, target, ...)
-        h.output[#h.output + 1] = { name = name, target = target, args = copy(table.pack(...)) }
-    end
-    env.print = function(...) h.logs[#h.logs + 1] = string.format('%s', (...)) end
-    env.GetPlayerName = function(id) local p = h.players[tonumber(id)]; return p and p.name end
-    env.GetPlayerIdentifierByType = function(id, kind)
-        local p = h.players[tonumber(id)]
-        if p and kind == 'license' then return p.license end
-    end
-    env.GetPlayerPed = function(id) return h.players[tonumber(id)] and 100 + tonumber(id) or 0 end
-    env.GetVehiclePedIsIn = function(ped) return h.peds[ped] or 0 end
-    env.GetPedInVehicleSeat = function(veh, seat) return seat == -1 and (h.vehicles[veh] or {}).seat or 0 end
-    local vector = {
-        __sub = function(a, b) return setmetatable({ x = a.x-b.x, y = a.y-b.y, z = a.z-b.z }, getmetatable(a)) end,
-        __len = function(v) return math.sqrt(v.x^2 + v.y^2 + v.z^2) end,
-    }
-    env.GetEntityCoords = function(entity)
-        return setmetatable(copy(h.vehicles[entity] and h.vehicles[entity].pos or
-               (h.players[entity - 100] and h.players[entity - 100].pos) or { x = 0, y = 0, z = 0 }), vector)
-    end
-    env.GetResourceKvpString = function(k) return h.kvp[k] end
-    env.SetResourceKvp = function(k, v) h.kvp[k] = v end
-    env.StartFindKvp = function(prefix)
-        local keys = {}
-        for name in pairs(h.kvp) do
-            if name:sub(1, #prefix) == prefix then keys[#keys + 1] = name end
-        end
-        table.sort(keys)
-        return { keys = keys, index = 0 }
-    end
-    env.FindKvp = function(handle) handle.index = handle.index + 1; return handle.keys[handle.index] end
-    env.EndFindKvp = function() end
-    -- KVP persistence is observable, but these cases are not JSON codec tests.
-    env.json = {
-        encode = function(value)
-            local key = 'json:' .. (#h.json + 1)
-            h.json[#h.json + 1] = copy(value)
-            return key
-        end,
-        decode = function(str)
-            if str == '{}' then return {} end
-            if str == 'null' then return nil end
-            return copy(h.json[assert(tonumber(str:match('^json:(%d+)$')), 'invalid JSON test token')])
-        end,
-    }
-    function h:emit(src, event, ...)
-        env.source = src
-        assert(self.events[event], 'missing event: ' .. event)(...)
-        env.source = nil
-    end
-    function h:command(src, cmd, ...)
-        local spec = assert(self.commands[cmd], 'missing command: ' .. cmd)
-        spec.fn(src, {...})
-    end
-    function h:add(id, name, license)
-        self.players[id] = { name = name, license = license or 'license:' .. name,
-            pos = { x = -301, y = 454, z = 41 } }
-        self.peds[100 + id] = 1000 + id
-        self.vehicles[1000 + id] = { seat = 100 + id, pos = copy(self.players[id].pos) }
-        self:emit(id, 'derby:hello')
-    end
-    function h:drop(id)
-        self.players[id] = nil
-        self.vehicles[1000 + id] = nil
-        self.peds[100 + id] = nil
-        self:emit(id, 'playerDropped')
-    end
-    function h:messages(name, target)
-        local out = {}
-        for _, e in ipairs(self.output) do
-            if e.name == name and (target == nil or target == e.target) then out[#out + 1] = e end
-        end
-        return out
-    end
-    function h:state()
-        local out = self:messages('derby:state', -1)
-        return assert(out[#out], 'no broadcast state').args[1]
-    end
-    function h:stats(name)
-        return env.json.decode(self.kvp['stats:license:' .. name] or '{}')
-    end
-    assert(loadfile('config.lua', 't', env))()
-    assert(loadfile('zone.lua', 't', env))()
-    assert(loadfile('server.lua', 't', env))()
-    h.config = env.Config
-    h.zone = env.Zone
-    h:advance(0)
-    return h
-end
-
-local function start(h, ...)
-    for i, name in ipairs({...}) do h:add(i, name) end
-    h:command(0, 'ddadmin', 'start')
-    local state = h:state()
-    equal(state.phase, 'preparing', 'phase after console start')
-    return state.matchId
-end
-
-local function seatAtSlot(h, id)
-    local out = h:messages('derby:prepare', id)
-    local prep = assert(out[#out], 'missing prepare for driver').args[1]
-    h.vehicles[1000 + id].pos = copy(prep.slot)
-end
-
-local function ready(h, match, ...)
-    local ids = {...}
-    for _, id in ipairs(ids) do
-        seatAtSlot(h, id)
-        h:emit(id, 'derby:ready', match)
-    end
-    h:advance(1000)
-    equal(h:state().phase, 'countdown', 'phase after ready')
-    h:advance(1000 * h.config.StartCountdown)
-    equal(h:state().phase, 'running', 'phase after countdown')
-    for _, id in ipairs(ids) do
-        h.vehicles[1000 + id].pos = copy(h.players[id].pos)
-    end
-end
-
-local function damagesTo(h, id) return #h:messages('derby:damaged', id) end
-
+local T = dofile('tests/host.lua')
+local host,equal,contains,start,ready,damagesTo=T.host,T.equal,T.contains,T.start,T.ready,T.damagesTo
+local copy=T.copy
 local cases = {
     {'lobby starts when full enough; opt-out and late join are queue-only', function()
         local h = host()
         equal(h.commands.dd.restricted, false, '/dd is public')
         equal(h.commands.ddadmin.restricted, true, '/ddadmin requires ACE')
-        h:add(1, 'A')
-        h:advance(1000)
+        h:add(1, 'A'); h:pad(1)
+        h:advance(2000)
         equal(h:state().phase, 'waiting', 'one player cannot autostart')
-        h:add(2, 'B')
-        h:advance(1000)
+        h:add(2, 'B'); h:pad(2)
+        h:advance(2000)
         equal(h:state().phase, 'lobby', 'enough players')
         h:command(2, 'dd', 'salir')
         h:advance(1000)
         equal(h:state().phase, 'waiting', 'opt-out ends lobby countdown')
-        h:command(2, 'dd', 'entrar')
-        h:advance(1000)
+        h:walk(2,h.config.Lobby); h:advance(1100); h:pad(2); h:advance(2000)
         h:advance(1000 * h.config.LobbyCountdown)
         local match = h:state().matchId
         ready(h, match, 1, 2)
@@ -196,7 +23,9 @@ local cases = {
         h:advance(1000)
         equal(h:state().phase, 'running', 'late join does not change phase')
         equal(#h:messages('derby:prepare', 3), 0, 'late join does not spawn')
-        equal(contains(h:state().queue, 3).name, 'C', 'late join queues for next match')
+        equal(contains(h:state().queue, 3), nil, 'late join stays free until entering a pad')
+        h:pad(3); h:advance(2000)
+        equal(contains(h:state().queue, 3).name, 'C', 'walking onto pad queues for next match')
         h:emit(3, 'derby:ready', match)
         equal(contains(h:state().alive, 3), nil, 'late join is not an active racer')
     end},
@@ -206,8 +35,8 @@ local cases = {
         h:emit(1, 'derby:ready', match + 1)
         h:emit(1, 'derby:ready', match)
         h:advance(h.config.PrepareTimeout * 1000)
-        equal(h:state().phase, 'lobby', 'unready match is cancelled')
-        equal(#h:state().queue, 2, 'both connected players are requeued')
+        equal(h:state().phase, 'waiting', 'unready match is cancelled')
+        equal(#h:state().queue, 0, 'cancelled match is not requeued automatically')
         equal(h:stats('A').wins, nil, 'cancelled match awards no win')
         equal(#h:messages('derby:cleanup', 1), 1, 'cleanup sent once')
         equal(h:messages('derby:sweep')[1].args[1], match, 'sweep is scoped to cancelled match')
@@ -242,8 +71,9 @@ local cases = {
             equal(h:stats(name).points, h.config.Points.survivedTimeout, 'earned timeout reward')
         end
         h:advance(h.config.EndScreen * 1000)
-        equal(h:state().phase, 'lobby', 'return to lobby')
+        equal(h:state().phase, 'waiting', 'return to free lobby')
         equal(#h:messages('derby:cleanup', 1), 1, 'first cleanup')
+        h:pad(1); h:pad(2); h:advance(2250)
         h:command(0, 'ddadmin', 'start')
         local second = h:state().matchId
         assert(second ~= first, 'round IDs must differ')

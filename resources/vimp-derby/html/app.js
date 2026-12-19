@@ -26,12 +26,157 @@
 	let hurtTimer = null;
 
 	const show = (el, on) => el.classList.toggle('hidden', !on);
-	const mine = (entry) => me > 0 && entry.id === me;
+	const mine = (entry) => me > 0 && String(entry.id) === String(me);
 	const maxHealth = () => Math.max(1, number(state?.maxHealth, 100));
 	const aliveMe = () => state?.alive.find(mine);
 	const outMe = () => state?.out.find(mine);
 	const isPlaying = () => !!aliveMe() && personal !== 'eliminated';
 	const hasRound = () => !!state && ['preparing', 'countdown', 'running', 'ended'].includes(state.phase);
+
+
+	let zones = [], garageOpen = false, power = null, garageKey = 'J', models = [], selected = null, pending = null;
+	let garageNoticeTimer = null, closing = false;
+	const same = (a, b) => a != null && b != null && String(a) === String(b);
+	const myQueue = () => state?.queue.find(mine);
+	const near = () => zones.filter(z => z.distance <= 22 || z.inside).sort((a,b) => Number(b.inside) - Number(a.inside) || a.distance - b.distance)[0];
+	const raceView = () => !!state && (isPlaying() || !!outMe() || !!myQueue());
+	const localView = () => !garageOpen && (raceView() || !!near());
+	const hintFor = (z) => {
+		if (z.kind === 'garage') return z.inside ? (z.inVehicle ? 'Baja del auto para abrir tu garaje.' : 'Abre tu garaje: ' + (garageKey ? garageKey + ' · ' : '') + '/ddgarage') : 'Acércate para elegir tu auto.';
+		if (z.kind === 'lobby') return 'Zona libre. Aquí no entras a ninguna cola.';
+		if (same(myQueue()?.arenaId,z.id)) return 'Ya estás en cola. Sal de la zona para retirarte.';
+		return z.inside ? (z.inVehicle ? 'Baja del auto para entrar a la cola.' : 'Permanece dentro para entrar a la cola.') : 'Entra a pie en la zona para hacer fila.';
+	};
+	const zoneTitles = {arena:'ACCESO A LA ARENA',garage:'GARAJE',lobby:'LOBBY LIBRE'};
+	const signs = {arena:'A',garage:'G',lobby:'L'};
+	const shortText = (v,n=72) => String(v ?? '').slice(0,n);
+	function resetZoneView() {
+		$('zone-pins').replaceChildren(); show($('zone-ring'), false); show($('zone-guide'), false);
+	}
+	function renderZones() {
+		const anchor = near(), box = $('zone-pins');
+		if (!state || garageOpen || isPlaying()) { resetZoneView(); return; }
+		const ring = $('zone-ring'), validPt = p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x>=0 && p.x<=1 && p.y>=0 && p.y<=1;
+		const outline = zones.filter(z=>(z.kind==='garage'||z.kind==='arena')&&Array.isArray(z.ring)&&z.ring.length===12&&z.ring.every(validPt)).sort((a,b)=>a.distance-b.distance)[0];
+		show(ring,!!outline);
+		if(outline){ring.dataset.kind=outline.kind;ring.firstElementChild.setAttribute('points',outline.ring.map(p=>(p.x*1000).toFixed(1)+','+(p.y*1000).toFixed(1)).join(' '));}
+		const occupied = [];
+		// Labels only at real projected coordinates. Never invent an offscreen direction or minimap position.
+		const points = zones.filter(z=>Number.isFinite(z.sx)&&Number.isFinite(z.sy)&&z.sx>=0.07&&z.sx<=0.93&&z.sy>=0.09&&z.sy<=0.86)
+			.sort((a,b)=> a.distance-b.distance);
+		const visible = new Set();
+		for (const z of points) {
+			if (occupied.length===3 || occupied.some(q=>Math.abs(q.sx-z.sx)<0.15 && Math.abs(q.sy-z.sy)<0.075)) continue;
+			occupied.push(z);
+			const k = z.kind + ':' + z.id;
+			visible.add(k);
+			let pin = Array.from(box.children).find(p=>p.dataset.zone === k);
+			if(!pin) { pin=document.createElement('div'); pin.dataset.zone=k; pin.className='zone-pin '+z.kind; pin.append(document.createElement('b'),document.createElement('span')); box.append(pin); }
+			pin.firstChild.textContent=signs[z.kind]; pin.lastChild.textContent=z.label+' · '+Math.round(z.distance)+' m';
+			pin.style.left=(z.sx*100)+'%'; pin.style.top=(z.sy*100)+'%';
+		}
+		for (const el of Array.from(box.children)) if(!visible.has(el.dataset.zone)) el.remove();
+		show($('zone-guide'), !!anchor);
+		if (!anchor) return;
+		$('zone-guide').dataset.kind=anchor.kind;
+		$('zone-code').textContent=signs[anchor.kind];
+		$('zone-kind').textContent=zoneTitles[anchor.kind] + (anchor.inside ? ' · AQUÍ' : ' · '+Math.round(anchor.distance)+' M');
+		$('zone-label').textContent=anchor.label;
+		$('zone-instruction').textContent=hintFor(anchor);
+	}
+	function receiveZones(data) {
+		const prior=near();
+		zones=list(data).filter(z=>Object.hasOwn(signs,z.kind)&& Number.isFinite(z.distance)&&z.distance>=0)
+			.map(z=>({...z,label:shortText(z.label||zoneTitles[z.kind]),inside:z.inside===true}));
+		renderZones();
+		const current=near();
+		if (prior?.kind!==current?.kind || prior?.id!==current?.id || prior?.inside!==current?.inside) {
+			renderLobby();renderBar();renderRoster();show($('feed'),localView());renderWinner();
+		}
+	}
+	async function post(name, data) {
+		const ac=new AbortController(), timer=setTimeout(()=>ac.abort(),2200);
+		try {
+			const r=await fetch('https://'+res+'/'+name,{method:'POST',headers:{'Content-Type':'application/json; charset=UTF-8'},body:JSON.stringify(data||{}),signal:ac.signal});
+			if(!r.ok) return false;
+			const out=await r.json(); return out?.ok === true || out===true;
+		} catch (_) {return false;} finally {clearTimeout(timer);}
+	}
+	function refreshCards() {
+		const el=$('garage-models');
+		const focused=document.activeElement?.dataset?.model;
+		el.replaceChildren();
+		$('garage-total').textContent=String(models.length).padStart(2,'0');
+		for(const [idx,model] of models.entries()){
+			const b=document.createElement('button'); b.type='button'; b.className='model'; b.dataset.model=model.id;
+			const equipped=selected===model.id, waiting=pending===model.id;
+			b.setAttribute('aria-pressed',String(equipped));
+			b.setAttribute('aria-disabled',String(!!pending || equipped));
+			const numberTag=document.createElement('span'), title=document.createElement('b'), flag=document.createElement('span');
+			numberTag.className='model-no';numberTag.textContent=String(idx+1).padStart(2,'0');
+			title.textContent=model.label;flag.className='model-flag';flag.textContent=waiting?'GUARDANDO…':equipped?'✓ ELEGIDO':'ELEGIR';
+			b.append(numberTag,title,flag); el.append(b);
+			if (focused===model.id) b.focus({preventScroll:true});
+		}
+	}
+	function selectModel(id) {
+		if (!garageOpen || !!pending || selected===id || !models.some(m=>m.id===id)) return;
+		pending=id;refreshCards();$('garage-feedback').textContent='Esperando confirmación…';
+		const release=()=>{if(garageOpen&&pending===id){pending=null;refreshCards();$('garage-feedback').textContent='No se confirmó el cambio. Puedes reintentarlo.';}};
+		clearTimeout(garageNoticeTimer);garageNoticeTimer=setTimeout(release,3500);
+		post('garageSelect',{id}).then(ok=>{if(!ok) release();});
+	}
+	function renderGarage(m) {
+		const wasOpen=garageOpen, oldSelected=selected;
+		garageOpen=m.open===true;
+		if (typeof m.key==='string') garageKey=shortText(m.key,14);
+		document.body.classList.toggle('in-garage',garageOpen);show($('garage'),garageOpen);
+		if(!garageOpen) {
+			clearTimeout(garageNoticeTimer);closing=false; pending=null;
+			if(wasOpen&&$('garage').contains(document.activeElement)) document.activeElement.blur();
+			renderZones();renderLobby();renderBar();renderRoster();show($('feed'),localView());return;
+		}
+		models=list(m.models).filter(x=>typeof x.id==='string'&&x.id.length&&x.id.length<65).slice(0,64)
+			.map(x=>({id:x.id,label:shortText(x.label||x.id)}));
+		const match=models.find(x=>x.id===m.selected);
+		selected=match?.id??null; pending=models.some(x=>x.id===m.pending)?m.pending:null;
+		refreshCards();
+		if(!pending)clearTimeout(garageNoticeTimer);
+		$('garage-feedback').textContent=!models.length?'No hay autos habilitados.':pending?'Esperando confirmación…':selected?(wasOpen&&oldSelected!==selected?'Guardado: ':'Tu favorito: ')+match.label:'Elige un modelo para guardarlo como favorito.';
+		if (!wasOpen) ($('garage-models').querySelector('[aria-pressed="true"]') || $('garage-models').firstElementChild || $('garage-close')).focus({preventScroll:true});
+		resetZoneView();
+	}
+	async function closeGarage() {
+		if(!garageOpen||closing)return; closing=true;
+		if(!await post('garageClose',{})&&garageOpen)$('garage-feedback').textContent='No se pudo cerrar. Pulsa Esc para reintentar.';
+		closing=false;
+	}
+	$('garage-models').addEventListener('click',e=>{const b=e.target.closest('[data-model]');if(b)selectModel(b.dataset.model);});
+	$('garage-close').addEventListener('click',closeGarage);
+	document.addEventListener('keydown',e=>{
+		if(!garageOpen)return;
+		if(e.key==='Escape'){e.preventDefault();closeGarage();return;}
+		const all=Array.from($('garage').querySelectorAll('button'));
+		if(!all.length)return;
+		if(e.key==='Tab'){
+			const first=all[0],last=all[all.length-1];
+			if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+			else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+		} else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+			e.preventDefault();const i=all.indexOf(document.activeElement),d=e.key==='ArrowDown'?1:-1;
+			all[(Math.max(i,0)+d+all.length)%all.length].focus();
+		}
+	});
+	function tickPower(){
+		const el=$('power');
+		const valid=!!(power?.enabled && state?.phase==='running' && same(power.matchId,state.matchId) && isPlaying() && !garageOpen);
+		show(el,valid);if(!valid)return;
+		const age=performance.now()-power.at;
+		const armed=Math.max(0,power.armedMs-age),cool=Math.max(0,power.cooldownMs-age);
+		el.dataset.phase=armed>0?'armed':cool>0?'cooling':'ready';
+		$('power-label').textContent=armed>0?'Cargado · '+Math.ceil(armed/1000)+' s':cool>0?'Recarga · '+Math.ceil(cool/1000)+' s':'Listo · activar';
+		$('power-key').textContent=power.key||'/ddpower';
+	}
 
 	function resetTransient() {
 		for (const timer of [bigTimer, subTimer, toastTimer, hurtTimer]) clearTimeout(timer);
@@ -41,9 +186,9 @@
 	}
 
 	function hpColor(hp) {
-		if (hp > 60) return '#3ee07a';
-		if (hp > 30) return '#ffc531';
-		return '#ff4f2b';
+		if (hp > 60) return '#3ee0a1';
+		if (hp > 30) return '#ffc247';
+		return '#ff5a3c';
 	}
 
 	function big(text, cls, ms) {
@@ -71,9 +216,10 @@
 	}
 
 	function renderBar() {
-		if (!state) return;
+		if (!state || !localView() || (!raceView() && !hasRound()) || (state.phase==='lobby' && state.countdownArenaId && myQueue() && !same(myQueue().arenaId,state.countdownArenaId))) return show($('bar'),false);
 		show($('bar'), true);
 		let text = PHASE_TEXT[state.phase] || state.phase;
+		if(state.phase==='lobby' && state.countdownArenaId){const a=state.arenas.find(a=>same(a.id,state.countdownArenaId));if(a)text=a.name+' · '+text;}
 		if (state.arena && state.phase !== 'waiting' && state.phase !== 'lobby') {
 			text = `${state.arena.name} · ${text}`;
 			if (state.phase === 'running' && state.shrinking) text += ' · ¡la zona se cierra!';
@@ -97,37 +243,27 @@
 			else if (wasCounting) show($('big'), false);
 		}
 	}
-	setInterval(tickClock, 250);
+	setInterval(() => { tickClock();tickPower(); }, 250);
 
 	function renderLobby() {
-		const inRound = hasRound();
-		const eliminated = inRound && (personal === 'eliminated' || !!outMe());
-		const observing = inRound && !aliveMe() && !eliminated;
-		const visible = !!state && (!inRound || eliminated || observing);
-		show($('lobby'), visible);
-		if (!visible) return;
-		const q = state.queue;
-		const queued = q.some(mine);
-		$('lobby-title').textContent = eliminated ? 'ELIMINADO' : observing ? 'FUERA DE LA RONDA' : 'LOBBY';
-		let status;
-		if (eliminated) status = outMe()?.reason || 'Espera la próxima ronda.';
-		else if (observing) status = state.phase === 'ended'
-			? 'Espera la próxima ronda.'
-			: 'No participas en esta ronda. Puedes entrar a la próxima.';
-		else if (state.phase === 'waiting') {
-			const needed = Math.max(0, number(state.minPlayers) - q.length);
-			status = needed === 1 ? 'Falta 1 jugador.' : `Faltan ${needed} jugadores.`;
-		} else status = 'La ronda comienza pronto.';
-		$('lobby-status').textContent = status;
-		$('lobby-count').textContent = `${q.length}/${number(state.maxPlayers, q.length)} en cola · ${queued ? 'Estás en la cola' : 'No estás en la cola'}`;
-		$('lobby-list').innerHTML = q.slice(0, 6).map((p) =>
-			`<li class="${mine(p) ? 'me' : ''}"><span>${esc(p.name)}${mine(p) ? ' (tú)' : ''}</span></li>`).join('');
-		show($('lobby-more'), q.length > 6);
-		$('lobby-more').textContent = q.length > 6 ? `+${q.length - 6} en cola` : '';
+		const q=state?.queue||[], self=q.find(mine), a=(state?.arenas||[]).find(x=>same(x.id,self?.arenaId));
+		const eliminated=hasRound()&&(personal==='eliminated'||!!outMe());
+		const anchor=near();
+		const atEntry=anchor?.kind==='arena', visible=!!state&&!garageOpen&&!isPlaying()&&(!!self||eliminated||atEntry&&anchor.inside);
+		show($('lobby'),visible);if(!visible)return;
+		const entry=a||(state.arenas||[]).find(x=>same(x.id,anchor?.id));
+		const mineArena=entry?.id??self?.arenaId??anchor?.id;
+		const names=q.filter(x=>same(x.arenaId,mineArena));
+		const count=number(entry?.queued,names.length), needed=Math.max(0,number(state.minPlayers)-count);
+		$('lobby-title').textContent=eliminated?'ELIMINADO':self?'EN COLA':'ACCESO A LA ARENA';
+		$('lobby-status').textContent=eliminated?(outMe()?.reason||'Fuera de la ronda.'):(entry?.name||anchor?.label||'Arena');
+		$('lobby-count').textContent=count+' en cola'+(self&&needed>0?' · Faltan '+needed:'');
+		$('lobby-list').innerHTML=names.slice(0,4).map(p=>'<li class="'+(mine(p)?'me':'')+'"><span>'+esc(p.name)+(mine(p)?' (tú)':'')+'</span></li>').join('');
+		show($('lobby-more'),names.length>4); $('lobby-more').textContent='+'+(names.length-4)+' en cola';
+		$('lobby-hint').textContent=self?'Sal de la zona para retirarte.':eliminated?'Puedes esperar en el lobby.':'Solo esta zona te inscribe.';
 	}
-
 	function renderRoster() {
-		const visible = hasRound();
+		const visible = hasRound() && !garageOpen && (isPlaying() || !!outMe());
 		show($('roster'), !!visible);
 		if (!visible) return;
 		$('alive-count').textContent = state.alive.length;
@@ -141,7 +277,7 @@
 			const pct = percent(p.hp, maxHealth());
 			const kills = Math.max(0, Math.floor(number(p.kills)));
 			return `<li class="${mine(p) ? 'me' : ''}">
-				<div class="alive-row"><span>${esc(p.name)}${mine(p) ? ' (tú)' : ''}</span><span class="k">${kills ? kills + ' elim. · ' : ''}${pct}%</span></div>
+				<div class="alive-row"><span>${esc(p.name)}${mine(p) ? ' (tú)' : ''}${number(p.armedMs)>0?' · ARIETE':''}</span><span class="k">${kills ? kills + ' elim. · ' : ''}${pct}%</span></div>
 				<div class="mini-hp" aria-hidden="true"><div class="mini-hp-fill" style="width:${pct}%;background:${hpColor(pct)}"></div></div>
 			</li>`;
 		}).join('') + (state.alive.length > 6 ? `<li class="more">+${state.alive.length - 6} en juego</li>` : '');
@@ -172,7 +308,7 @@
 	}
 
 	function renderWinner() {
-		const w = state && state.phase === 'ended' && state.winner;
+		const w = state && raceView() && !garageOpen && state.phase === 'ended' && state.winner;
 		show($('winner'), !!w);
 		if (!w) return;
 		$('winner-label').textContent = w.draw ? 'EMPATE' : 'GANADOR';
@@ -189,12 +325,12 @@
 			me = 0;
 			personal = 'none';
 			clock = { left: 0, at: performance.now() };
-			resetTransient();
+			resetTransient();resetZoneView(); power=null;tickPower(); if(garageOpen)renderGarage({open:false});
 			for (const id of ['bar', 'roster', 'lobby']) show($(id), false);
 			$('feed').replaceChildren();
 			return;
 		}
-		const nextMe = number(myId);
+		const nextMe = number(Number(myId));
 		if (state && (state.matchId !== s.matchId || nextMe !== me)) {
 			resetTransient();
 			personal = 'none';
@@ -205,12 +341,12 @@
 		}
 		if (s.phase === 'waiting' || s.phase === 'lobby') personal = 'none';
 		if (s.phase === 'ended' && state?.phase !== 'ended') resetTransient();
-		state = { ...s, alive: list(s.alive), out: list(s.out), queue: list(s.queue) };
+		state = { ...s, arenas:list(s.arenas), alive: list(s.alive), out: list(s.out), queue: list(s.queue) };
 		me = nextMe;
 		clock = { left: number(s.timeLeft), at: performance.now() };
 		if (!isPlaying()) show($('warn'), false);
 		renderBar(); renderRoster(); renderLobby(); renderWinner();
-		renderMyHp(aliveMe()?.hp);
+		renderMyHp(aliveMe()?.hp);renderZones();tickPower();show($('feed'), localView());
 	}
 
 	function feed(text, kind) {
@@ -251,6 +387,10 @@
 	window.addEventListener('message', (e) => {
 		const m = e.data || {};
 		switch (m.type) {
+			case 'garage': renderGarage(m); break;
+			case 'zones': receiveZones(m.zones); break;
+			case 'power':
+				power={matchId:m.matchId,enabled:m.enabled===true,armedMs:number(m.armedMs),cooldownMs:number(m.cooldownMs),key:shortText(m.key||'/ddpower',16),at:performance.now()};tickPower();break;
 			case 'state': onState(m.state, m.me); break;
 			case 'feed': feed(m.text, m.kind); break;
 			case 'countdown':

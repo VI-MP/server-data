@@ -27,3 +27,11 @@ jobs:
       - name: Test Derby client lifecycle
         working-directory: resources/vimp-derby
         run: lua5.4 tests/client_spec.lua client.lua
+      - name: Test Derby Arcade
+        working-directory: resources/vimp-derby
+        run: lua5.4 tests/arcade_spec.lua
+      - name: Test Arcade client and markers
+        working-directory: resources/vimp-derby
+        run: |
+          lua5.4 tests/arcade_client_spec.lua client.lua
+          lua5.4 tests/markers_spec.lua .

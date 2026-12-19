@@ -8,7 +8,7 @@ Config = {}
 -- ---- Lobby y partidas --------------------------------------------------------------------------------------------
 Config.MinPlayers         = 2      -- jugadores en cola para que arranque la cuenta del lobby (1 = pruebas a solas; 2 para jugar)
 Config.MaxPlayers         = 16     -- cupos por partida (el resto espera la siguiente)
-Config.AutoJoin           = true   -- al entrar al servidor, a la cola automáticamente (/dd salir para no jugar)
+Config.AutoJoin           = false  -- entrar al servidor nunca inscribe en una ronda
 Config.LobbyCountdown     = 10     -- segundos de lobby antes de cada partida
 Config.FullLobbyCountdown = 5      -- si la cola se llena, la cuenta baja a esto
 Config.PrepareTimeout     = 25     -- segundos para que todos aparezcan en su auto; el que no, queda fuera
@@ -19,8 +19,24 @@ Config.ArenaRotation      = 'random'  -- 'random' o 'order'
 
 -- Dónde esperan los jugadores (y adónde vuelven al quedar fuera).
 Config.Lobby = { x = -377.9, y = 477.1, z = 5.2, heading = 0.0 }
-Config.TeleportToLobbyOnJoin = true   -- true: al conectarse, al lobby
+Config.TeleportToLobbyOnJoin = false  -- el mundo, lobby y garaje son de acceso libre
 Config.LobbyGodmode          = true   -- protege mientras esperas en la cola del lobby
+
+-- Señalización y zonas del recinto: las entradas se ubican A PIE, fuera de la pista.
+-- Son coordenadas iniciales a nivel del lobby de Sahara: valida suelo, altura y acceso en tu mapa.
+-- Altura = tolerancia vertical desde el centro; radio = distancia horizontal en metros.
+-- /ddadmin setentry <id> y /ddadmin setgarage recalibran las zonas sin cambiar el mapa del juego.
+Config.Entry = { radius = 5.0, height = 3.0, dwellMs = 750, leaveMargin = 1.0 }
+Config.Garage = {
+    Zone = { x = -389.9, y = 477.1, z = 5.2, radius = 4.5, height = 3.0 },
+    Key = 'J',
+    -- Identificadores cortos para la interfaz; las claves de 64 bits se quedan en Lua.
+    Models = {
+        { id = 'dominatorbuggy', label = 'Dominator Buggy', model = 0x10B562DEC1E138AA },
+        { id = 'montagne', label = 'Vapid Montagne', model = 0xAB8A9425D879B1C4 },
+    },
+}
+Config.Power = { Enabled = true, WindowMs = 2500, CooldownMs = 18000, Bonus = 40, Key = 'H' }
 
 -- ---- Reglas de la ronda ------------------------------------------------------------------------------------------
 Config.FallDepth          = 4.0    -- metros bajo el suelo de tu punto de salida = te caíste (si la arena no define minZ)
@@ -69,7 +85,7 @@ Config.HeadingUnits = 'radians'
 Config.Vehicles = {
 	0x10B562DEC1E138AA,  -- dominatorbuggy
 }
-Config.SameCarForAll = true
+Config.SameCarForAll = false  -- el servidor bloquea el auto elegido al preparar la ronda
 
 -- ---- Arenas ------------------------------------------------------------------------------------------------------
 -- Cada arena define sus propias zonas de spawn pre-definidas (`spawns = { { x, y, z, heading }, ... }`).
@@ -77,6 +93,8 @@ Config.Arenas = {
 	{
 		id = 'sahara',
 		name = 'Sahara Arena',
+		-- Zona de inscripción en el lobby; NO la plataforma elevada donde se combate.
+		entry = { x = -365.9, y = 477.1, z = 5.2, radius = 5.0, height = 3.0 },
 		x = -302.0,
 		y = 453.5,
 		z = 41.9,

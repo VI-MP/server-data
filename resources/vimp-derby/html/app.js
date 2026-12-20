@@ -26,12 +26,285 @@
 	let hurtTimer = null;
 
 	const show = (el, on) => el.classList.toggle('hidden', !on);
-	const mine = (entry) => me > 0 && entry.id === me;
+	const mine = (entry) => me > 0 && String(entry.id) === String(me);
 	const maxHealth = () => Math.max(1, number(state?.maxHealth, 100));
 	const aliveMe = () => state?.alive.find(mine);
 	const outMe = () => state?.out.find(mine);
 	const isPlaying = () => !!aliveMe() && personal !== 'eliminated';
 	const hasRound = () => !!state && ['preparing', 'countdown', 'running', 'ended'].includes(state.phase);
+
+
+	let zones = [], garageOpen = false, power = null, garageKey = 'J', models = [], selected = null, pending = null;
+	let garageNoticeTimer = null, closing = false, ringStamp = '';
+	let previewModel = null, previewStatus = 'unavailable', previewSupported = false;
+	let previewSeq = 0, previewRequest = 0, previewDebounce = null, previewTimeout = null;
+	let modelCards = new Map(), garageNotice = '', equipRequest = null;
+	const same = (a, b) => a != null && b != null && String(a) === String(b);
+	const myQueue = () => state?.queue.find(mine);
+	const near = () => zones.filter(z => z.distance <= 22 || z.inside).sort((a,b) => Number(b.inside) - Number(a.inside) || a.distance - b.distance)[0];
+	const raceView = () => !!state && (isPlaying() || !!outMe() || !!myQueue());
+	const localView = () => !garageOpen && (raceView() || !!near());
+	const hintFor = (z) => {
+		if (z.kind === 'garage') return z.inside ? (z.inVehicle ? 'Baja del auto para abrir tu garaje.' : 'Abre tu garaje: ' + (garageKey ? garageKey + ' · ' : '') + '/ddgarage') : 'Acércate para elegir tu auto.';
+		if (z.kind === 'lobby') return 'Zona libre. Aquí no entras a ninguna cola.';
+		if (same(myQueue()?.arenaId,z.id)) return 'Ya estás en cola. Sal de la zona para retirarte.';
+		return z.inside ? (z.inVehicle ? 'Baja del auto para entrar a la cola.' : 'Permanece dentro para entrar a la cola.') : 'Entra a pie en la zona para hacer fila.';
+	};
+	const zoneTitles = {arena:'ACCESO A LA ARENA',garage:'GARAJE',lobby:'LOBBY LIBRE'};
+	const signs = {arena:'A',garage:'G',lobby:'L'};
+	const shortText = (v,n=72) => String(v ?? '').slice(0,n);
+	function resetZoneView() {
+		const box=$('zone-pins'); if(box.firstChild) box.replaceChildren();
+		show($('zone-ring'), false); show($('zone-guide'), false);
+	}
+	const setText = (node, value) => { if (node.textContent !== value) node.textContent = value; };
+	const setStyle = (node, prop, value) => { if (node.style[prop] !== value) node.style[prop] = value; };
+	function placeRing(ring, outline) {
+		show(ring, !!outline);
+		if (!outline) return;
+		const pts = outline.ring.map(p => [Math.round(p.x*1000), Math.round(p.y*1000)]);
+		const points = pts.map(([x,y]) => x+','+y).join(' ');
+		const stamp = outline.kind+'|'+points;
+		if (stamp===ringStamp) return;
+		ringStamp=stamp;
+		// Bound the painted viewport to the actual footprint instead of updating a full-screen SVG.
+		const sx=pts.map(p=>p[0]), sy=pts.map(p=>p[1]);
+		const minX=Math.max(0,Math.min(...sx)-5), minY=Math.max(0,Math.min(...sy)-5);
+		const width=Math.max(1,Math.min(1000,Math.max(...sx)+5)-minX);
+		const height=Math.max(1,Math.min(1000,Math.max(...sy)+5)-minY);
+		ring.dataset.kind=outline.kind;
+		setStyle(ring,'left',minX/10+'%'); setStyle(ring,'top',minY/10+'%');
+		setStyle(ring,'width',width/10+'%'); setStyle(ring,'height',height/10+'%');
+		ring.setAttribute('viewBox',minX+' '+minY+' '+width+' '+height);
+		ring.firstElementChild.setAttribute('points',points);
+	}
+	function renderZones() {
+		const anchor = near(), box = $('zone-pins');
+		if (!state || garageOpen || isPlaying()) { resetZoneView(); return; }
+		const ring = $('zone-ring'), validPt = p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x>=0 && p.x<=1 && p.y>=0 && p.y<=1;
+		const outline = zones.filter(z=>(z.kind==='garage'||z.kind==='arena')&&Array.isArray(z.ring)&&z.ring.length===12&&z.ring.every(validPt)).sort((a,b)=>a.distance-b.distance)[0];
+		placeRing(ring,outline);
+		const occupied = [];
+		// Labels only at real projected coordinates. Never invent an offscreen direction or minimap position.
+		const points = zones.filter(z=>Number.isFinite(z.sx)&&Number.isFinite(z.sy)&&z.sx>=0.07&&z.sx<=0.93&&z.sy>=0.09&&z.sy<=0.86)
+			.sort((a,b)=> a.distance-b.distance);
+		const visible = new Set();
+		for (const z of points) {
+			if (occupied.length===3 || occupied.some(q=>Math.abs(q.sx-z.sx)<0.15 && Math.abs(q.sy-z.sy)<0.075)) continue;
+			occupied.push(z);
+			const k = z.kind + ':' + z.id;
+			visible.add(k);
+			let pin = Array.from(box.children).find(p=>p.dataset.zone === k);
+			if(!pin) { pin=document.createElement('div'); pin.dataset.zone=k; pin.className='zone-pin '+z.kind; pin.append(document.createElement('b'),document.createElement('span')); box.append(pin); }
+			setText(pin.firstChild,signs[z.kind]); setText(pin.lastChild,z.label+' · '+Math.round(z.distance)+' m');
+			setStyle(pin,'left',(Math.round(z.sx*1000)/10)+'%'); setStyle(pin,'top',(Math.round(z.sy*1000)/10)+'%');
+		}
+		for (const el of Array.from(box.children)) if(!visible.has(el.dataset.zone)) el.remove();
+		show($('zone-guide'), !!anchor);
+		if (!anchor) return;
+		const guide=$('zone-guide'); if(guide.dataset.kind!==anchor.kind) guide.dataset.kind=anchor.kind;
+		setText($('zone-code'),signs[anchor.kind]);
+		setText($('zone-kind'),zoneTitles[anchor.kind] + (anchor.inside ? ' · AQUÍ' : ' · '+Math.round(anchor.distance)+' M'));
+		setText($('zone-label'),anchor.label);
+		setText($('zone-instruction'),hintFor(anchor));
+	}
+	function receiveZones(data) {
+		const prior=near();
+		zones=list(data).filter(z=>Object.hasOwn(signs,z.kind)&& Number.isFinite(z.distance)&&z.distance>=0)
+			.map(z=>({...z,label:shortText(z.label||zoneTitles[z.kind]),inside:z.inside===true}));
+		renderZones();
+		const current=near();
+		if (prior?.kind!==current?.kind || prior?.id!==current?.id || prior?.inside!==current?.inside) {
+			renderLobby();renderBar();renderRoster();show($('feed'),localView());renderWinner();
+		}
+	}
+	async function post(name, data) {
+		const ac=new AbortController(), timer=setTimeout(()=>ac.abort(),2200);
+		try {
+			const r=await fetch('https://'+res+'/'+name,{method:'POST',headers:{'Content-Type':'application/json; charset=UTF-8'},body:JSON.stringify(data||{}),signal:ac.signal});
+			if(!r.ok) return false;
+			const out=await r.json(); return out?.ok === true || out===true;
+		} catch (_) {return false;} finally {clearTimeout(timer);}
+	}
+	function refreshCards() {
+		const el=$('garage-models');
+		if (modelCards.size !== models.length || models.some(({id,label}, i) => modelCards.get(id)?.key !== i+'\0'+label)) {
+			const focused=document.activeElement?.dataset?.model;
+			modelCards=new Map();
+			el.replaceChildren();
+			for (const [idx,model] of models.entries()) {
+				const b=document.createElement('button'); b.type='button'; b.className='model'; b.dataset.model=model.id;
+				const numberTag=document.createElement('span'), title=document.createElement('b'), flag=document.createElement('span');
+				numberTag.className='model-no'; numberTag.textContent=String(idx+1).padStart(2,'0');
+				title.textContent=model.label; flag.className='model-flag';
+				b.append(numberTag,title,flag); el.append(b);
+				modelCards.set(model.id,{button:b,flag,key:idx+'\0'+model.label});
+			}
+			modelCards.get(focused)?.button.focus({preventScroll:true});
+		}
+		$('garage-total').textContent=String(models.length).padStart(2,'0');
+		for (const [id,{button,flag}] of modelCards) {
+			button.setAttribute('aria-pressed',String(previewModel===id));
+			flag.textContent=pending===id?'GUARDANDO…':selected===id?'✓ EQUIPADO':previewModel===id?'EN VISTA':'VER';
+		}
+	}
+	function drawGarageControls() {
+		refreshCards();
+		const model=models.find(x=>x.id===previewModel);
+		const equipped=models.find(x=>x.id===selected);
+		const status=$('garage-preview-status'), label=$('garage-preview-model'), equip=$('garage-equip');
+		const fallback=$('garage-preview-fallback'), left=$('garage-previous'), right=$('garage-next');
+		if (label) label.textContent=model?.label??'Sin vehículo';
+		if (status) status.textContent=!model?'No hay vehículos disponibles.':previewStatus==='ready'?'Cámara del garaje lista.':previewStatus==='loading'?'Preparando el auto…':'Cámara del garaje no disponible. Aún puedes equipar el auto.';
+		if (fallback) show(fallback,!!model&&previewStatus==='unavailable');
+		if (equip) {
+			equip.disabled=!model||selected===previewModel||!!pending;
+			equip.textContent=pending?'Guardando…':model&&selected===previewModel?'Equipado':'Equipar auto';
+		}
+		for (const button of [left,right]) if (button) button.disabled=models.length < 2;
+		$('garage-feedback').textContent=garageNotice || (!model?'No hay autos habilitados.':pending?'Esperando confirmación…':equipped?'Equipado: '+equipped.label:'Elige un auto y presiona Equipar.');
+	}
+	function clearPreviewTimers() {
+		clearTimeout(previewDebounce); clearTimeout(previewTimeout);
+		previewDebounce=null; previewTimeout=null;
+	}
+	function finishPreview(id, request, status) {
+		if (!garageOpen||previewModel!==id||previewRequest!==request||previewStatus!=='loading') return;
+		clearTimeout(previewTimeout);
+		previewStatus=status;
+		drawGarageControls();
+	}
+	function browseModel(id) {
+		if (!garageOpen||previewModel===id||!models.some(model=>model.id===id)) return;
+		clearPreviewTimers();
+		previewModel=id;
+		const request=previewRequest=++previewSeq;
+		previewStatus=previewSupported?'loading':'unavailable';
+		drawGarageControls();
+		if (!previewSupported) return;
+		previewDebounce=setTimeout(()=>{
+			if(!garageOpen||request!==previewRequest) return;
+			previewTimeout=setTimeout(()=>finishPreview(id,request,'unavailable'),7000);
+			post('garagePreview',{id,request}).then(ok=>{if(!ok)finishPreview(id,request,'unavailable');});
+		},110);
+	}
+	function equipModel() {
+		const id=previewModel;
+		if (!garageOpen||pending||selected===id||!models.some(model=>model.id===id)) return;
+		const request=equipRequest={id,acknowledged:false};
+		pending=id; garageNotice=''; drawGarageControls();
+		const release=()=>{
+			if(!garageOpen||equipRequest!==request)return;
+			clearTimeout(garageNoticeTimer);
+			equipRequest=null; pending=null;
+			garageNotice='No se confirmó el cambio. Puedes reintentarlo.';
+			drawGarageControls();
+		};
+		clearTimeout(garageNoticeTimer);
+		garageNoticeTimer=setTimeout(release,5200);
+		post('garageSelect',{id}).then(ok=>{if(!ok&&!request.acknowledged)release();});
+	}
+	function browseAdjacent(direction) {
+		const i=models.findIndex(model=>model.id===previewModel);
+		if (models.length<2) return;
+		const model=models[(i+direction+models.length)%models.length];
+		browseModel(model.id);
+		modelCards.get(model.id)?.button.focus({preventScroll:true});
+	}
+	function renderGarage(m) {
+		const wasOpen=garageOpen, oldSelected=selected;
+		garageOpen=m.open===true;
+		if (typeof m.key==='string') garageKey=shortText(m.key,14);
+		document.body.classList.toggle('in-garage',garageOpen); show($('garage'),garageOpen);
+		if (!garageOpen) {
+			clearPreviewTimers(); clearTimeout(garageNoticeTimer);
+			closing=false; pending=null; equipRequest=null; garageNotice=''; garageEscapeDown=false;
+			previewModel=null; previewRequest=0; previewSupported=false;
+			if (wasOpen&&$('garage').contains(document.activeElement)) document.activeElement.blur();
+			renderZones();renderLobby();renderBar();renderRoster();show($('feed'),localView());return;
+		}
+		const uniqueIDs=new Set();
+		models=list(m.models).filter(x=>typeof x.id==='string'&&x.id.length&&x.id.length<65&&!uniqueIDs.has(x.id)&&uniqueIDs.add(x.id))
+			.slice(0,64).map(x=>({id:x.id,label:shortText(x.label||x.id)}));
+		const contains=id=>models.some(x=>x.id===id);
+		selected=contains(m.selected)?m.selected:null;
+		const hostPending=contains(m.pending)?m.pending:null;
+		if (equipRequest && (selected===equipRequest.id || (equipRequest.acknowledged&&!hostPending))) {
+			clearTimeout(garageNoticeTimer);
+			garageNotice=selected===equipRequest.id?'Auto equipado.':'No se confirmó el cambio. Puedes reintentarlo.';
+			equipRequest=null;
+		}
+		if (equipRequest&&hostPending===equipRequest.id) equipRequest.acknowledged=true;
+		pending=hostPending??equipRequest?.id??null;
+		if (wasOpen&&selected!==oldSelected&&selected) garageNotice='Auto equipado.';
+		const hasStatus=['loading','ready','unavailable'].includes(m.previewStatus);
+		if (hasStatus) previewSupported=true;
+		if (!wasOpen||!contains(previewModel)) {
+			clearPreviewTimers();
+			previewModel=contains(m.preview)?m.preview:selected??models[0]?.id??null;
+			previewRequest=0;
+			previewStatus=hasStatus&&m.preview===previewModel?m.previewStatus:'unavailable';
+		}
+		if (hasStatus&&m.preview===previewModel&&(m.previewRequest??0)===previewRequest) {
+			previewStatus=m.previewStatus;
+			if (previewStatus!=='loading') clearTimeout(previewTimeout);
+		}
+		drawGarageControls();
+		if (!wasOpen) (modelCards.get(previewModel)?.button||$('garage-close')).focus({preventScroll:true});
+		resetZoneView();
+	}
+	let garageEscapeDown=false;
+	async function closeGarage() {
+		if(!garageOpen||closing)return; closing=true;
+		if(!await post('garageClose',{})&&garageOpen)$('garage-feedback').textContent='No se pudo cerrar. Pulsa Esc para reintentar.';
+		closing=false;
+	}
+	$('garage-models').addEventListener('click',e=>{const b=e.target.closest('[data-model]');if(b)browseModel(b.dataset.model);});
+	$('garage-close').addEventListener('click',closeGarage);
+	$('garage-equip')?.addEventListener('click',equipModel);
+	$('garage-previous')?.addEventListener('click',()=>browseAdjacent(-1));
+	$('garage-next')?.addEventListener('click',()=>browseAdjacent(1));
+	document.addEventListener('keydown',e=>{
+		if(!garageOpen)return;
+		// Keep NUI focus through this press: Windows still reports a held Escape to the game after WM_KEYDOWN.
+		if(e.key==='Escape'){e.preventDefault();if(!e.repeat)garageEscapeDown=true;return;}
+		if ((e.key==='Enter'||e.key===' ')&&e.repeat) {e.preventDefault();return;}
+		if (e.key==='ArrowLeft'||e.key==='ArrowRight') {
+			e.preventDefault();
+			if (!e.repeat) browseAdjacent(e.key==='ArrowLeft'?-1:1);
+			return;
+		}
+		if (e.key==='Tab') {
+			const all=Array.from($('garage').querySelectorAll('button:not(:disabled)'));
+			if (!all.length) return;
+			const first=all[0],last=all[all.length-1],focused=document.activeElement;
+			if (e.shiftKey&&(focused===first||!all.includes(focused))) {e.preventDefault();last.focus();}
+			else if (!e.shiftKey&&(focused===last||!all.includes(focused))) {e.preventDefault();first.focus();}
+		} else if (e.key==='ArrowDown'||e.key==='ArrowUp') {
+			e.preventDefault();
+			if (!e.repeat) browseAdjacent(e.key==='ArrowDown'?1:-1);
+		}
+	});
+	document.addEventListener('keyup',e=>{
+		if(e.key!=='Escape')return;
+		const closingPress=garageEscapeDown;
+		garageEscapeDown=false;
+		if(!garageOpen||!closingPress)return;
+		e.preventDefault();
+		closeGarage();
+	});
+	window.addEventListener('blur',()=>{garageEscapeDown=false;});
+	function tickPower(){
+		const el=$('power');
+		const valid=!!(power?.enabled && state?.phase==='running' && same(power.matchId,state.matchId) && isPlaying() && !garageOpen);
+		show(el,valid);if(!valid)return;
+		const age=performance.now()-power.at;
+		const armed=Math.max(0,power.armedMs-age),cool=Math.max(0,power.cooldownMs-age);
+		const phase=armed>0?'armed':cool>0?'cooling':'ready';
+		if(el.dataset.phase!==phase) el.dataset.phase=phase;
+		setText($('power-label'),armed>0?'Cargado · '+Math.ceil(armed/1000)+' s':cool>0?'Recarga · '+Math.ceil(cool/1000)+' s':'Listo · activar');
+		setText($('power-key'),power.key||'/ddpower');
+	}
 
 	function resetTransient() {
 		for (const timer of [bigTimer, subTimer, toastTimer, hurtTimer]) clearTimeout(timer);
@@ -41,9 +314,9 @@
 	}
 
 	function hpColor(hp) {
-		if (hp > 60) return '#3ee07a';
-		if (hp > 30) return '#ffc531';
-		return '#ff4f2b';
+		if (hp > 60) return '#3ee0a1';
+		if (hp > 30) return '#ffc247';
+		return '#ff5a3c';
 	}
 
 	function big(text, cls, ms) {
@@ -71,9 +344,10 @@
 	}
 
 	function renderBar() {
-		if (!state) return;
+		if (!state || !localView() || (!raceView() && !hasRound()) || (state.phase==='lobby' && state.countdownArenaId && myQueue() && !same(myQueue().arenaId,state.countdownArenaId))) return show($('bar'),false);
 		show($('bar'), true);
 		let text = PHASE_TEXT[state.phase] || state.phase;
+		if(state.phase==='lobby' && state.countdownArenaId){const a=state.arenas.find(a=>same(a.id,state.countdownArenaId));if(a)text=a.name+' · '+text;}
 		if (state.arena && state.phase !== 'waiting' && state.phase !== 'lobby') {
 			text = `${state.arena.name} · ${text}`;
 			if (state.phase === 'running' && state.shrinking) text += ' · ¡la zona se cierra!';
@@ -86,7 +360,7 @@
 		const el = $('bar-time');
 		const left = Math.max(0, clock.left - Math.floor((performance.now() - clock.at) / 1000));
 		const timed = state && state.phase !== 'waiting';
-		el.textContent = timed ? mmss(left) : '';
+		setText(el, timed ? mmss(left) : '');
 		el.classList.toggle('urgent', !!timed && left <= 10 &&
 			(state.phase === 'running' || state.phase === 'lobby'));
 		const count = state?.phase === 'countdown' && isPlaying() && left > 0 ? left : null;
@@ -97,37 +371,27 @@
 			else if (wasCounting) show($('big'), false);
 		}
 	}
-	setInterval(tickClock, 250);
+	setInterval(() => { tickClock();tickPower(); }, 250);
 
 	function renderLobby() {
-		const inRound = hasRound();
-		const eliminated = inRound && (personal === 'eliminated' || !!outMe());
-		const observing = inRound && !aliveMe() && !eliminated;
-		const visible = !!state && (!inRound || eliminated || observing);
-		show($('lobby'), visible);
-		if (!visible) return;
-		const q = state.queue;
-		const queued = q.some(mine);
-		$('lobby-title').textContent = eliminated ? 'ELIMINADO' : observing ? 'FUERA DE LA RONDA' : 'LOBBY';
-		let status;
-		if (eliminated) status = outMe()?.reason || 'Espera la próxima ronda.';
-		else if (observing) status = state.phase === 'ended'
-			? 'Espera la próxima ronda.'
-			: 'No participas en esta ronda. Puedes entrar a la próxima.';
-		else if (state.phase === 'waiting') {
-			const needed = Math.max(0, number(state.minPlayers) - q.length);
-			status = needed === 1 ? 'Falta 1 jugador.' : `Faltan ${needed} jugadores.`;
-		} else status = 'La ronda comienza pronto.';
-		$('lobby-status').textContent = status;
-		$('lobby-count').textContent = `${q.length}/${number(state.maxPlayers, q.length)} en cola · ${queued ? 'Estás en la cola' : 'No estás en la cola'}`;
-		$('lobby-list').innerHTML = q.slice(0, 6).map((p) =>
-			`<li class="${mine(p) ? 'me' : ''}"><span>${esc(p.name)}${mine(p) ? ' (tú)' : ''}</span></li>`).join('');
-		show($('lobby-more'), q.length > 6);
-		$('lobby-more').textContent = q.length > 6 ? `+${q.length - 6} en cola` : '';
+		const q=state?.queue||[], self=q.find(mine), a=(state?.arenas||[]).find(x=>same(x.id,self?.arenaId));
+		const eliminated=hasRound()&&(personal==='eliminated'||!!outMe());
+		const anchor=near();
+		const atEntry=anchor?.kind==='arena', visible=!!state&&!garageOpen&&!isPlaying()&&(!!self||eliminated||atEntry&&anchor.inside);
+		show($('lobby'),visible);if(!visible)return;
+		const entry=a||(state.arenas||[]).find(x=>same(x.id,anchor?.id));
+		const mineArena=entry?.id??self?.arenaId??anchor?.id;
+		const names=q.filter(x=>same(x.arenaId,mineArena));
+		const count=number(entry?.queued,names.length), needed=Math.max(0,number(state.minPlayers)-count);
+		$('lobby-title').textContent=eliminated?'ELIMINADO':self?'EN COLA':'ACCESO A LA ARENA';
+		$('lobby-status').textContent=eliminated?(outMe()?.reason||'Fuera de la ronda.'):(entry?.name||anchor?.label||'Arena');
+		$('lobby-count').textContent=count+' en cola'+(self&&needed>0?' · Faltan '+needed:'');
+		$('lobby-list').innerHTML=names.slice(0,4).map(p=>'<li class="'+(mine(p)?'me':'')+'"><span>'+esc(p.name)+(mine(p)?' (tú)':'')+'</span></li>').join('');
+		show($('lobby-more'),names.length>4); $('lobby-more').textContent='+'+(names.length-4)+' en cola';
+		$('lobby-hint').textContent=self?'Sal de la zona para retirarte.':eliminated?'Puedes esperar en el lobby.':'Solo esta zona te inscribe.';
 	}
-
 	function renderRoster() {
-		const visible = hasRound();
+		const visible = hasRound() && !garageOpen && (isPlaying() || !!outMe());
 		show($('roster'), !!visible);
 		if (!visible) return;
 		$('alive-count').textContent = state.alive.length;
@@ -141,7 +405,7 @@
 			const pct = percent(p.hp, maxHealth());
 			const kills = Math.max(0, Math.floor(number(p.kills)));
 			return `<li class="${mine(p) ? 'me' : ''}">
-				<div class="alive-row"><span>${esc(p.name)}${mine(p) ? ' (tú)' : ''}</span><span class="k">${kills ? kills + ' elim. · ' : ''}${pct}%</span></div>
+				<div class="alive-row"><span>${esc(p.name)}${mine(p) ? ' (tú)' : ''}${number(p.armedMs)>0?' · ARIETE':''}</span><span class="k">${kills ? kills + ' elim. · ' : ''}${pct}%</span></div>
 				<div class="mini-hp" aria-hidden="true"><div class="mini-hp-fill" style="width:${pct}%;background:${hpColor(pct)}"></div></div>
 			</li>`;
 		}).join('') + (state.alive.length > 6 ? `<li class="more">+${state.alive.length - 6} en juego</li>` : '');
@@ -172,7 +436,7 @@
 	}
 
 	function renderWinner() {
-		const w = state && state.phase === 'ended' && state.winner;
+		const w = state && raceView() && !garageOpen && state.phase === 'ended' && state.winner;
 		show($('winner'), !!w);
 		if (!w) return;
 		$('winner-label').textContent = w.draw ? 'EMPATE' : 'GANADOR';
@@ -189,12 +453,12 @@
 			me = 0;
 			personal = 'none';
 			clock = { left: 0, at: performance.now() };
-			resetTransient();
+			resetTransient();resetZoneView(); power=null;tickPower(); if(garageOpen)renderGarage({open:false});
 			for (const id of ['bar', 'roster', 'lobby']) show($(id), false);
 			$('feed').replaceChildren();
 			return;
 		}
-		const nextMe = number(myId);
+		const nextMe = number(Number(myId));
 		if (state && (state.matchId !== s.matchId || nextMe !== me)) {
 			resetTransient();
 			personal = 'none';
@@ -205,12 +469,12 @@
 		}
 		if (s.phase === 'waiting' || s.phase === 'lobby') personal = 'none';
 		if (s.phase === 'ended' && state?.phase !== 'ended') resetTransient();
-		state = { ...s, alive: list(s.alive), out: list(s.out), queue: list(s.queue) };
+		state = { ...s, arenas:list(s.arenas), alive: list(s.alive), out: list(s.out), queue: list(s.queue) };
 		me = nextMe;
 		clock = { left: number(s.timeLeft), at: performance.now() };
 		if (!isPlaying()) show($('warn'), false);
 		renderBar(); renderRoster(); renderLobby(); renderWinner();
-		renderMyHp(aliveMe()?.hp);
+		renderMyHp(aliveMe()?.hp);renderZones();tickPower();show($('feed'), localView());
 	}
 
 	function feed(text, kind) {
@@ -251,6 +515,10 @@
 	window.addEventListener('message', (e) => {
 		const m = e.data || {};
 		switch (m.type) {
+			case 'garage': renderGarage(m); break;
+			case 'zones': receiveZones(m.zones); break;
+			case 'power':
+				power={matchId:m.matchId,enabled:m.enabled===true,armedMs:number(m.armedMs),cooldownMs:number(m.cooldownMs),key:shortText(m.key||'/ddpower',16),at:performance.now()};tickPower();break;
 			case 'state': onState(m.state, m.me); break;
 			case 'feed': feed(m.text, m.kind); break;
 			case 'countdown':

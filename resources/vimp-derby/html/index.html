@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>vimp-derby</title>
+<title>VI:MP · Derby Arcade</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 	<!-- Arriba al centro: fase, arena y reloj -->
 	<div id="bar" class="hidden">
-		<span class="brand">DERBY</span>
+		<span class="brand">DERBY <small>ARCADE</small></span>
 		<span id="bar-text" role="status"></span>
 		<span id="bar-time" class="time" role="timer" aria-label="Tiempo restante"></span>
 	</div>
@@ -22,7 +22,7 @@
 			<div id="lobby-count" class="lobby-count"></div>
 			<ul id="lobby-list" aria-label="Jugadores en cola"></ul>
 			<div id="lobby-more" class="hint hidden"></div>
-			<div class="hint">/dd salir · /dd entrar · /dd top</div>
+			<div id="lobby-hint" class="hint"></div>
 		</section>
 
 		<section id="roster" class="panel hidden" aria-labelledby="alive-label">
@@ -51,6 +51,65 @@
 		<div id="winner-name"></div>
 		<div id="winner-detail"></div>
 	</div>
+
+
+<div id="world-zones" aria-hidden="true"><svg id="zone-ring" class="hidden" viewBox="0 0 1000 1000" preserveAspectRatio="none"><polygon vector-effect="non-scaling-stroke"/></svg><div id="zone-pins"></div></div>
+<aside id="zone-guide" class="hidden" aria-label="Ubicación cercana">
+	<span id="zone-code" class="zone-code"></span><div><div class="kicker" id="zone-kind"></div><strong id="zone-label"></strong><div id="zone-instruction"></div></div>
+</aside>
+<div id="power" class="hidden" role="status"><span class="power-icon" aria-hidden="true">↯</span><div><small>ARIETE</small><strong id="power-label"></strong></div><kbd id="power-key"></kbd></div>
+
+<div id="garage" class="hidden" role="dialog" aria-modal="true" aria-labelledby="garage-title">
+	<div class="workshop">
+		<div class="stripe" aria-hidden="true"><i></i><i></i><i></i></div>
+		<header class="workshop-head">
+			<span class="vimp" aria-label="VI:MP">VI<span class="dp" aria-hidden="true"><i></i><i></i></span>MP</span>
+			<span class="garage-edition">DERBY <b>ARCADE</b></span>
+			<button id="garage-close" class="close-btn" type="button" aria-label="Cerrar garaje">SALIR <kbd>ESC</kbd></button>
+		</header>
+		<main class="workshop-main">
+			<div class="garage-stage">
+				<header class="garage-intro">
+					<p class="kicker garage-location">DERBY / PADDOCK</p>
+					<h1 id="garage-title">Tu garaje.</h1>
+					<p class="garage-copy">Prueba un auto antes de elegirlo.</p>
+				</header>
+				<section id="garage-preview" aria-label="Vista previa del vehículo">
+					<div class="preview-meta">
+						<p class="kicker preview-kicker">VISTA PREVIA</p>
+						<p id="garage-preview-model">Selecciona un vehículo</p>
+					</div>
+					<div id="garage-preview-fallback" class="hidden">
+						<svg viewBox="0 0 200 68" fill="none" aria-hidden="true">
+							<path d="M8 44l18-14 34-6 24-16h43l21 18 34 6 10 12v9h-16a13 13 0 0 0-25 0H49a13 13 0 0 0-25 0H8zM81 15h32l-3 14H61zm39 0h7l17 14h-27z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+							<circle cx="36" cy="54" r="9" stroke="currentColor" stroke-width="2"/>
+							<circle cx="164" cy="54" r="9" stroke="currentColor" stroke-width="2"/>
+							<path d="M55 42h39" stroke="#ff4f8b" stroke-width="3"/>
+						</svg>
+						<p>Cámara del garaje no disponible</p>
+					</div>
+					<p id="garage-preview-status" role="status" aria-live="polite" aria-atomic="true">Selecciona un modelo para previsualizarlo.</p>
+					<div class="preview-controls" role="group" aria-label="Girar vehículo">
+						<button id="garage-previous" type="button" aria-label="Auto anterior" disabled><span aria-hidden="true">‹</span><kbd aria-hidden="true">←</kbd></button>
+						<button id="garage-next" type="button" aria-label="Auto siguiente" disabled><span aria-hidden="true">›</span><kbd aria-hidden="true">→</kbd></button>
+					</div>
+				</section>
+			</div>
+			<div class="garage-picker">
+				<div class="picker-title"><h2>VEHÍCULOS</h2><span id="garage-total"></span></div>
+				<div id="garage-models" aria-label="Modelos disponibles"></div>
+				<dl class="garage-stats" aria-label="Características del vehículo">
+					<div><dt>Peso</dt><dd id="garage-stat-weight">—</dd></div>
+					<div><dt>Manejo</dt><dd id="garage-stat-handling">—</dd></div>
+					<div><dt>Potencia</dt><dd id="garage-stat-power">—</dd></div>
+				</dl>
+				<div id="garage-feedback" role="status" aria-live="polite" aria-atomic="true"></div>
+				<button id="garage-equip" type="button" disabled>Equipar vehículo</button>
+			</div>
+		</main>
+		<footer class="garage-bottom"><span class="garage-led" aria-hidden="true"></span><b>ACCESO LIBRE</b><span>Para competir, entra a la zona de una arena.</span></footer>
+	</div>
+</div>
 
 	<script src="app.js"></script>
 </body>

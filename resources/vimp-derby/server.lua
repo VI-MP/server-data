@@ -10,7 +10,8 @@ local queueOrder = {}        -- ids en orden de llegada
 local optedOut = {}          -- id -> true: dijeron /dd salir
 local match = nil            -- la partida en curso
 local matchCounter = 0
-local arenaIndex = 0
+local countdownArenaId
+local padSample, profile, selectAt, garageListAt = {}, {}, {}, {}
 local forcedArena = nil      -- id de arena elegida por un admin para la próxima
 local captures = {}          -- id -> { kind, arenaId, radius }: un admin pidió guardar su posición
 local lastBroadcastAt = 0
@@ -125,17 +126,26 @@ end
 -- ---- Arenas: las de config.lua, con lo que los admins guardaron encima -----------------------------------------
 local savedArenas = {}  -- id -> arena guardada en KVP
 
+local arenaCache, savedGarage
+
 local function loadSaved()
 	local text = GetResourceKvpString('arenas')
 	local ok, data = pcall(json.decode, text or '{}')
+	local gok, g = pcall(json.decode, GetResourceKvpString('garage:zone') or 'null')
+	if gok and type(g) == 'table' and finiteNumber(g.x) and finiteNumber(g.y) and finiteNumber(g.z) then
+		savedGarage=g
+	end
 	savedArenas = (ok and type(data) == 'table') and data or {}
+	arenaCache = nil
 end
 
 local function saveArenas()
+	arenaCache = nil
 	SetResourceKvp('arenas', json.encode(savedArenas))
 end
 
 local function arenaList()
+	if arenaCache then return arenaCache end
 	local list, seen = {}, {}
 	for _, a in ipairs(Config.Arenas) do
 		local s = savedArenas[a.id]
@@ -151,6 +161,7 @@ local function arenaList()
 	end
 	table.sort(extra, function(a, b) return a.id < b.id end)
 	for _, a in ipairs(extra) do list[#list + 1] = Zone.prepare(a) end
+	arenaCache = list
 	return list
 end
 
@@ -161,22 +172,37 @@ local function findArena(id)
 	return nil
 end
 
-local function pickArena()
-	local list = arenaList()
-	if forcedArena then
-		local a = findArena(forcedArena)
-		forcedArena = nil
-		if a then return a end
+-- Garage keys are stable slugs. No uint64 hashes or private IDs go over NUI.
+local function garageZone()
+	return savedGarage or (Config.Garage and Config.Garage.Zone)
+end
+
+local function garageModels()
+	return (Config.Garage and Config.Garage.Models) or {}
+end
+
+local function modelById(id)
+	if type(id) ~= 'string' or #id == 0 or #id > 48 or not id:match('^[a-z0-9_%-]+$') then return end
+	for _, v in ipairs(garageModels()) do
+		if v.id == id and v.enabled ~= false and v.model then return v end
 	end
-	if #list == 0 then return nil end
-	if Config.ArenaRotation == 'order' then
-		arenaIndex = arenaIndex % #list + 1
-		return list[arenaIndex]
-	end
-	local i = math.random(1, #list)
-	if #list > 1 and i == arenaIndex then i = i % #list + 1 end  -- no repetir la última
-	arenaIndex = i
-	return list[i]
+end
+
+local function profileKey(id)
+	local stable = GetPlayerIdentifierByType(id, 'license') or GetPlayerIdentifierByType(id, 'vimp')
+	return type(stable) == 'string' and stable ~= '' and ('garage:model:' .. stable) or nil
+end
+
+local function defaultModel()
+	for _, v in ipairs(garageModels()) do if modelById(v.id) then return v.id end end
+end
+
+local function chosenModel(id)
+	if profile[id] then return profile[id] end
+	local key = profileKey(id)
+	local choice = key and GetResourceKvpString(key)
+	profile[id] = modelById(choice) and choice or defaultModel()
+	return profile[id]
 end
 
 -- ---- Estadísticas por licencia ------------------------------------------------------------------------------------
@@ -212,14 +238,7 @@ local function topStats(n)
 	return out
 end
 
--- ---- Cola ---------------------------------------------------------------------------------------------------------
-local function enqueue(id)
-	if queue[id] then return false end
-	queue[id] = true
-	queueOrder[#queueOrder + 1] = id
-	return true
-end
-
+-- Physical arena queues: one FIFO per choice, one round at a time.
 local function dequeue(id)
 	if not queue[id] then return false end
 	queue[id] = nil
@@ -229,12 +248,151 @@ local function dequeue(id)
 	return true
 end
 
-local function queueCount() return #queueOrder end
+local function enqueue(id, arenaId)
+	if not arenaId or queue[id] == arenaId then return false end
+	dequeue(id)
+	queue[id] = arenaId
+	queueOrder[#queueOrder + 1] = id
+	return true
+end
+
+local function queueCount(arenaId)
+	if not arenaId then return #queueOrder end
+	local n = 0
+	for _, id in ipairs(queueOrder) do if queue[id] == arenaId then n = n + 1 end end
+	return n
+end
 
 local function queueNames()
 	local out = {}
-	for _, id in ipairs(queueOrder) do out[#out + 1] = { id = id, name = nameOf(id) } end
+	for _, id in ipairs(queueOrder) do out[#out + 1] = {id=id, name=nameOf(id), arenaId=queue[id]} end
 	return out
+end
+
+local function inFootPose(id)
+	if not GetPlayerPed or not GetEntityCoords or not GetVehiclePedIsIn then return end
+	local ped = positiveInteger(GetPlayerPed(id))
+	if not ped or GetVehiclePedIsIn(ped, false) ~= 0 then return end
+	return validPosition(ped)
+end
+
+local function padDistance(z, x, y, h, margin)
+	if type(z) ~= 'table' or not x then return end
+	local a,b,c = finiteNumber(z.x),finiteNumber(z.y),finiteNumber(z.z)
+	local cfg = Config.Entry or {}
+	local r = finiteNumber(z.radius) or finiteNumber(cfg.radius) or 5
+	local v = finiteNumber(z.height) or finiteNumber(cfg.height) or 3
+	if not a or not b or not c or r <= 0 or v <= 0 then return end
+	if math.abs(h-c) > v+(margin or 0) then return end
+	local dist = (x-a)^2+(y-b)^2
+	if dist <= (r+(margin or 0))^2 then return dist end
+end
+
+local function atPad(id)
+	if not connected(id) or participant(id) then return end
+	local x,y,z = inFootPose(id)
+	if not x then return end
+	local current = padSample[id]
+	local m = math.max(0,finiteNumber((Config.Entry or {}).leaveMargin) or 1)
+	local best, nearest
+	for _, a in ipairs(arenaList()) do
+		-- Only keep an already-inside player across the small exit margin.
+		local keepMargin = current and current.id == a.id and (queue[id] or optedOut[id])
+		local d = padDistance(a.entry,x,y,z,keepMargin and m or 0)
+		if d and (not nearest or d < nearest) then best,nearest=a.id,d end
+	end
+	return best
+end
+
+local function samplePad(id, t)
+	local arenaId = atPad(id)
+	local prev = padSample[id]
+	if not arenaId then
+		padSample[id], optedOut[id] = nil,nil
+		return dequeue(id)
+	end
+	if not prev or prev.id ~= arenaId then
+		padSample[id],optedOut[id] = {id=arenaId, since=t},nil
+		return dequeue(id)
+	end
+	local dwell = math.max(0,finiteNumber((Config.Entry or {}).dwellMs) or 750)
+	return not optedOut[id] and t-prev.since >= dwell and enqueue(id,arenaId) or false
+end
+
+-- A world-spawn trial is granted only by the server console, for one connected player.
+-- Any additional player or round revokes it; the client also expires silent grants.
+local trialPlayer, trialUntil, trialNext
+RegisterCommand('ddshowroomtrial', function(src, args)
+	if src ~= 0 then return end
+	local cfg = (Config.Garage or {}).Showroom
+	local players = GetPlayers()
+	local listed = #players == 1 and positiveInteger(players[1])
+	local request = table.concat(args or {}, ' ')
+	local wants = positiveInteger(request)
+	if not wants and listed and request ~= '' and nameOf(listed):lower() == request:lower() then wants = listed end
+	if trialPlayer then TriggerClientEvent('derby:showroomTrial', trialPlayer, false) end
+	trialPlayer, trialUntil, trialNext = nil, nil, nil
+	if not (type(cfg) == 'table' and cfg.AllowWorldSpawnForTest == true
+		and phase == 'waiting' and not match and wants and listed == wants) then
+		log('showroom trial not started; needs the id of the only connected player and an idle Derby')
+		return
+	end
+	trialPlayer, trialUntil, trialNext = listed, now()+600000, 0
+	log('showroom trial enabled for one player (%d), max 10 minutes', listed)
+end, false)
+
+local function showroomTrial(players)
+	if not trialPlayer then return end
+	local t = now()
+	if phase ~= 'waiting' or match or t >= trialUntil or #players ~= 1 or positiveInteger(players[1]) ~= trialPlayer then
+		TriggerClientEvent('derby:showroomTrial',trialPlayer,false)
+		trialPlayer,trialUntil,trialNext=nil,nil,nil
+	elseif t >= trialNext then
+		trialNext=t+1000
+		TriggerClientEvent('derby:showroomTrial',trialPlayer,true)
+	end
+end
+
+local function pollPads()
+	local changed, seen = false,{}
+	local players = GetPlayers()
+	showroomTrial(players)
+	for _, v in ipairs(players) do
+		local id = positiveInteger(v)
+		if id then seen[id]=true; if samplePad(id,now()) then changed=true end end
+	end
+	for i = #queueOrder,1,-1 do
+		local id=queueOrder[i]
+		if not seen[id] then dequeue(id); padSample[id],optedOut[id]=nil,nil; changed=true end
+	end
+	return changed
+end
+
+local function eligible(id, least)
+	local a = id and findArena(id)
+	if a and a.entry and a.spawns and #a.spawns >= least and queueCount(id) >= least then return a end
+end
+
+local function chooseArena(least)
+	local a=eligible(countdownArenaId,least) or eligible(forcedArena,least)
+	if a then return a end
+	-- First waiting entrant whose arena has enough players wins the next slot.
+	local checked={}
+	for _, id in ipairs(queueOrder) do
+		local k=queue[id]
+		if not checked[k] then
+			a=eligible(k,least)
+			if a then return a end
+			checked[k]=true
+		end
+	end
+end
+
+local function powerState(id,p)
+	local t=now()
+	TriggerClientEvent('derby:powerState', id, {matchId=match and match.id or 0,
+		armedMs=math.max(0,(p and p.armedUntil or 0)-t),
+		cooldownMs=math.max(0,(p and p.cooldownUntil or 0)-t)})
 end
 
 -- ---- Lo que ven los clientes ---------------------------------------------------------------------------------------
@@ -252,21 +410,24 @@ local function snapshot()
 	local s = {
 		phase = phase,
 		timeLeft = secondsLeft(),
-		queue = queueNames(),
+		queue = queueNames(), arenas = {}, garage=garageZone(), countdownArenaId = countdownArenaId,
 		minPlayers = Config.MinPlayers,
 		maxPlayers = Config.MaxPlayers,
 		maxHealth = Config.MaxHealth or 100,
 	}
+	for _, a in ipairs(arenaList()) do
+		if a.entry then s.arenas[#s.arenas+1] = {id=a.id, name=a.name, queued=queueCount(a.id), entry=a.entry} end
+	end
 	if match then
 		s.matchId = match.id
 		local r = currentRadius()
-		s.arena = { name = match.arena.name, x = match.arena.x, y = match.arena.y, radius = r,
+		s.arena = { id = match.arena.id, name = match.arena.name, x = match.arena.x, y = match.arena.y, radius = r,
 			polygon = match.arena.polygon, scale = r / math.max(0.1, match.arena.radius) }
 		s.shrinking = match.goAt and (now() - match.goAt) / 1000 >= Config.ShrinkAfter or false
 		local alive, out = {}, {}
 		for _, id in ipairs(match.order) do
 			local p = match.players[id]
-			local row = { id = id, name = p.name, kills = p.kills, hp = p.hp }
+			local row = { id = id, name = p.name, kills = p.kills, hp = p.hp, detached = p.detached or nil, armedMs = math.max(0,(p.armedUntil or 0)-now()) }
 			if p.alive then alive[#alive + 1] = row else row.reason = p.reason; out[#out + 1] = row end
 		end
 		s.alive, s.out = alive, out
@@ -282,8 +443,21 @@ local function broadcast(force)
 	TriggerClientEvent('derby:state', -1, snapshot())
 end
 
+-- The public snapshots power map directory signs; optional gameplay announcements
+-- are only for the current round and those waiting at its entry, not all free roam.
+local function toAudience(fn)
+	if not match then return end
+	local sent={}
+	for _, id in ipairs(match.order) do
+		if participant(id) and connected(id) then sent[id]=true; fn(id) end
+	end
+	for _, id in ipairs(queueOrder) do
+		if not sent[id] and queue[id] == match.arena.id then fn(id) end
+	end
+end
+
 local function feed(text, kind)
-	TriggerClientEvent('derby:feed', -1, text, kind or 'info')
+	toAudience(function(id) TriggerClientEvent('derby:feed',id,text,kind or 'info') end)
 end
 
 local function setPhase(p, seconds)
@@ -323,6 +497,7 @@ local function eliminate(id, reason, by, noCredit)
 	local p = match.players[id]
 	if not p or not p.alive then return end
 	p.alive = false
+	p.armedUntil = nil
 	p.hp = 0
 	p.reason = REASONS[reason] or reason
 	p.place = #aliveIds() + 1
@@ -367,7 +542,8 @@ finishMatch = function(winnerId, timeout)
 		match.winner = { id = winnerId, name = w.name, kills = w.kills }
 		addStats(w, { wins = 1, points = Config.Points.win })
 		feed(('¡%s gana el derby en %s!'):format(w.name, match.arena.name), 'win')
-		chat(-1, ('%s gana en %s con %d eliminación(es)'):format(w.name, match.arena.name, w.kills))
+		local msg=('%s gana en %s con %d eliminación(es)'):format(w.name,match.arena.name,w.kills)
+		toAudience(function(id) chat(id,msg) end)
 	elseif timeout then
 		local names = {}
 		for _, id in ipairs(aliveIds()) do
@@ -402,27 +578,30 @@ end
 
 local function startMatch(force)
 	if match then return false, 'ya hay una partida' end
-	for i = #queueOrder, 1, -1 do
-		if not connected(queueOrder[i]) then dequeue(queueOrder[i]) end
-	end
+	pollPads() -- re-check location at lock-in; console commands cannot bypass this.
 	if queueCount() == 0 then return false, 'no hay nadie en la cola' end
-	if queueCount() < Config.MinPlayers and not force then return false, 'faltan jugadores' end
-	local arena = pickArena()
-	if not arena then return false, 'no hay arenas configuradas' end
+	local arena = chooseArena(force and 1 or Config.MinPlayers)
+	if not arena then return false, 'faltan jugadores en la misma zona de entrada' end
+	local entrants={}
+	for _, id in ipairs(queueOrder) do if queue[id] == arena.id then entrants[#entrants+1]=id end end
+
 	local slotsAvailable = type(arena.spawns) == 'table' and #arena.spawns or 0
-	local count = math.min(queueCount(), Config.MaxPlayers, slotsAvailable)
+	local count = math.min(#entrants, Config.MaxPlayers, slotsAvailable)
 	if count < 1 then return false, ('la arena %s no tiene zonas de spawn pre-definidas'):format(arena.id or '?') end
 	if count < Config.MinPlayers and not force then return false, 'no hay suficientes salidas únicas' end
 	if type(Config.Vehicles) ~= 'table' or #Config.Vehicles == 0 then return false, 'no hay autos configurados' end
 	local slots = spawnSlots(arena, count)
 
+	countdownArenaId = nil
+	if forcedArena == arena.id then forcedArena=nil end
 	matchCounter = matchCounter + 1
 	match = { id = matchCounter, arena = arena, players = {}, order = {}, startedAt = now() }
 	local sameCar = Config.SameCarForAll and math.random(1, #Config.Vehicles) or nil
 	local maxHp = Config.MaxHealth or 100
 	for i = 1, count do
-		local id = queueOrder[i]
+		local id = entrants[i]
 		match.players[id] = {
+			modelId = chosenModel(id),
 			name = nameOf(id), license = licenseOf(id), slot = slots[i], alive = true, ready = false, kills = 0, hp = maxHp,
 			lastHitBy = nil, lastHitAt = 0, lastHitSent = {}, hitAttempts = {},
 		}
@@ -443,7 +622,7 @@ local function startMatch(force)
 				radius = arena.radius, minZ = arena.minZ or Config.MinZ,
 			},
 			slot = slots[i],
-			vehicle = sameCar or math.random(1, #Config.Vehicles),
+			vehicle = sameCar or math.random(1, #Config.Vehicles), modelId = match.players[id].modelId,
 		})
 	end
 	return true
@@ -451,11 +630,12 @@ end
 
 local function returnToLobby()
 	cleanupParticipants()
+	-- Returning racers go back to free roam, not straight into another match.
 	for _, id in ipairs(match.order) do
-		if participant(id) and connected(id) and not optedOut[id] then enqueue(id) end
+		if participant(id) then padSample[id],optedOut[id] = nil,nil end
 	end
-	match = nil
-	if queueCount() >= Config.MinPlayers then setPhase('lobby', Config.LobbyCountdown) else setPhase('waiting') end
+	match, countdownArenaId = nil,nil
+	setPhase('waiting')
 end
 
 local function enoughPlayers(alive)
@@ -492,21 +672,26 @@ CreateThread(function()
 	math.randomseed(os.time())
 	loadSaved()
 	while true do
-		Wait(1000)
+		Wait(250)
+		local changed = pollPads()
+		if changed then broadcast(true) end
 		local expired = phaseEndsAt > 0 and now() >= phaseEndsAt
 		if phase == 'waiting' then
-			if queueCount() >= Config.MinPlayers then setPhase('lobby', Config.LobbyCountdown) end
+			local a = chooseArena(Config.MinPlayers)
+			if a then countdownArenaId=a.id; setPhase('lobby', Config.LobbyCountdown) end
 		elseif phase == 'lobby' then
-			if queueCount() < Config.MinPlayers then
+			if not eligible(countdownArenaId,Config.MinPlayers) then
+				countdownArenaId=nil
 				setPhase('waiting')
-			elseif queueCount() >= Config.MaxPlayers and secondsLeft() > Config.FullLobbyCountdown then
+			elseif queueCount(countdownArenaId) >= Config.MaxPlayers and secondsLeft() > Config.FullLobbyCountdown then
 				setPhase('lobby', Config.FullLobbyCountdown)
 			elseif expired then
 				local ok, why = startMatch(false)
-				if not ok then log('could not start: %s', why); setPhase('lobby', Config.LobbyCountdown) end
-			else
+				if not ok then log('could not start: %s', why); countdownArenaId=nil; setPhase('waiting') end
+			elseif now()-lastBroadcastAt >= 1000 then
 				broadcast(true)
 			end
+
 		elseif phase == 'preparing' then
 			bindReadyVehicles()
 			local allReady = true
@@ -520,7 +705,7 @@ CreateThread(function()
 			if expired then go() end
 		elseif phase == 'running' then
 			if not acceptsDamage() then bindReadyVehicles() end
-			if expired then finishMatch(nil, true) else broadcast(true) end
+			if expired then finishMatch(nil, true) elseif now()-lastBroadcastAt >= 1000 then broadcast(true) end
 		elseif phase == 'ended' then
 			if expired then returnToLobby() end
 		end
@@ -531,16 +716,46 @@ end)
 RegisterNetEvent('derby:hello', function()
 	local src = connected(source)
 	if not src then return end
-	local first = helloAt[src] == nil
 	if not allowInterval(helloAt, src, 2000) then return end
-	local p = participant(src)
-	local added = Config.AutoJoin and not optedOut[src] and not p and enqueue(src)
 	TriggerClientEvent('derby:state', src, snapshot())
-	if first and Config.TeleportToLobbyOnJoin and not p then
-		allowMove(src)
-		TriggerClientEvent('derby:toLobby', src)
+	TriggerClientEvent('derby:profile', src, {modelId=chosenModel(src)})
+	if participant(src) then powerState(src,participant(src)) end
+end)
+
+local function selectGarageModel(src, slug)
+	if not src or not allowInterval(selectAt,src,300) then return end
+	local x,y,z=inFootPose(src)
+	local valid = not participant(src) and modelById(slug) and Config.Garage
+		and padDistance(garageZone(),x,y,z,0)
+	if valid then
+		local before=chosenModel(src)
+		profile[src]=slug
+		local key=profileKey(src)
+		if key and before ~= slug then SetResourceKvp(key,slug) end
 	end
-	if added then broadcast(false) end
+	local accepted=not not valid
+	TriggerClientEvent('derby:profile',src,{modelId=chosenModel(src),accepted=accepted})
+	return accepted
+end
+
+RegisterNetEvent('derby:garageSelect', function(slug)
+	selectGarageModel(connected(source), slug)
+end)
+
+RegisterNetEvent('derby:power', function(matchId)
+	local src=connected(source)
+	local p=src and runningPlayer(src,matchId)
+	local cfg=Config.Power
+	if not p or not cfg or cfg.Enabled ~= true or not acceptsDamage() or not vehicleReadsAvailable() then return end
+	local t=now()
+	if (p.cooldownUntil or 0)>t or (p.armedUntil or 0)>t then return end
+	if not p.vehicle then bindVehicle(src,p) end
+	if not p.vehicle or occupiedDriver(src)~=p.vehicle then return end
+	local window=math.max(1, math.min(10000,finiteNumber(cfg.WindowMs) or 2500))
+	p.armedUntil=t+window
+	p.cooldownUntil=t+math.max(window,finiteNumber(cfg.CooldownMs) or 18000)
+	powerState(src,p)
+	broadcast(true)
 end)
 
 RegisterNetEvent('derby:ready', function(matchId)
@@ -606,7 +821,7 @@ local function checkRamContext(src, targetId, attacker, victim)
 	return (ax - vx)^2 + (ay - vy)^2 + (az - vz)^2 <= limit^2, false
 end
 
-local function applyRam(src, matchId, targetId, impactSpeed, mayRetry)
+local function applyRam(src, matchId, targetId, impactSpeed, mayRetry, chargeAtReport)
 	local attacker = runningPlayer(src, matchId)
 	local victim = runningPlayer(targetId, matchId)
 	if not attacker or not victim or not acceptsDamage() then return end
@@ -621,7 +836,7 @@ local function applyRam(src, matchId, targetId, impactSpeed, mayRetry)
 			-- with the same participants and round, not a proximity-only fallback.
 			SetTimeout(RAM_RETRY_MS, function()
 				if runningPlayer(src, matchId) == attacker and runningPlayer(targetId, matchId) == victim then
-					applyRam(src, matchId, targetId, impactSpeed, false)
+					applyRam(src, matchId, targetId, impactSpeed, false, chargeAtReport)
 				end
 			end)
 		end
@@ -632,11 +847,19 @@ local function applyRam(src, matchId, targetId, impactSpeed, mayRetry)
 	local raw = impactSpeed * (Config.RamDamageScale or 2.6)
 	local dmg = math.floor(math.max(Config.RamMinDamage or 6, math.min(Config.RamMaxDamage or 45, raw)) + 0.5)
 
+	local baseDamage=dmg
+	if Config.Power and Config.Power.Enabled == true and chargeAtReport and attacker.armedUntil == chargeAtReport
+		and chargeAtReport > t then
+		attacker.armedUntil=nil
+		dmg=dmg+math.floor(math.max(0,math.min(Config.MaxHealth or 100,finiteNumber(Config.Power.Bonus) or 40)))
+		powerState(src,attacker)
+	end
+
 	victim.lastHitBy = src
 	victim.lastHitAt = t
 	victim.hp = math.max(0, victim.hp - dmg)
 
-	local selfDmg = math.floor(dmg * (Config.RamSelfRatio or 0.20) + 0.5)
+	local selfDmg = math.floor(baseDamage * (Config.RamSelfRatio or 0.20) + 0.5)
 	if selfDmg > 0 and attacker.hp > 1 then
 		attacker.hp = math.max(1, attacker.hp - selfDmg)
 	end
@@ -663,7 +886,7 @@ RegisterNetEvent('derby:hit', function(matchId, targetId, impactSpeed)
 	local attacker = runningPlayer(src, matchId)
 	if not attacker or not runningPlayer(targetId, matchId) or not acceptsDamage() then return end
 	if not allowInterval(attacker.hitAttempts, targetId, RAM_RETRY_MS + 1) then return end
-	applyRam(src, matchId, targetId, impactSpeed, true)
+	applyRam(src, matchId, targetId, impactSpeed, true, attacker.armedUntil)
 end)
 
 RegisterNetEvent('derby:out', function(matchId, reason)
@@ -681,6 +904,13 @@ RegisterNetEvent('derby:captured', function(x, y, z, heading)
 	captures[src] = nil
 	x, y, z, heading = finiteNumber(x), finiteNumber(y), finiteNumber(z), finiteNumber(heading)
 	if not c or now() >= c.expiresAt or not x or not y or not z or not heading then return end
+	if c.kind == 'garage' then
+		local base=garageZone() or {}
+		savedGarage={x=x,y=y,z=z,radius=c.radius or base.radius or 5,height=base.height or 3}
+		SetResourceKvp('garage:zone',json.encode(savedGarage))
+		broadcast(true)
+		return chat(src,'zona del garaje guardada')
+	end
 	if c.kind == 'lobby' then
 		SetResourceKvp('lobby', json.encode({ x = x, y = y, z = z, heading = heading }))
 		TriggerClientEvent('derby:lobbyPoint', -1, { x = x, y = y, z = z, heading = heading })
@@ -690,7 +920,11 @@ RegisterNetEvent('derby:captured', function(x, y, z, heading)
 	local a = savedArenas[c.arenaId] or {}
 	a.id = c.arenaId
 	a.name = a.name or base.name or c.arenaId
-	if c.kind == 'arena' then
+	if c.kind == 'entry' then
+		a.entry = {x=x,y=y,z=z,radius=c.radius or (Config.Entry or {}).radius or 5,
+			height=(Config.Entry or {}).height or 3}
+		chat(src, ('zona de entrada %s guardada'):format(a.id))
+	elseif c.kind == 'arena' then
 		a.x, a.y, a.z = x, y, z
 		a.radius = c.radius or a.radius or base.radius or 20.0
 		chat(src, ('arena %s: centro %.1f, %.1f, %.1f, radio %.0f m'):format(a.id, x, y, z, a.radius))
@@ -702,14 +936,16 @@ RegisterNetEvent('derby:captured', function(x, y, z, heading)
 	end
 	savedArenas[c.arenaId] = a
 	saveArenas()
+	broadcast(true)
 end)
 
 AddEventHandler('playerDropped', function()
 	local src = positiveInteger(source)
 	if not src then return end
+	if src == trialPlayer then trialPlayer,trialUntil,trialNext=nil,nil,nil end
 	local p = participant(src)
 	local wasQueued = dequeue(src)
-	optedOut[src], captures[src] = nil, nil
+	optedOut[src], captures[src], padSample[src], profile[src], selectAt[src], garageListAt[src] = nil,nil,nil,nil,nil,nil
 	helloAt[src], lobbyRequestAt[src], posLogAt[src] = nil, nil, nil
 	if p then
 		p.detached = true
@@ -725,7 +961,7 @@ end)
 
 -- ---- Comandos -----------------------------------------------------------------------------------------------------
 local function help(src)
-	chat(src, '/dd entrar | /dd salir | /dd estado | /dd top')
+	chat(src, '/dd entrar | /dd salir | /dd estado | /dd top | /dd autos | /dd auto <id>')
 end
 
 RegisterCommand('dd', function(src, args)
@@ -740,20 +976,22 @@ RegisterCommand('dd', function(src, args)
 		return
 	end
 	if sub == 'entrar' or sub == 'join' then
-		optedOut[src] = nil
 		if participant(src) then return chat(src, 'ya estás en la partida') end
-		if enqueue(src) then
-			chat(src, ('estás en la cola (%d/%d)'):format(queueCount(), Config.MinPlayers))
-			broadcast(true)
-		else
-			chat(src, 'ya estabas en la cola')
-		end
+		local arenaId=atPad(src)
+		if not arenaId then return chat(src,'párate a pie en la entrada marcada de tu arena') end
+		optedOut[src]=nil
+		samplePad(src,now())
+		chat(src, queue[src] and ('en cola: '..arenaId) or 'permanece un momento sobre la entrada')
+		broadcast(false)
+
 	elseif sub == 'salir' or sub == 'leave' then
-		optedOut[src] = true
+		local present=atPad(src)
+		if present then padSample[src]={id=present,since=now()} end
+		optedOut[src] = present ~= nil
 		local was = dequeue(src)
 		local p = participant(src)
 		if p and p.alive then eliminate(src, 'exited', nil, true) end
-		chat(src, was and 'saliste de la cola (/dd entrar para volver)' or 'no jugarás la próxima (/dd entrar para volver)')
+		chat(src, was and 'saliste de la cola; sal y vuelve a pisar la zona para regresar' or 'estás fuera de la cola')
 		broadcast(true)
 	elseif sub == 'estado' or sub == 'status' then
 		if match then
@@ -761,6 +999,22 @@ RegisterCommand('dd', function(src, args)
 		else
 			chat(src, ('%s: %d en cola (mínimo %d)%s'):format(phase, queueCount(), Config.MinPlayers,
 				phase == 'lobby' and (', empieza en ' .. secondsLeft() .. 's') or ''))
+		end
+	elseif sub == 'autos' then
+		if not allowInterval(garageListAt,src,1000) then return end
+		local ids = {}
+		for _, model in ipairs(garageModels()) do
+			if modelById(model.id) then ids[#ids+1]=model.id end
+		end
+		if #ids == 0 then return chat(src,'no hay autos disponibles') end
+		chat(src, ('Autos: %s. Seleccionado: %s. En el garaje, a pie: /dd auto <id>')
+			:format(table.concat(ids, ', '), chosenModel(src) or 'ninguno'))
+	elseif sub == 'auto' then
+		local accepted=selectGarageModel(src, (#args == 2) and args[2] or nil)
+		if accepted == true then
+			chat(src, 'Auto para la próxima ronda: '..chosenModel(src))
+		elseif accepted == false then
+			chat(src, 'No se cambió el auto. Usa /dd auto <id> en el garaje, a pie y fuera de la partida. Opciones: /dd autos')
 		end
 	elseif sub == 'top' then
 		local rows = topStats(5)
@@ -788,7 +1042,7 @@ RegisterCommand('ddadmin', function(src, args)
 	local sub = (args[1] or ''):lower()
 	if sub == 'start' then
 		if match then return adminReply(src, 'ya hay una partida') end
-		if src ~= 0 and not queue[src] then optedOut[src] = nil; enqueue(src) end
+		-- Admins can shorten the timer, but must also stand on the correct entry to participate.
 		local ok, why = startMatch(true)
 		adminReply(src, ok and 'partida iniciada' or ('no se pudo: ' .. why))
 	elseif sub == 'stop' then
@@ -813,6 +1067,20 @@ RegisterCommand('ddadmin', function(src, args)
 		if not id or not findArena(id) then return adminReply(src, 'uso: /ddadmin arena <id> (ver /ddadmin arenas)') end
 		forcedArena = id
 		adminReply(src, ('la próxima partida será en %s'):format(findArena(id).name))
+	elseif sub == 'setgarage' then
+		if not needPlayer(src) then return end
+		local radius=finiteNumber(args[2])
+		if args[2] and (not radius or radius < 0.5 or radius > 30) then return adminReply(src,'radio del garaje inválido') end
+		captures[src]={kind='garage',radius=radius,expiresAt=now()+10000}
+		TriggerClientEvent('derby:capture',src)
+	elseif sub == 'setentry' then
+		if not needPlayer(src) then return end
+		local id=args[2]
+		if not id or not findArena(id) then return adminReply(src,'uso: /ddadmin setentry <arena> [radio]') end
+		local radius=finiteNumber(args[3])
+		if args[3] and (not radius or radius < 0.5 or radius > 30) then return adminReply(src,'radio de entrada inválido') end
+		captures[src]={kind='entry',arenaId=id,radius=radius,expiresAt=now()+10000}
+		TriggerClientEvent('derby:capture',src)
 	elseif sub == 'setarena' then
 		if not needPlayer(src) then return end
 		local id = args[2]
@@ -848,7 +1116,7 @@ RegisterCommand('ddadmin', function(src, args)
 		captures[src] = { kind = 'lobby', expiresAt = now() + 10000 }
 		TriggerClientEvent('derby:capture', src)
 	else
-		adminReply(src, '/ddadmin start | stop | skip | arenas | arena <id> | setarena <id> [radio] [nombre] | addspawn <id> | clearspawns <id> | reset <id> | setlobby')
+		adminReply(src, '/ddadmin start | stop | skip | arenas | arena <id> | setarena <id> [radio] [nombre] | addspawn <id> | clearspawns <id> | reset <id> | setlobby | setentry <id> [radio] | setgarage [radio]')
 	end
 end, true)
 

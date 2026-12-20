@@ -19,6 +19,9 @@ jobs:
         run: |
           for file in resources/vimp-derby/*.lua; do luac5.4 -p "$file" || exit 1; done
           node --check resources/vimp-derby/html/app.js
+          node resources/vimp-derby/tests/garage_escape.cjs
+          node resources/vimp-derby/tests/garage_preview.cjs
+          lua5.4 resources/vimp-derby/tests/preview_vehicle_spec.lua
       - name: Test Derby zone geometry
         run: lua5.4 resources/vimp-derby/tests/zone_test.lua
       - name: Test Derby round and lobby logic
@@ -27,3 +30,14 @@ jobs:
       - name: Test Derby client lifecycle
         working-directory: resources/vimp-derby
         run: lua5.4 tests/client_spec.lua client.lua
+      - name: Test Derby Arcade
+        working-directory: resources/vimp-derby
+        run: lua5.4 tests/arcade_spec.lua
+      - name: Test Arcade client and markers
+        working-directory: resources/vimp-derby
+        run: |
+          lua5.4 tests/arcade_client_spec.lua client.lua
+          lua5.4 tests/markers_spec.lua .
+          lua5.4 tests/showroom_bridge_spec.lua client.lua tests/client_harness.lua
+          lua5.4 tests/showroom_world_spec.lua .
+          lua5.4 tests/showroom_camera_spec.lua

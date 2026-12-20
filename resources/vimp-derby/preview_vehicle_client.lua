@@ -111,14 +111,15 @@ end
 -- These are resource-scoped game-thread functions (none may yield). The creator must hide,
 -- freeze, disable collision and entry, and exclude the car from sync before exposing it.
 -- Cancel must own disposal even when a worker finishes after the resource/VM is gone.
+local testProvider = DerbyWorldShowroomTest and DerbyWorldShowroomTest.new()
 GarageShowroom = M.new({
-	begin = type(ViBeginLocalVehiclePreview) == 'function' and function(model, anchor)
+	begin = testProvider and testProvider.begin or type(ViBeginLocalVehiclePreview) == 'function' and function(model, anchor)
 		return ViBeginLocalVehiclePreview(model, anchor.x, anchor.y, anchor.z, anchor.heading)
 	end or nil,
-	poll = ViPollLocalVehiclePreview,
-	cancel = ViCancelLocalVehiclePreview,
-	destroy = ViDeleteLocalVehiclePreview,
-	exists = ViOwnsLocalVehiclePreview,
+	poll = testProvider and testProvider.poll or ViPollLocalVehiclePreview,
+	cancel = testProvider and testProvider.cancel or ViCancelLocalVehiclePreview,
+	destroy = testProvider and testProvider.destroy or ViDeleteLocalVehiclePreview,
+	exists = testProvider and testProvider.exists or ViOwnsLocalVehiclePreview,
 	time = GetGameTimer,
 	openCamera = function(vehicle)
 		return DerbyShowroomCamera and type(DerbyShowroomCamera.rendered) == 'function'

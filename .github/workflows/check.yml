@@ -39,3 +39,5 @@ jobs:
           lua5.4 tests/arcade_client_spec.lua client.lua
           lua5.4 tests/markers_spec.lua .
           lua5.4 tests/showroom_bridge_spec.lua client.lua tests/client_harness.lua
+          lua5.4 tests/showroom_world_spec.lua .
+          lua5.4 tests/showroom_camera_spec.lua

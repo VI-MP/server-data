@@ -11,7 +11,7 @@ local optedOut = {}          -- id -> true: dijeron /dd salir
 local match = nil            -- la partida en curso
 local matchCounter = 0
 local countdownArenaId
-local padSample, profile, selectAt = {}, {}, {}
+local padSample, profile, selectAt, garageListAt = {}, {}, {}, {}
 local forcedArena = nil      -- id de arena elegida por un admin para la próxima
 local captures = {}          -- id -> { kind, arenaId, radius }: un admin pidió guardar su posición
 local lastBroadcastAt = 0
@@ -319,9 +319,45 @@ local function samplePad(id, t)
 	return not optedOut[id] and t-prev.since >= dwell and enqueue(id,arenaId) or false
 end
 
+-- A world-spawn trial is granted only by the server console, for one connected player.
+-- Any additional player or round revokes it; the client also expires silent grants.
+local trialPlayer, trialUntil, trialNext
+RegisterCommand('ddshowroomtrial', function(src, args)
+	if src ~= 0 then return end
+	local cfg = (Config.Garage or {}).Showroom
+	local players = GetPlayers()
+	local listed = #players == 1 and positiveInteger(players[1])
+	local request = table.concat(args or {}, ' ')
+	local wants = positiveInteger(request)
+	if not wants and listed and request ~= '' and nameOf(listed):lower() == request:lower() then wants = listed end
+	if trialPlayer then TriggerClientEvent('derby:showroomTrial', trialPlayer, false) end
+	trialPlayer, trialUntil, trialNext = nil, nil, nil
+	if not (type(cfg) == 'table' and cfg.AllowWorldSpawnForTest == true
+		and phase == 'waiting' and not match and wants and listed == wants) then
+		log('showroom trial not started; needs the id of the only connected player and an idle Derby')
+		return
+	end
+	trialPlayer, trialUntil, trialNext = listed, now()+600000, 0
+	log('showroom trial enabled for one player (%d), max 10 minutes', listed)
+end, false)
+
+local function showroomTrial(players)
+	if not trialPlayer then return end
+	local t = now()
+	if phase ~= 'waiting' or match or t >= trialUntil or #players ~= 1 or positiveInteger(players[1]) ~= trialPlayer then
+		TriggerClientEvent('derby:showroomTrial',trialPlayer,false)
+		trialPlayer,trialUntil,trialNext=nil,nil,nil
+	elseif t >= trialNext then
+		trialNext=t+1000
+		TriggerClientEvent('derby:showroomTrial',trialPlayer,true)
+	end
+end
+
 local function pollPads()
 	local changed, seen = false,{}
-	for _, v in ipairs(GetPlayers()) do
+	local players = GetPlayers()
+	showroomTrial(players)
+	for _, v in ipairs(players) do
 		local id = positiveInteger(v)
 		if id then seen[id]=true; if samplePad(id,now()) then changed=true end end
 	end
@@ -686,8 +722,7 @@ RegisterNetEvent('derby:hello', function()
 	if participant(src) then powerState(src,participant(src)) end
 end)
 
-RegisterNetEvent('derby:garageSelect', function(slug)
-	local src=connected(source)
+local function selectGarageModel(src, slug)
 	if not src or not allowInterval(selectAt,src,300) then return end
 	local x,y,z=inFootPose(src)
 	local valid = not participant(src) and modelById(slug) and Config.Garage
@@ -698,7 +733,13 @@ RegisterNetEvent('derby:garageSelect', function(slug)
 		local key=profileKey(src)
 		if key and before ~= slug then SetResourceKvp(key,slug) end
 	end
-	TriggerClientEvent('derby:profile',src,{modelId=chosenModel(src),accepted=not not valid})
+	local accepted=not not valid
+	TriggerClientEvent('derby:profile',src,{modelId=chosenModel(src),accepted=accepted})
+	return accepted
+end
+
+RegisterNetEvent('derby:garageSelect', function(slug)
+	selectGarageModel(connected(source), slug)
 end)
 
 RegisterNetEvent('derby:power', function(matchId)
@@ -901,9 +942,10 @@ end)
 AddEventHandler('playerDropped', function()
 	local src = positiveInteger(source)
 	if not src then return end
+	if src == trialPlayer then trialPlayer,trialUntil,trialNext=nil,nil,nil end
 	local p = participant(src)
 	local wasQueued = dequeue(src)
-	optedOut[src], captures[src], padSample[src], profile[src], selectAt[src] = nil,nil,nil,nil,nil
+	optedOut[src], captures[src], padSample[src], profile[src], selectAt[src], garageListAt[src] = nil,nil,nil,nil,nil,nil
 	helloAt[src], lobbyRequestAt[src], posLogAt[src] = nil, nil, nil
 	if p then
 		p.detached = true
@@ -919,7 +961,7 @@ end)
 
 -- ---- Comandos -----------------------------------------------------------------------------------------------------
 local function help(src)
-	chat(src, '/dd entrar | /dd salir | /dd estado | /dd top')
+	chat(src, '/dd entrar | /dd salir | /dd estado | /dd top | /dd autos | /dd auto <id>')
 end
 
 RegisterCommand('dd', function(src, args)
@@ -957,6 +999,22 @@ RegisterCommand('dd', function(src, args)
 		else
 			chat(src, ('%s: %d en cola (mínimo %d)%s'):format(phase, queueCount(), Config.MinPlayers,
 				phase == 'lobby' and (', empieza en ' .. secondsLeft() .. 's') or ''))
+		end
+	elseif sub == 'autos' then
+		if not allowInterval(garageListAt,src,1000) then return end
+		local ids = {}
+		for _, model in ipairs(garageModels()) do
+			if modelById(model.id) then ids[#ids+1]=model.id end
+		end
+		if #ids == 0 then return chat(src,'no hay autos disponibles') end
+		chat(src, ('Autos: %s. Seleccionado: %s. En el garaje, a pie: /dd auto <id>')
+			:format(table.concat(ids, ', '), chosenModel(src) or 'ninguno'))
+	elseif sub == 'auto' then
+		local accepted=selectGarageModel(src, (#args == 2) and args[2] or nil)
+		if accepted == true then
+			chat(src, 'Auto para la próxima ronda: '..chosenModel(src))
+		elseif accepted == false then
+			chat(src, 'No se cambió el auto. Usa /dd auto <id> en el garaje, a pie y fuera de la partida. Opciones: /dd autos')
 		end
 	elseif sub == 'top' then
 		local rows = topStats(5)

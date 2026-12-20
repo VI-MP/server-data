@@ -14,7 +14,7 @@ end
 AddEventHandler('playerDropped', function() last[source] = nil end)
 
 local function publish(id, p)
-    Player(id).state:set('studioBody', {height=p.height, fat=p.fat, muscle=p.muscle}, true)
+    Player(id).state:set('studioBody', {height=p.height, fat=p.fat, muscle=p.muscle, detail=p.detail}, true)
 end
 
 RegisterNetEvent('studio:load', function()

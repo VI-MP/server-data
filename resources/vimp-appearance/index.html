@@ -9,18 +9,25 @@
 <main>
 <header><b>VI<span>:</span>MP</b> &nbsp; / &nbsp; FREEROAM <button data-action="close">Esc ×</button></header>
 <h1>Character studio</h1>
-<nav><button data-tab="body" class="on">Build</button><button data-tab="tops">Tops</button><button data-tab="shorts">Shorts</button><button data-tab="shoes">Shoes</button></nav>
+<nav><button data-tab="body" class="on">Build</button><button data-tab="models">NPCs</button><button data-tab="detail">Details</button><button data-tab="wear">Style</button></nav>
+<div id="active"></div>
 <section id="body">
 <h2>Base model</h2>
 <div class="pair"><button data-model="female">Female</button><button data-model="male">Male</button></div>
 <h2>Proportions</h2>
+<div class="pair"><button data-preset="reset">Reset</button><button data-preset="lean">Lean</button><button data-preset="strong">Strong</button></div>
 <label>Height <output></output><input id="height" type="range" min="95" max="115"></label>
 <label>Body fat <output></output><input id="fat" type="range" min="-50" max="50"></label>
 <label>Muscle <output></output><input id="muscle" type="range" min="-50" max="50"></label>
 </section>
+<section id="detail" hidden><h2>Model controls</h2><div id="sliders"></div>
+<button id="resetDetail">Clear custom offsets</button></section>
 <section id="clothes" hidden>
-<input type="search" placeholder="Find a piece or item ID" aria-label="Search">
+<div class="pair" id="source"><button id="allModels">Catalog</button><button id="near">Nearby ↻</button></div>
+<select id="groups" aria-label="Category"></select>
+<input type="search" placeholder="Search names, categories or IDs" aria-label="Search">
 <div id="items"></div>
+<div class="pair" id="pages"><button id="prev">‹</button><span id="count"></span><button id="next">›</button></div>
 </section>
 <footer><div id="status" role="status"></div>
 <button data-action="save">Save character &nbsp; ↗</button>

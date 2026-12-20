@@ -37,10 +37,26 @@ RegisterNetEvent('hostingSession', function()
 end)
 RegisterNetEvent('hostedSession', function() end)
 
-exports('getSession', function()
+-- Keep lobby membership separate from interest/visibility and match participation.
+-- Bucket assignments may change during a session, so ask the server at read time.
+local function snapshot(bucket)
     local copy = {}
-    for id, p in pairs(session) do copy[id] = { name = p.name, since = p.since } end
+    for id, p in pairs(session) do
+        if bucket == nil or GetPlayerRoutingBucket(id) == bucket then
+            copy[id] = { name = p.name, since = p.since }
+        end
+    end
     return copy
+end
+
+exports('getSession', function() return snapshot(nil) end)
+
+exports('getSessionInBucket', function(bucket)
+    -- Never treat a missing/malformed bucket as bucket 0 or as the whole server.
+    if type(bucket) ~= 'number' then return {} end
+    local value = math.tointeger(bucket)
+    if not value or value < -2147483648 or value > 2147483647 then return {} end
+    return snapshot(value)
 end)
 
 RegisterCommand('session', function(src)

@@ -1,0 +1,11 @@
+fx_version 'cerulean'
+game 'common'
+lua54 'yes'
+name 'vimp-appearance'
+description 'Freeroam character studio'
+version '0.1.0'
+shared_script 'catalog.lua'
+client_script 'client.lua'
+server_script 'server.lua'
+ui_page 'index.html'
+files { 'index.html', 'style.css', 'studio.js' }

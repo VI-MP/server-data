@@ -36,6 +36,9 @@
 
 	let zones = [], garageOpen = false, power = null, garageKey = 'J', models = [], selected = null, pending = null;
 	let garageNoticeTimer = null, closing = false;
+	let previewModel = null, previewStatus = 'unavailable', previewSupported = false;
+	let previewSeq = 0, previewRequest = 0, previewDebounce = null, previewTimeout = null;
+	let modelCards = new Map(), garageNotice = '', equipRequest = null;
 	const same = (a, b) => a != null && b != null && String(a) === String(b);
 	const myQueue = () => state?.queue.find(mine);
 	const near = () => zones.filter(z => z.distance <= 22 || z.inside).sort((a,b) => Number(b.inside) - Number(a.inside) || a.distance - b.distance)[0];
@@ -104,69 +107,172 @@
 	}
 	function refreshCards() {
 		const el=$('garage-models');
-		const focused=document.activeElement?.dataset?.model;
-		el.replaceChildren();
+		if (modelCards.size !== models.length || models.some(({id,label}, i) => modelCards.get(id)?.key !== i+'\0'+label)) {
+			const focused=document.activeElement?.dataset?.model;
+			modelCards=new Map();
+			el.replaceChildren();
+			for (const [idx,model] of models.entries()) {
+				const b=document.createElement('button'); b.type='button'; b.className='model'; b.dataset.model=model.id;
+				const numberTag=document.createElement('span'), title=document.createElement('b'), flag=document.createElement('span');
+				numberTag.className='model-no'; numberTag.textContent=String(idx+1).padStart(2,'0');
+				title.textContent=model.label; flag.className='model-flag';
+				b.append(numberTag,title,flag); el.append(b);
+				modelCards.set(model.id,{button:b,flag,key:idx+'\0'+model.label});
+			}
+			modelCards.get(focused)?.button.focus({preventScroll:true});
+		}
 		$('garage-total').textContent=String(models.length).padStart(2,'0');
-		for(const [idx,model] of models.entries()){
-			const b=document.createElement('button'); b.type='button'; b.className='model'; b.dataset.model=model.id;
-			const equipped=selected===model.id, waiting=pending===model.id;
-			b.setAttribute('aria-pressed',String(equipped));
-			b.setAttribute('aria-disabled',String(!!pending || equipped));
-			const numberTag=document.createElement('span'), title=document.createElement('b'), flag=document.createElement('span');
-			numberTag.className='model-no';numberTag.textContent=String(idx+1).padStart(2,'0');
-			title.textContent=model.label;flag.className='model-flag';flag.textContent=waiting?'GUARDANDO…':equipped?'✓ ELEGIDO':'ELEGIR';
-			b.append(numberTag,title,flag); el.append(b);
-			if (focused===model.id) b.focus({preventScroll:true});
+		for (const [id,{button,flag}] of modelCards) {
+			button.setAttribute('aria-pressed',String(previewModel===id));
+			flag.textContent=pending===id?'GUARDANDO…':selected===id?'✓ EQUIPADO':previewModel===id?'EN VISTA':'VER';
 		}
 	}
-	function selectModel(id) {
-		if (!garageOpen || !!pending || selected===id || !models.some(m=>m.id===id)) return;
-		pending=id;refreshCards();$('garage-feedback').textContent='Esperando confirmación…';
-		const release=()=>{if(garageOpen&&pending===id){pending=null;refreshCards();$('garage-feedback').textContent='No se confirmó el cambio. Puedes reintentarlo.';}};
-		clearTimeout(garageNoticeTimer);garageNoticeTimer=setTimeout(release,3500);
-		post('garageSelect',{id}).then(ok=>{if(!ok) release();});
+	function drawGarageControls() {
+		refreshCards();
+		const model=models.find(x=>x.id===previewModel);
+		const equipped=models.find(x=>x.id===selected);
+		const status=$('garage-preview-status'), label=$('garage-preview-model'), equip=$('garage-equip');
+		const fallback=$('garage-preview-fallback'), left=$('garage-previous'), right=$('garage-next');
+		if (label) label.textContent=model?.label??'Sin vehículo';
+		if (status) status.textContent=!model?'No hay vehículos disponibles.':previewStatus==='ready'?'Cámara del garaje lista.':previewStatus==='loading'?'Preparando el auto…':'Cámara del garaje no disponible. Aún puedes equipar el auto.';
+		if (fallback) show(fallback,!!model&&previewStatus==='unavailable');
+		if (equip) {
+			equip.disabled=!model||selected===previewModel||!!pending;
+			equip.textContent=pending?'Guardando…':model&&selected===previewModel?'Equipado':'Equipar auto';
+		}
+		for (const button of [left,right]) if (button) button.disabled=models.length < 2;
+		$('garage-feedback').textContent=garageNotice || (!model?'No hay autos habilitados.':pending?'Esperando confirmación…':equipped?'Equipado: '+equipped.label:'Elige un auto y presiona Equipar.');
+	}
+	function clearPreviewTimers() {
+		clearTimeout(previewDebounce); clearTimeout(previewTimeout);
+		previewDebounce=null; previewTimeout=null;
+	}
+	function finishPreview(id, request, status) {
+		if (!garageOpen||previewModel!==id||previewRequest!==request||previewStatus!=='loading') return;
+		clearTimeout(previewTimeout);
+		previewStatus=status;
+		drawGarageControls();
+	}
+	function browseModel(id) {
+		if (!garageOpen||previewModel===id||!models.some(model=>model.id===id)) return;
+		clearPreviewTimers();
+		previewModel=id;
+		const request=previewRequest=++previewSeq;
+		previewStatus=previewSupported?'loading':'unavailable';
+		drawGarageControls();
+		if (!previewSupported) return;
+		previewDebounce=setTimeout(()=>{
+			if(!garageOpen||request!==previewRequest) return;
+			previewTimeout=setTimeout(()=>finishPreview(id,request,'unavailable'),7000);
+			post('garagePreview',{id,request}).then(ok=>{if(!ok)finishPreview(id,request,'unavailable');});
+		},110);
+	}
+	function equipModel() {
+		const id=previewModel;
+		if (!garageOpen||pending||selected===id||!models.some(model=>model.id===id)) return;
+		const request=equipRequest={id,acknowledged:false};
+		pending=id; garageNotice=''; drawGarageControls();
+		const release=()=>{
+			if(!garageOpen||equipRequest!==request)return;
+			clearTimeout(garageNoticeTimer);
+			equipRequest=null; pending=null;
+			garageNotice='No se confirmó el cambio. Puedes reintentarlo.';
+			drawGarageControls();
+		};
+		clearTimeout(garageNoticeTimer);
+		garageNoticeTimer=setTimeout(release,5200);
+		post('garageSelect',{id}).then(ok=>{if(!ok&&!request.acknowledged)release();});
+	}
+	function browseAdjacent(direction) {
+		const i=models.findIndex(model=>model.id===previewModel);
+		if (models.length<2) return;
+		const model=models[(i+direction+models.length)%models.length];
+		browseModel(model.id);
+		modelCards.get(model.id)?.button.focus({preventScroll:true});
 	}
 	function renderGarage(m) {
 		const wasOpen=garageOpen, oldSelected=selected;
 		garageOpen=m.open===true;
 		if (typeof m.key==='string') garageKey=shortText(m.key,14);
-		document.body.classList.toggle('in-garage',garageOpen);show($('garage'),garageOpen);
-		if(!garageOpen) {
-			clearTimeout(garageNoticeTimer);closing=false; pending=null;
-			if(wasOpen&&$('garage').contains(document.activeElement)) document.activeElement.blur();
+		document.body.classList.toggle('in-garage',garageOpen); show($('garage'),garageOpen);
+		if (!garageOpen) {
+			clearPreviewTimers(); clearTimeout(garageNoticeTimer);
+			closing=false; pending=null; equipRequest=null; garageNotice=''; garageEscapeDown=false;
+			previewModel=null; previewRequest=0; previewSupported=false;
+			if (wasOpen&&$('garage').contains(document.activeElement)) document.activeElement.blur();
 			renderZones();renderLobby();renderBar();renderRoster();show($('feed'),localView());return;
 		}
-		models=list(m.models).filter(x=>typeof x.id==='string'&&x.id.length&&x.id.length<65).slice(0,64)
-			.map(x=>({id:x.id,label:shortText(x.label||x.id)}));
-		const match=models.find(x=>x.id===m.selected);
-		selected=match?.id??null; pending=models.some(x=>x.id===m.pending)?m.pending:null;
-		refreshCards();
-		if(!pending)clearTimeout(garageNoticeTimer);
-		$('garage-feedback').textContent=!models.length?'No hay autos habilitados.':pending?'Esperando confirmación…':selected?(wasOpen&&oldSelected!==selected?'Guardado: ':'Tu favorito: ')+match.label:'Elige un modelo para guardarlo como favorito.';
-		if (!wasOpen) ($('garage-models').querySelector('[aria-pressed="true"]') || $('garage-models').firstElementChild || $('garage-close')).focus({preventScroll:true});
+		const uniqueIDs=new Set();
+		models=list(m.models).filter(x=>typeof x.id==='string'&&x.id.length&&x.id.length<65&&!uniqueIDs.has(x.id)&&uniqueIDs.add(x.id))
+			.slice(0,64).map(x=>({id:x.id,label:shortText(x.label||x.id)}));
+		const contains=id=>models.some(x=>x.id===id);
+		selected=contains(m.selected)?m.selected:null;
+		const hostPending=contains(m.pending)?m.pending:null;
+		if (equipRequest && (selected===equipRequest.id || (equipRequest.acknowledged&&!hostPending))) {
+			clearTimeout(garageNoticeTimer);
+			garageNotice=selected===equipRequest.id?'Auto equipado.':'No se confirmó el cambio. Puedes reintentarlo.';
+			equipRequest=null;
+		}
+		if (equipRequest&&hostPending===equipRequest.id) equipRequest.acknowledged=true;
+		pending=hostPending??equipRequest?.id??null;
+		if (wasOpen&&selected!==oldSelected&&selected) garageNotice='Auto equipado.';
+		const hasStatus=['loading','ready','unavailable'].includes(m.previewStatus);
+		if (hasStatus) previewSupported=true;
+		if (!wasOpen||!contains(previewModel)) {
+			clearPreviewTimers();
+			previewModel=contains(m.preview)?m.preview:selected??models[0]?.id??null;
+			previewRequest=0;
+			previewStatus=hasStatus&&m.preview===previewModel?m.previewStatus:'unavailable';
+		}
+		if (hasStatus&&m.preview===previewModel&&(m.previewRequest??0)===previewRequest) {
+			previewStatus=m.previewStatus;
+			if (previewStatus!=='loading') clearTimeout(previewTimeout);
+		}
+		drawGarageControls();
+		if (!wasOpen) (modelCards.get(previewModel)?.button||$('garage-close')).focus({preventScroll:true});
 		resetZoneView();
 	}
+	let garageEscapeDown=false;
 	async function closeGarage() {
 		if(!garageOpen||closing)return; closing=true;
 		if(!await post('garageClose',{})&&garageOpen)$('garage-feedback').textContent='No se pudo cerrar. Pulsa Esc para reintentar.';
 		closing=false;
 	}
-	$('garage-models').addEventListener('click',e=>{const b=e.target.closest('[data-model]');if(b)selectModel(b.dataset.model);});
+	$('garage-models').addEventListener('click',e=>{const b=e.target.closest('[data-model]');if(b)browseModel(b.dataset.model);});
 	$('garage-close').addEventListener('click',closeGarage);
+	$('garage-equip')?.addEventListener('click',equipModel);
+	$('garage-previous')?.addEventListener('click',()=>browseAdjacent(-1));
+	$('garage-next')?.addEventListener('click',()=>browseAdjacent(1));
 	document.addEventListener('keydown',e=>{
 		if(!garageOpen)return;
-		if(e.key==='Escape'){e.preventDefault();closeGarage();return;}
-		const all=Array.from($('garage').querySelectorAll('button'));
-		if(!all.length)return;
-		if(e.key==='Tab'){
-			const first=all[0],last=all[all.length-1];
-			if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
-			else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
-		} else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
-			e.preventDefault();const i=all.indexOf(document.activeElement),d=e.key==='ArrowDown'?1:-1;
-			all[(Math.max(i,0)+d+all.length)%all.length].focus();
+		// Keep NUI focus through this press: Windows still reports a held Escape to the game after WM_KEYDOWN.
+		if(e.key==='Escape'){e.preventDefault();if(!e.repeat)garageEscapeDown=true;return;}
+		if ((e.key==='Enter'||e.key===' ')&&e.repeat) {e.preventDefault();return;}
+		if (e.key==='ArrowLeft'||e.key==='ArrowRight') {
+			e.preventDefault();
+			if (!e.repeat) browseAdjacent(e.key==='ArrowLeft'?-1:1);
+			return;
+		}
+		if (e.key==='Tab') {
+			const all=Array.from($('garage').querySelectorAll('button:not(:disabled)'));
+			if (!all.length) return;
+			const first=all[0],last=all[all.length-1],focused=document.activeElement;
+			if (e.shiftKey&&(focused===first||!all.includes(focused))) {e.preventDefault();last.focus();}
+			else if (!e.shiftKey&&(focused===last||!all.includes(focused))) {e.preventDefault();first.focus();}
+		} else if (e.key==='ArrowDown'||e.key==='ArrowUp') {
+			e.preventDefault();
+			if (!e.repeat) browseAdjacent(e.key==='ArrowDown'?1:-1);
 		}
 	});
+	document.addEventListener('keyup',e=>{
+		if(e.key!=='Escape')return;
+		const closingPress=garageEscapeDown;
+		garageEscapeDown=false;
+		if(!garageOpen||!closingPress)return;
+		e.preventDefault();
+		closeGarage();
+	});
+	window.addEventListener('blur',()=>{garageEscapeDown=false;});
 	function tickPower(){
 		const el=$('power');
 		const valid=!!(power?.enabled && state?.phase==='running' && same(power.matchId,state.matchId) && isPlaying() && !garageOpen);

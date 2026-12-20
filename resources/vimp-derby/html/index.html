@@ -69,28 +69,45 @@
 		</header>
 		<main class="workshop-main">
 			<div class="garage-stage">
-				<p class="kicker garage-location">PADDOCK &nbsp;/&nbsp; BOX 01</p>
-				<h1 id="garage-title">Tu garaje.</h1>
-				<p class="garage-copy">Elige tu auto. Para competir, ve a la zona de entrada de una arena.</p>
-				<svg class="workshop-art" viewBox="0 0 322 136" fill="none" aria-hidden="true">
-					<g stroke="#3a3158" stroke-width="1"><path d="M3 110h310M25 93h275M24 114l-6 7m281-7-6 7M28 30v-7h8m260 0h-8m8 0v7"/></g>
-					<g stroke="#a99fc2" stroke-width="2.4" stroke-linejoin="round">
-						<path d="M36 81l18-19 47-9 24-23h63l31 25 53 7 13 16-1 11h-21l-9-14-15-4-14 4-8 15H99l-8-15-15-4-15 4-9 13-15-1z" fill="#1c1730"/>
-						<path d="M109 55l22-20h24l-5 20zm48 0 5-20h22l23 20zM92 62l108-1M108 83h92"/>
-					</g>
-					<g stroke="#fff3e4" stroke-width="3"><circle cx="76" cy="90" r="15"/><circle cx="240" cy="90" r="15"/></g>
-					<g stroke="#ff4f8b" stroke-width="5"><path d="M111 69h34m5 0h10"/></g>
-					<g fill="#27d3c3"><circle cx="76" cy="90" r="4"/><circle cx="240" cy="90" r="4"/></g>
-				</svg>
-				<p class="art-caption">ILUSTRACIÓN DE TALLER <span aria-hidden="true">/ / /</span></p>
+				<header class="garage-intro">
+					<p class="kicker garage-location">DERBY / PADDOCK</p>
+					<h1 id="garage-title">Tu garaje.</h1>
+					<p class="garage-copy">Prueba un auto antes de elegirlo.</p>
+				</header>
+				<section id="garage-preview" aria-label="Vista previa del vehículo">
+					<div class="preview-meta">
+						<p class="kicker preview-kicker">VISTA PREVIA</p>
+						<p id="garage-preview-model">Selecciona un vehículo</p>
+					</div>
+					<div id="garage-preview-fallback" class="hidden">
+						<svg viewBox="0 0 200 68" fill="none" aria-hidden="true">
+							<path d="M8 44l18-14 34-6 24-16h43l21 18 34 6 10 12v9h-16a13 13 0 0 0-25 0H49a13 13 0 0 0-25 0H8zM81 15h32l-3 14H61zm39 0h7l17 14h-27z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+							<circle cx="36" cy="54" r="9" stroke="currentColor" stroke-width="2"/>
+							<circle cx="164" cy="54" r="9" stroke="currentColor" stroke-width="2"/>
+							<path d="M55 42h39" stroke="#ff4f8b" stroke-width="3"/>
+						</svg>
+						<p>Cámara del garaje no disponible</p>
+					</div>
+					<p id="garage-preview-status" role="status" aria-live="polite" aria-atomic="true">Selecciona un modelo para previsualizarlo.</p>
+					<div class="preview-controls" role="group" aria-label="Girar vehículo">
+						<button id="garage-previous" type="button" aria-label="Auto anterior" disabled><span aria-hidden="true">‹</span><kbd aria-hidden="true">←</kbd></button>
+						<button id="garage-next" type="button" aria-label="Auto siguiente" disabled><span aria-hidden="true">›</span><kbd aria-hidden="true">→</kbd></button>
+					</div>
+				</section>
 			</div>
 			<div class="garage-picker">
 				<div class="picker-title"><h2>VEHÍCULOS</h2><span id="garage-total"></span></div>
 				<div id="garage-models" aria-label="Modelos disponibles"></div>
-				<div id="garage-feedback" role="status" aria-live="polite"></div>
+				<dl class="garage-stats" aria-label="Características del vehículo">
+					<div><dt>Peso</dt><dd id="garage-stat-weight">—</dd></div>
+					<div><dt>Manejo</dt><dd id="garage-stat-handling">—</dd></div>
+					<div><dt>Potencia</dt><dd id="garage-stat-power">—</dd></div>
+				</dl>
+				<div id="garage-feedback" role="status" aria-live="polite" aria-atomic="true"></div>
+				<button id="garage-equip" type="button" disabled>Equipar vehículo</button>
 			</div>
 		</main>
-		<footer class="garage-bottom"><span class="garage-led"></span><b>ACCESO LIBRE</b><span>Entrar al garaje no te inscribe.</span></footer>
+		<footer class="garage-bottom"><span class="garage-led" aria-hidden="true"></span><b>ACCESO LIBRE</b><span>Para competir, entra a la zona de una arena.</span></footer>
 	</div>
 </div>
 

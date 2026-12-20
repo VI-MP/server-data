@@ -33,12 +33,18 @@ Only start one resource that controls player spawning and round placement on a s
 ## Lobby, garage and entry pads
 
 - **Lobby:** meet other players freely. This is not a queue.
-- **Garage:** enter on foot and open it with **J** or `/ddgarage`. Pick a vehicle for future rounds; the server saves the selection when a stable player identity is available. Vehicle cards are previews, not extra vehicles. The menu releases controls when you leave or move to the grid.
+- **Garage:** enter on foot and open it with **J** or `/ddgarage`. Pick a vehicle for future rounds; the server saves the selection when a stable player identity is available. Browse the catalog without changing the saved vehicle, then use **Equipar** to save it. The camera and temporary preview are client-local and the menu never joins a queue. The menu releases controls when you leave or move to the grid.
 - **Arena entry:** look for the named native map marker or the contextual zone hint. Stand briefly on the pad for your chosen arena. Leaving the pad before the match reserves its drivers takes you out of the queue. The actual fighting platform is distinct from the entry pad. The server validates height as well as horizontal distance so another floor does not count.
 - **Charged ram:** when you are an active driver, **H** or `/ddpower` arms your next corroborated collision for a short window. It spends the charge and adds bonus Derby HP damage only on a valid hit; other drivers get a cue to avoid you. No physical push is applied to other cars.
 - The experience uses the project's [VI:MP identity kit](https://github.com/VI-MP/VI-MP/blob/687eba4b2cdc7d1930627485565fc9fde5f3f3ff/docs/IDENTITY.md). The HUD distinguishes statuses with words and symbols, not just color.
 
 The checked-in garage and entry coordinates near the existing lobby are **starting points**, not surveyed locations. In GTA, confirm that each pad is reachable at its configured Z, does not overlap the garage or another pad, and has a clear approach on foot. Validate the map markers and the NUI fallback on the server/client build you deploy. Actual GTA paint or tuning parts are not part of this version.
+
+## Showroom preview (development)
+
+The selector switches to a fixed elevated **in-game camera** aimed at a real vehicle from the selected model. NUI is just the catalog overlay: it does not render the car. On public servers the in-game shot requires a verified owner-scoped provider and a surveyed `Config.Garage.Showroom.Anchor` (`x`, `y`, `z` and optional `heading`).
+
+For a dedicated **single-client test instance only**, set `Config.Garage.Showroom = { AllowWorldSpawnForTest = true, Anchor = { x = ..., y = ..., z = ..., heading = ... } }` using a surveyed paved point outside traffic and the arena. No test anchor is set by default. From the server console, `ddshowroomtrial <server player id>` grants the test for up to ten minutes if the player is alone and Derby is idle. Additional players or a match revoke the trial immediately. The test provider freezes the real car, disables collision and locks it, replaces stale selections, and deletes the car on normal exit. Do not enable it on public servers or reload the resource while a car is loading: the regular game spawner cannot guarantee cleanup if the resource VM dies or the native itself times out. The chat catalog remains available without NUI.
 
 ## Commands
 
@@ -46,6 +52,7 @@ The checked-in garage and entry coordinates near the existing lobby are **starti
 | --- | --- |
 | `/dd entrar` / `/dd salir` | Opt back in on a valid entry pad / leave the queue or withdraw from a match |
 | `/ddgarage` / `/ddpower` | Open the garage near its marker / arm the charged ram during a match |
+| `/dd autos` / `/dd auto <id>` | List available vehicle IDs and your selection / select your car while on foot in the garage and out of the match. Works when the NUI is unavailable and never queues you. |
 | `/dd estado` / `/dd top` | Show the current phase or top scores |
 | `/ddadmin start` / `/ddadmin stop` | Force-start a queued round or stop the current match |
 | `/ddadmin arenas` / `/ddadmin arena <id>` | List arenas or pick the next one |

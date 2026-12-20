@@ -36,6 +36,19 @@ The full guide, with every setting and how to open the ports: [vimp.app/host](ht
 | `pvp` | `/passive`, `/pvp` and `/team` |
 | `admin` | `/players`, `/tp`, `/bring` and `/announce`, only for who you allow in `server.cfg` |
 
+**Server-side session roster.** With `sessionmanager` started,
+`exports.sessionmanager:getSessionInBucket(bucket)` returns a fresh table keyed by
+numeric player server ID, each value `{ name, since }` (same shape as
+`getSession()`; `since` is the server game timer at join or resource restart).
+Pass an integer routing bucket, including `0` for the default world. Missing,
+non-numeric, out-of-range or empty buckets return an empty table, never the
+whole server. The export reads the current *applied* routing assignments;
+a queued change made in the same script turn may not yet be reflected.
+Disconnected players are removed when the resource handles `playerDropped`.
+Use `pairs(roster)`, not `#roster`, to enumerate it. This is a connected
+roster for a dimension, not a list of nearby entities, a team, queue, or
+reservation to rejoin. The original `getSession()` remains unfiltered.
+
 In `resources/` but off (remove the `#` in `server.cfg`): `vimp-speedometer`, `hello` (an example to start your
 own from), `jumptest`, and [`vimp-derby`](resources/vimp-derby/README.md) (Destruction Derby for a dedicated instance).
 `jumptest` and `pma-test` are test resources for VI:MP's developers.

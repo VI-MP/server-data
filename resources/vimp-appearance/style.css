@@ -1,0 +1,30 @@
+*{box-sizing:border-box}
+body{margin:0;color:#f4faf9;font:clamp(13px,1.68vh,20px) "Segoe UI",sans-serif;--mint:#66f2cb;--muted:#a9b9c1}
+main,aside{position:fixed;background:linear-gradient(135deg,#16252dfc,#10131bf7 62%);border:1px solid #ffffff24;border-radius:1.15em;box-shadow:0 1em 4em #0004}
+main{left:3vw;top:50%;transform:translateY(-50%);width:min(24em,36vw);padding:1.4em;max-height:94vh;overflow:auto}
+header{color:var(--muted);font-size:.78em;letter-spacing:.13em;display:flex;align-items:center}
+b{color:white;font-size:1.6em;letter-spacing:-.04em}
+span,output,#status{color:var(--mint)}
+header button{margin-left:auto}
+h1{font-size:2em;letter-spacing:-.055em;margin:.55em 0}
+button,input{font:inherit;color:inherit;cursor:pointer}
+button{background:#ffffff0c;padding:.65em .75em;border-radius:.58em;border:1px solid transparent;font-weight:600}
+button:hover{background:#ffffff22}
+button.on{color:var(--mint);background:#56efbd18;border-color:#63fbd156}
+button:disabled{opacity:.5;cursor:wait}
+nav,.pair{display:flex;gap:.35em}
+nav button,.pair button{flex:1;padding:.65em .25em}
+nav{font-size:.91em;border-bottom:1px solid #ffffff20;padding-bottom:1.05em}
+h2{font-size:.8em;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:1.45em 0 .8em}
+label{display:block;margin-top:.75em}
+output{float:right;font-variant-numeric:tabular-nums}
+input{width:100%;margin:.5em 0 0;accent-color:var(--mint)}
+input[type=search]{background:#090e15;border:1px solid #ffffff29;border-radius:.5em;padding:.75em;cursor:text;margin:1em 0}
+#items button{display:block;width:100%;text-align:left;margin-bottom:.45em}
+#items small{float:right;margin:.25em 0}
+#status{font-size:.9em;margin:1.3em 0 .75em}
+[data-action=save]{background:var(--mint);color:#102125;width:100%;font-weight:bold;padding:.9em}
+[data-action=save]:hover{background:#adffe6}
+small{display:block;text-align:center;color:var(--muted);margin-top:.85em;font-size:.76em}
+aside{left:50%;transform:translateX(-50%);bottom:6vh;padding:.4em}
+[hidden]{display:none!important}

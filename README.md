@@ -28,6 +28,7 @@ The full guide, with every setting and how to open the ports: [vimp.app/host](ht
 | `basic-gamemode` | Where players start, who they are and that they come back after dying, with `spawnmanager`; a player the game brings back on a hospital's roof is put at its door |
 | `hardcap` | Refuses players past `sv_maxclients` |
 | `chat` | The text chat, with who joins, leaves and dies (for every player) |
+| [`vimp-appearance`](resources/vimp-appearance/README.md) | Freeroam character studio. Use `/character` on foot to choose a model, proportions and clothes. |
 | `playerlist` | The player list (for every player) |
 | `playernames` | Name tags over the other players (for every player) |
 | `playerblips` | The other players on the minimap and the map (for every player) |

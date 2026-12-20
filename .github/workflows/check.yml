@@ -15,6 +15,12 @@ jobs:
 
       - name: Install Lua 5.4
         run: sudo apt-get update && sudo apt-get install -y lua5.4
+      - name: Check character studio
+        working-directory: resources/vimp-appearance
+        run: |
+          node --check studio.js
+          luac5.4 -p server.lua
+          lua5.4 tests/studio.lua
       - name: Check Derby scripts and HUD
         run: |
           for file in resources/vimp-derby/*.lua; do luac5.4 -p "$file" || exit 1; done

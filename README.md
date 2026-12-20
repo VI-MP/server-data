@@ -39,6 +39,8 @@ In `resources/` but off (remove the `#` in `server.cfg`): `vimp-speedometer`, `h
 own from), `jumptest`, and [`vimp-derby`](resources/vimp-derby/README.md) (Destruction Derby for a dedicated instance).
 `jumptest` and `pma-test` are test resources for VI:MP's developers.
 
+[Team pings](resources/team-pings/README.md) is also available. It is off by default and sends temporary map markers only to ACE-approved teammates in the same routing bucket.
+
 ### Updating an older server.cfg
 
 Voice chat became the `voice` resource after VI:MP 0.3.3-beta.10 (until then it was built in and always on). A `server.cfg` from before has

@@ -37,6 +37,8 @@ local function hud(msg) SendNUIMessage(msg) end
 -- the game's 64-bit keys are not exactly representable as JavaScript numbers.
 local garageOpen, selectedModel, pendingModel = false, nil, nil
 local pendingAt = 0
+local garageNuiReady = false
+local previewModel, previewStatus, previewRequest = nil, nil, 0
 local power, lastPowerRequest = nil, nil
 
 local function garageConfig() return Config.Garage or {} end
@@ -75,12 +77,36 @@ local function showGarage()
 		end
 	end
 	hud({ type = 'garage', open = garageOpen, models = models, selected = selectedModel,
-		pending = pendingModel, key = garageConfig().Key ~= false and (garageConfig().Key or 'J') or '' })
+		pending = pendingModel, preview = previewModel, previewStatus = previewStatus,
+		previewRequest = previewRequest, key = garageConfig().Key ~= false and (garageConfig().Key or 'J') or '' })
+end
+
+-- The preview only uses the verified local showroom backend. Never create a playable/synced Derby car here.
+local function showroom(method, ...)
+	if type(GarageShowroom) ~= 'table' then return nil end
+	return try(GarageShowroom[method], ...)
+end
+
+local function validPreviewStatus(status)
+	return status == 'loading' or status == 'ready' or status == 'unavailable'
+end
+
+local function startPreview(model, request)
+	previewModel = model and model.id or nil
+	previewRequest = request
+	local config = garageConfig().Showroom
+	local anchor = type(config) == 'table' and config.Anchor
+	local started = model and type(anchor) == 'table' and showroom('open', model.model, anchor) == true
+	previewStatus = started and 'loading' or 'unavailable'
+	if not started then showroom('close') end
+	showGarage()
 end
 
 local function closeGarage()
 	if not garageOpen then return end
 	garageOpen = false
+	showroom('close')
+	previewModel, previewStatus, previewRequest = nil, nil, 0
 	try(SetNuiFocus, false, false)
 	showGarage()
 end
@@ -91,10 +117,21 @@ local function openGarage(quiet)
 		if not quiet then TriggerEvent('chat:addMessage', {args = {'[Derby]', 'Acércate a pie a la zona de garaje.'}}) end
 		return
 	end
+	if not garageNuiReady then
+		if not quiet then TriggerEvent('chat:addMessage', {args = {'[Derby]', 'El garaje visual no está listo. Usa /dd autos y /dd auto <id>.'}}) end
+		return
+	end
 	if try(IsNuiFocused) == true or type(SetNuiFocus) ~= 'function' then return end
 	garageOpen = true
-	showGarage()
-	if not pcall(SetNuiFocus, true, true) then closeGarage() end
+	if not pcall(SetNuiFocus, true, true) then closeGarage(); return end
+	local model = knownModel(selectedModel)
+	if not model then
+		for _, candidate in ipairs(garageConfig().Models or {}) do
+			model = knownModel(candidate.id)
+			if model then break end
+		end
+	end
+	startPreview(model, 0)
 end
 
 local function powerAvailable()
@@ -143,6 +180,22 @@ RegisterNetEvent('derby:powerState', function(p)
 	showPower()
 end)
 
+RegisterNUICallback('garagePreview', function(data, cb)
+	if not garageOpen or not inGarage() then closeGarage(); cb({ok = false}); return end
+	local model = type(data) == 'table' and knownModel(data.id)
+	local request = type(data) == 'table' and data.request
+	if not model or not finite(request) or request % 1 ~= 0 or request <= previewRequest or request > 2147483647 then
+		cb({ok = false}); return
+	end
+	startPreview(model, request)
+	cb({ok = true})
+end)
+RegisterNUICallback('garageRotate', function(data, cb)
+	if not garageOpen or not inGarage() then closeGarage(); cb({ok = false}); return end
+	local direction = type(data) == 'table' and data.direction
+	if previewStatus ~= 'ready' or (direction ~= -1 and direction ~= 1) then cb({ok = false}); return end
+	cb({ok = showroom('rotate', direction) == true})
+end)
 RegisterNUICallback('garageSelect', function(data, cb)
 	local m = type(data) == 'table' and knownModel(data.id)
 	if not garageOpen or not inGarage() then closeGarage(); cb({ok = false}); return end
@@ -786,6 +839,7 @@ RegisterNetEvent('derby:capture', function()
 end)
 
 RegisterNUICallback('ready', function(_, cb)
+	garageNuiReady = true
 	if garageOpen and not inGarage() then closeGarage() else showGarage() end
 	showPower()
 	if state then
@@ -955,7 +1009,16 @@ end)
 CreateThread(function()
 	while true do
 		Wait(250)
-		if garageOpen and not inGarage() then closeGarage() end
+		if garageOpen then
+			if not inGarage() then closeGarage()
+			else
+				local status = showroom('step')
+				if validPreviewStatus(status) and status ~= previewStatus then
+					previewStatus = status
+					showGarage()
+				end
+			end
+		end
 		if pendingModel and GetGameTimer() - pendingAt >= 4000 then
 			pendingModel = nil
 			if garageOpen then

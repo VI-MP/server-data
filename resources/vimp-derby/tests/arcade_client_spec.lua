@@ -14,6 +14,9 @@ local function latest(t, kind)
 end
 do
 	local t=runCase(false,true,true,true)
+	t.events.ddgarage() -- no UI handshake yet
+	assert(not t.focused(), 'invisible NUI held focus')
+	callback(t,'ready')
 	t.events.ddgarage() -- inside configured zone
 	local g=latest(t,'garage')
 	assert(g.open and #g.models==2 and g.models[1].model==nil and t.focused())
@@ -64,6 +67,7 @@ do
 end
 do
 	local t=runCase(false,true,true,true)
+	callback(t,'ready')
 	t.events['derby:state']({queue={}})
 	t.entities[1].damageable = true
 	t.events['derby:toLobby']()

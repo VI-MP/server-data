@@ -1,10 +1,10 @@
 const fs=require('node:fs'), vm=require('node:vm'), assert=require('node:assert/strict');
-const real=fs.readFileSync(__dirname+'/../html/app.js','utf8');
+const real=fs.readFileSync(process.argv[2] ?? __dirname+'/../html/app.js','utf8');
 const code=real.slice(real.indexOf('let garageEscapeDown=false'),real.indexOf('function tickPower'));
 const callbacks={}, posts=[];
 const listeners={addEventListener:(name, fn)=>callbacks[name]=fn};
 const inert={addEventListener:(name, fn)=>callbacks.click=fn};
-const env={document:listeners,window:listeners,$:()=>inert,garageOpen:true,closing:false,post:(route,body)=>{ posts.push(route);return Promise.resolve(true);}};
+const env={document:listeners,window:listeners,$:(id)=>['garage-models','garage-close'].includes(id)?inert:null,garageOpen:true,closing:false,post:(route,body)=>{ posts.push(route);return Promise.resolve(true);}};
 vm.runInContext(code,vm.createContext(env));
 const emit=(type, key, repeat=false)=>{let prevented=false;callbacks[type]({key,repeat,preventDefault(){prevented=true;}});return prevented;};
 (async ()=>{

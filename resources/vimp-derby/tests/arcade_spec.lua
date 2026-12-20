@@ -38,6 +38,25 @@ local function round()
     return h,m
 end
 local cases={
+{'full countdown uses the selected arena spawn capacity, not the global ceiling',function()
+    local h=new()
+    h.config.MaxPlayers=16
+    h.config.LobbyCountdown=30
+    h.config.FullLobbyCountdown=3
+    local a = h.config.Arenas[1]
+    a.spawns={a.spawns[1],a.spawns[2],a.spawns[3]}
+    for id=1,4 do h:add(id,'P'..id) end
+    h:pad(1); h:pad(2); h:pad(4,2); h:advance(2500)
+    equal(h:state().phase,'lobby','eligible arena starts warming up')
+    assert(h:state().timeLeft>3,'an entrant in a different queue must not fill this arena')
+    h:pad(3); h:advance(2000)
+    equal(h:state().phase,'lobby','short timer still active')
+    assert(h:state().timeLeft<=3,'three entrants fill three spawn slots')
+    h:advance(3250)
+    equal(h:state().phase,'preparing','do not wait for thirteen nonexistent places')
+    equal(#h:state().alive,3,'only this arena starts')
+    assert(queued(h,4),'other queue survives')
+end},
 {'free roam, altitude, vehicle and missing samples do not enroll',function()
     local h=new(); h:add(1,'A'); h:add(2,'B')
     h:command(0,'ddadmin','start')

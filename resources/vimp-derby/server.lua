@@ -368,9 +368,13 @@ local function pollPads()
 	return changed
 end
 
+local function raceCapacity(arena)
+	return math.min(Config.MaxPlayers, type(arena.spawns) == 'table' and #arena.spawns or 0)
+end
+
 local function eligible(id, least)
 	local a = id and findArena(id)
-	if a and a.entry and a.spawns and #a.spawns >= least and queueCount(id) >= least then return a end
+	if a and a.entry and raceCapacity(a) >= least and queueCount(id) >= least then return a end
 end
 
 local function chooseArena(least)
@@ -585,8 +589,7 @@ local function startMatch(force)
 	local entrants={}
 	for _, id in ipairs(queueOrder) do if queue[id] == arena.id then entrants[#entrants+1]=id end end
 
-	local slotsAvailable = type(arena.spawns) == 'table' and #arena.spawns or 0
-	local count = math.min(#entrants, Config.MaxPlayers, slotsAvailable)
+	local count = math.min(#entrants, raceCapacity(arena))
 	if count < 1 then return false, ('la arena %s no tiene zonas de spawn pre-definidas'):format(arena.id or '?') end
 	if count < Config.MinPlayers and not force then return false, 'no hay suficientes salidas únicas' end
 	if type(Config.Vehicles) ~= 'table' or #Config.Vehicles == 0 then return false, 'no hay autos configurados' end
@@ -680,10 +683,11 @@ CreateThread(function()
 			local a = chooseArena(Config.MinPlayers)
 			if a then countdownArenaId=a.id; setPhase('lobby', Config.LobbyCountdown) end
 		elseif phase == 'lobby' then
-			if not eligible(countdownArenaId,Config.MinPlayers) then
+			local arena = eligible(countdownArenaId,Config.MinPlayers)
+			if not arena then
 				countdownArenaId=nil
 				setPhase('waiting')
-			elseif queueCount(countdownArenaId) >= Config.MaxPlayers and secondsLeft() > Config.FullLobbyCountdown then
+			elseif queueCount(countdownArenaId) >= raceCapacity(arena) and secondsLeft() > Config.FullLobbyCountdown then
 				setPhase('lobby', Config.FullLobbyCountdown)
 			elseif expired then
 				local ok, why = startMatch(false)

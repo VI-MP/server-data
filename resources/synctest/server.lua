@@ -18,10 +18,19 @@ local function spotField()
     return { s.x + 0.0, s.y + 0.0, s.z + 0.0, (s.heading or 0.0) + 0.0 }
 end
 
+-- /synctest dent: the dents of the car you sit in go to the bot of the `car` lane, which takes a car of that model
+-- with those dents (VDF1, GetVehicleDeformationData). Kept for bots that come in later, until the resource restarts.
+local dent = nil -- the shape as hex
+
+local function sendDent(bot)
+    if dent then TriggerClientEvent('synctest:dent', bot, dent) end
+end
+
 local function sendGo(bot, who)
     local f = field or spotField()
     if not f then return false end
     TriggerClientEvent('synctest:go', bot, who or 0, f[1], f[2], f[3], f[4], Config.length + 0.0, Config.gap + 0.0)
+    sendDent(bot)
     placed[bot] = true
     return true
 end
@@ -142,8 +151,25 @@ RegisterNetEvent('synctest:incar', function()
     say(source, 'get out of the car first, then /synctest again')
 end)
 
+RegisterNetEvent('synctest:dent', function(hex, why)
+    local src = tonumber(source) or 0
+    if type(hex) ~= 'string' then
+        return say(src, 'no dents to copy: ' .. tostring(why or 'sit in a car first'))
+    end
+    -- VDF1 is at most 24 + 256 * 2 + 2048 * 12 bytes; as hex, twice that.
+    if #hex < 48 or #hex > 2 * (24 + 512 + 24576) or #hex % 2 ~= 0 or hex:find('[^0-9A-Fa-f]') or hex:sub(1, 8) ~= '56444631' then
+        return say(src, 'that is not a VDF1 shape')
+    end
+    dent = hex
+    for _, b in ipairs(bots()) do sendDent(b) end
+    say(src, ('dents copied (%d bytes): the car lane takes a car of that model with them'):format(#hex // 2))
+end)
+
 RegisterCommand('synctest', function(src, args)
     local what = args[1] or ''
+    if what == 'dent' and src > 0 then
+        return TriggerClientEvent('synctest:dentask', src)
+    end
     if src == 0 then
         -- From the server console: /synctest [here|stop] <player id>.
         local id = tonumber(args[2] or args[1])

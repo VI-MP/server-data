@@ -94,3 +94,16 @@ RegisterNetEvent('synctest:goto', function(x, y, z, heading)
 end)
 
 RegisterNetEvent('synctest:where', report)
+
+-- /synctest dent: the dents of the car we sit in, for the bot of the `car` lane (as hex: a script event carries text).
+RegisterNetEvent('synctest:dentask', function()
+    local ped = PlayerPedId()
+    local car = GetVehiclePedIsIn(ped, false)
+    if not car or car == 0 then return TriggerServerEvent('synctest:dent', nil, 'sit in a car first') end
+    if not GetVehicleDeformationData then
+        return TriggerServerEvent('synctest:dent', nil, 'this VI:MP cannot read dents (GetVehicleDeformationData)')
+    end
+    local shape, why = GetVehicleDeformationData(car)
+    if not shape then return TriggerServerEvent('synctest:dent', nil, why or 'could not read the dents') end
+    TriggerServerEvent('synctest:dent', (shape:gsub('.', function(c) return ('%02X'):format(c:byte()) end)))
+end)

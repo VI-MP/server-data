@@ -53,6 +53,8 @@ For a dedicated **single-client test instance only**, set `Config.Garage.Showroo
 | `/dd entrar` / `/dd salir` | Opt back in on a valid entry pad / leave the queue or withdraw from a match |
 | `/ddgarage` / `/ddpower` | Open the garage near its marker / arm the charged ram during a match |
 | `/dd autos` / `/dd auto <id>` | List available vehicle IDs and your selection / select your car while on foot in the garage and out of the match. Works when the NUI is unavailable and never queues you. |
+| `/ddringrate 8\|15` | Compare 8 Hz (default) and 15 Hz near a visible projected ring, on this client only |
+| `/ddring off` / `/ddring on` | Hide or restore the world ring without affecting map pins or the queue |
 | `/dd estado` / `/dd top` | Show the current phase or top scores |
 | `/ddadmin start` / `/ddadmin stop` | Force-start a queued round or stop the current match |
 | `/ddadmin arenas` / `/ddadmin arena <id>` | List arenas or pick the next one |

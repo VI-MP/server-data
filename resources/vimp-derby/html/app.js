@@ -35,7 +35,7 @@
 
 
 	let zones = [], garageOpen = false, power = null, garageKey = 'J', models = [], selected = null, pending = null;
-	let garageNoticeTimer = null, closing = false;
+	let garageNoticeTimer = null, closing = false, ringStamp = '';
 	let previewModel = null, previewStatus = 'unavailable', previewSupported = false;
 	let previewSeq = 0, previewRequest = 0, previewDebounce = null, previewTimeout = null;
 	let modelCards = new Map(), garageNotice = '', equipRequest = null;
@@ -54,15 +54,36 @@
 	const signs = {arena:'A',garage:'G',lobby:'L'};
 	const shortText = (v,n=72) => String(v ?? '').slice(0,n);
 	function resetZoneView() {
-		$('zone-pins').replaceChildren(); show($('zone-ring'), false); show($('zone-guide'), false);
+		const box=$('zone-pins'); if(box.firstChild) box.replaceChildren();
+		show($('zone-ring'), false); show($('zone-guide'), false);
+	}
+	const setText = (node, value) => { if (node.textContent !== value) node.textContent = value; };
+	const setStyle = (node, prop, value) => { if (node.style[prop] !== value) node.style[prop] = value; };
+	function placeRing(ring, outline) {
+		show(ring, !!outline);
+		if (!outline) return;
+		const pts = outline.ring.map(p => [Math.round(p.x*1000), Math.round(p.y*1000)]);
+		const points = pts.map(([x,y]) => x+','+y).join(' ');
+		const stamp = outline.kind+'|'+points;
+		if (stamp===ringStamp) return;
+		ringStamp=stamp;
+		// Bound the painted viewport to the actual footprint instead of updating a full-screen SVG.
+		const sx=pts.map(p=>p[0]), sy=pts.map(p=>p[1]);
+		const minX=Math.max(0,Math.min(...sx)-5), minY=Math.max(0,Math.min(...sy)-5);
+		const width=Math.max(1,Math.min(1000,Math.max(...sx)+5)-minX);
+		const height=Math.max(1,Math.min(1000,Math.max(...sy)+5)-minY);
+		ring.dataset.kind=outline.kind;
+		setStyle(ring,'left',minX/10+'%'); setStyle(ring,'top',minY/10+'%');
+		setStyle(ring,'width',width/10+'%'); setStyle(ring,'height',height/10+'%');
+		ring.setAttribute('viewBox',minX+' '+minY+' '+width+' '+height);
+		ring.firstElementChild.setAttribute('points',points);
 	}
 	function renderZones() {
 		const anchor = near(), box = $('zone-pins');
 		if (!state || garageOpen || isPlaying()) { resetZoneView(); return; }
 		const ring = $('zone-ring'), validPt = p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x>=0 && p.x<=1 && p.y>=0 && p.y<=1;
 		const outline = zones.filter(z=>(z.kind==='garage'||z.kind==='arena')&&Array.isArray(z.ring)&&z.ring.length===12&&z.ring.every(validPt)).sort((a,b)=>a.distance-b.distance)[0];
-		show(ring,!!outline);
-		if(outline){ring.dataset.kind=outline.kind;ring.firstElementChild.setAttribute('points',outline.ring.map(p=>(p.x*1000).toFixed(1)+','+(p.y*1000).toFixed(1)).join(' '));}
+		placeRing(ring,outline);
 		const occupied = [];
 		// Labels only at real projected coordinates. Never invent an offscreen direction or minimap position.
 		const points = zones.filter(z=>Number.isFinite(z.sx)&&Number.isFinite(z.sy)&&z.sx>=0.07&&z.sx<=0.93&&z.sy>=0.09&&z.sy<=0.86)
@@ -75,17 +96,17 @@
 			visible.add(k);
 			let pin = Array.from(box.children).find(p=>p.dataset.zone === k);
 			if(!pin) { pin=document.createElement('div'); pin.dataset.zone=k; pin.className='zone-pin '+z.kind; pin.append(document.createElement('b'),document.createElement('span')); box.append(pin); }
-			pin.firstChild.textContent=signs[z.kind]; pin.lastChild.textContent=z.label+' · '+Math.round(z.distance)+' m';
-			pin.style.left=(z.sx*100)+'%'; pin.style.top=(z.sy*100)+'%';
+			setText(pin.firstChild,signs[z.kind]); setText(pin.lastChild,z.label+' · '+Math.round(z.distance)+' m');
+			setStyle(pin,'left',(Math.round(z.sx*1000)/10)+'%'); setStyle(pin,'top',(Math.round(z.sy*1000)/10)+'%');
 		}
 		for (const el of Array.from(box.children)) if(!visible.has(el.dataset.zone)) el.remove();
 		show($('zone-guide'), !!anchor);
 		if (!anchor) return;
-		$('zone-guide').dataset.kind=anchor.kind;
-		$('zone-code').textContent=signs[anchor.kind];
-		$('zone-kind').textContent=zoneTitles[anchor.kind] + (anchor.inside ? ' · AQUÍ' : ' · '+Math.round(anchor.distance)+' M');
-		$('zone-label').textContent=anchor.label;
-		$('zone-instruction').textContent=hintFor(anchor);
+		const guide=$('zone-guide'); if(guide.dataset.kind!==anchor.kind) guide.dataset.kind=anchor.kind;
+		setText($('zone-code'),signs[anchor.kind]);
+		setText($('zone-kind'),zoneTitles[anchor.kind] + (anchor.inside ? ' · AQUÍ' : ' · '+Math.round(anchor.distance)+' M'));
+		setText($('zone-label'),anchor.label);
+		setText($('zone-instruction'),hintFor(anchor));
 	}
 	function receiveZones(data) {
 		const prior=near();
@@ -279,9 +300,10 @@
 		show(el,valid);if(!valid)return;
 		const age=performance.now()-power.at;
 		const armed=Math.max(0,power.armedMs-age),cool=Math.max(0,power.cooldownMs-age);
-		el.dataset.phase=armed>0?'armed':cool>0?'cooling':'ready';
-		$('power-label').textContent=armed>0?'Cargado · '+Math.ceil(armed/1000)+' s':cool>0?'Recarga · '+Math.ceil(cool/1000)+' s':'Listo · activar';
-		$('power-key').textContent=power.key||'/ddpower';
+		const phase=armed>0?'armed':cool>0?'cooling':'ready';
+		if(el.dataset.phase!==phase) el.dataset.phase=phase;
+		setText($('power-label'),armed>0?'Cargado · '+Math.ceil(armed/1000)+' s':cool>0?'Recarga · '+Math.ceil(cool/1000)+' s':'Listo · activar');
+		setText($('power-key'),power.key||'/ddpower');
 	}
 
 	function resetTransient() {
@@ -338,7 +360,7 @@
 		const el = $('bar-time');
 		const left = Math.max(0, clock.left - Math.floor((performance.now() - clock.at) / 1000));
 		const timed = state && state.phase !== 'waiting';
-		el.textContent = timed ? mmss(left) : '';
+		setText(el, timed ? mmss(left) : '');
 		el.classList.toggle('urgent', !!timed && left <= 10 &&
 			(state.phase === 'running' || state.phase === 'lobby'));
 		const count = state?.phase === 'countdown' && isPlaying() && left > 0 ? left : null;

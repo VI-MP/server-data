@@ -21,6 +21,14 @@ when they leave by themselves (`--seconds`); killed, their cars are cleared the 
 With `Config.autoStartAfter` (15 s by default) it starts by itself for the first player who joins with the bots
 there, once per server start: no keys needed for an unattended run.
 
+## Plates and dents
+
+Each bot's car carries the plate `SYNC <lane number>`, so a car in your game shows which bot it belongs to (plate
+sync, `HELLO_PLATES`). To check dents, sit in a car, dent it, and type `/synctest dent`: the bot of the `car` lane
+takes a car of that model with exactly those dents (`GetVehicleDeformationData`, `HELLO_DEFORMATION`), and keeps
+them for every new car until the resource restarts. Look at its car in your game: the dents should match yours.
+A client without deformation sync answers that it cannot read dents.
+
 Left to right:
 
 | Lane | What the bot does |

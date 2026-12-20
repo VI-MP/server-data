@@ -25,7 +25,7 @@ Only start one resource that controls player spawning and round placement on a s
 
 ## How a round works
 
-- The countdown starts when enough players have joined the same arena pad. A full queue uses the shorter countdown. A driver not ready when the preparation timer ends does not race. Players joining mid-round wait for the next one.
+- The countdown starts when enough players have joined the same arena pad. A full queue uses the shorter countdown once it reaches the smaller of the arena’s spawn count and the global player cap. Entrants waiting at other pads do not count. A driver not ready when the preparation timer ends does not race. Players joining mid-round wait for the next one.
 - Drivers receive cars on the selected arena and remain frozen through the start countdown. Cars fight inside a shrinking zone. Falls, water, leaving the zone or car for too long, idling, and running out of car HP can eliminate a driver. Tune timers, damage, models and arena rotation in `config.lua`.
 - Collision reports are checked against the two assigned cars, their current drivers and their most recent synchronized positions. A player may still enter if vehicle synchronization is late, but uncorroborated impacts do not count. The server does not simulate GTA physics.
 - The last surviving driver wins. If time runs out, surviving drivers tie. Victory, credited eliminations, and time-limit survivals award configurable points. Points and arena calibration are local to the server and are not shipped with the resource.

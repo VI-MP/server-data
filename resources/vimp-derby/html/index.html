@@ -59,53 +59,27 @@
 </aside>
 <div id="power" class="hidden" role="status"><span class="power-icon" aria-hidden="true">↯</span><div><small>ARIETE</small><strong id="power-label"></strong></div><kbd id="power-key"></kbd></div>
 
-<div id="garage" class="hidden" role="dialog" aria-modal="true" aria-labelledby="garage-title">
-	<div class="workshop">
-		<div class="stripe" aria-hidden="true"><i></i><i></i><i></i></div>
-		<header class="workshop-head">
-			<span class="vimp" aria-label="VI:MP">VI<span class="dp" aria-hidden="true"><i></i><i></i></span>MP</span>
-			<span class="garage-edition">DERBY <b>ARCADE</b></span>
-			<button id="garage-close" class="close-btn" type="button" aria-label="Cerrar garaje">SALIR <kbd>ESC</kbd></button>
-		</header>
-		<main class="workshop-main">
-			<div class="garage-stage">
-				<header class="garage-intro">
-					<p class="kicker garage-location">DERBY / PADDOCK</p>
-					<h1 id="garage-title">Elige tu auto</h1>
-				</header>
-				<section id="garage-preview" aria-label="Vista previa del vehículo">
-					<div class="preview-meta">
-						<p class="kicker preview-kicker">VISTA PREVIA</p>
-						<p id="garage-preview-model">Selecciona un vehículo</p>
-					</div>
-					<div id="garage-preview-fallback" class="hidden">
-						<canvas id="garage-turntable" aria-label="Ilustración tridimensional del catálogo"></canvas>
-					</div>
-					<p id="garage-preview-status" role="status" aria-live="polite" aria-atomic="true">Selecciona un modelo para previsualizarlo.</p>
-					<div class="preview-controls" role="group" aria-label="Vehículo y cámara">
-						<button id="garage-previous" type="button" aria-label="Auto anterior" disabled><span aria-hidden="true">‹</span><kbd aria-hidden="true">←</kbd></button>
-						<button id="garage-orbit-left" type="button" aria-label="Girar a la izquierda"><kbd>Q</kbd> ↶</button>
-						<button id="garage-orbit-right" type="button" aria-label="Girar a la derecha">↷ <kbd>E</kbd></button>
-						<button id="garage-next" type="button" aria-label="Auto siguiente" disabled><span aria-hidden="true">›</span><kbd aria-hidden="true">→</kbd></button>
-					</div>
-				</section>
+<section id="garage" class="hidden" role="dialog" aria-modal="true" aria-label="Garaje de Derby">
+	<button id="garage-close" type="button">Salir <kbd>Esc</kbd></button>
+	<div class="garage-dock">
+		<div class="garage-choice">
+			<button id="garage-previous" type="button" aria-label="Auto anterior">←</button>
+			<div>
+				<p class="kicker">DERBY &nbsp; / &nbsp; <span id="garage-total"></span></p>
+				<h2 id="garage-preview-model" aria-live="polite"></h2>
 			</div>
-			<div class="garage-picker">
-				<div class="picker-title"><h2>VEHÍCULOS</h2><span id="garage-total"></span></div>
-				<div id="garage-models" aria-label="Modelos disponibles"></div>
-				<div class="garage-stats">
-					<div><span>Cambiar auto</span><kbd>← &nbsp; →</kbd></div>
-					<div><span>Girar cámara</span><kbd>Q &nbsp; E</kbd></div>
-				</div>
-				<div id="garage-feedback" role="status" aria-live="polite" aria-atomic="true"></div>
-				<button id="garage-equip" type="button" disabled>Equipar vehículo</button>
-			</div>
-		</main>
-		<footer class="garage-bottom"><span class="garage-led" aria-hidden="true"></span><b>ACCESO LIBRE</b><span>Para competir, entra a la zona de una arena.</span></footer>
+			<button id="garage-next" type="button" aria-label="Auto siguiente">→</button>
+		</div>
+		<div class="camera-controls" role="group" aria-label="Girar cámara">
+			<button id="garage-orbit-left" type="button" aria-label="Girar a la izquierda">↶ Q</button>
+			<button id="garage-orbit-right" type="button" aria-label="Girar a la derecha">E ↷</button>
+		</div>
+		<button id="garage-equip" type="button" disabled>Equipar auto</button>
+		<p id="garage-preview-status" role="status"></p>
+		<p id="garage-feedback" role="status"></p>
 	</div>
-</div>
+</section>
 
-	<script src="turntable.js"></script>
-	<script src="app.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

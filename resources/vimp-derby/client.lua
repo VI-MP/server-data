@@ -81,7 +81,7 @@ local function showGarage()
 		previewRequest = previewRequest, key = garageConfig().Key ~= false and (garageConfig().Key or 'J') or '' })
 end
 
--- The preview only uses the verified local showroom backend. Never create a playable/synced Derby car here.
+-- Preview cars are managed separately from the round and never receive a driver.
 local function showroom(method, ...)
 	if type(GarageShowroom) ~= 'table' then return nil end
 	return try(GarageShowroom[method], ...)
@@ -96,6 +96,11 @@ local function startPreview(model, request)
 	previewRequest = request
 	local config = garageConfig().Showroom
 	local anchor = type(config) == 'table' and config.Anchor
+	local zone = (state and state.garage) or garageConfig().Zone
+	if not anchor and zone then
+		-- Follow garage recalibration. Keep the car outside the pedestrian pad.
+		anchor = {x = zone.x - math.max(9.0, (zone.radius or 4.5) + 4.5), y = zone.y, z = zone.z, heading = 0}
+	end
 	local started = model and type(anchor) == 'table' and showroom('open', model.model, anchor) == true
 	previewStatus = started and 'loading' or 'unavailable'
 	if not started then showroom('close') end

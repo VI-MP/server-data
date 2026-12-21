@@ -60,8 +60,13 @@ local function caption(v)
         v.parent = parent
     end
 end
+local function clearMarker(v)
+    if v.marker then call(DeleteWorldMarker, v.marker) end
+    v.marker, v.markerRetry = nil, nil
+end
 local function erase(zone)
     if not zone then return end
+    clearMarker(zone)
     if Citizen and type(Citizen.PointerValueIntInitialized)=='function' then
         for _,field in ipairs({'pin','area'}) do
             local h=zone[field]
@@ -98,6 +103,27 @@ local function rebuild()
     venues,ordered=nextSet,nextOrder
 end
 local function validHandle(h) return finite(h) and h>0 and h%1==0 end
+-- CreateWorldMarker persists across frames. Only use a few slots from the shared game pool.
+local function updateMarkers(nearby, now)
+    local enabled = ringEnabled and type(CreateWorldMarker)=='function' and type(DeleteWorldMarker)=='function'
+        and not (DerbyShowroomCamera and DerbyShowroomCamera.active())
+    local wanted = {}
+    if enabled then
+        for i=1,math.min(#nearby,4) do
+            local v = nearby[i].v
+            if v.kind ~= 'lobby' then wanted[v] = true end
+        end
+    end
+    for _,v in ipairs(ordered) do
+        if not wanted[v] then
+            clearMarker(v)
+        elseif not v.marker and (not v.markerRetry or now >= v.markerRetry) then
+            local h = call(CreateWorldMarker, 0x0C5B4035, v.x, v.y, v.z + 0.35,
+                0, 0, 0, 1.2, 1.2, 1.2, v.kind=='garage' and 'COLOR_BLUE' or 'COLOR_RED', 220)
+            if validHandle(h) then v.marker=h else v.markerRetry=now+5000 end
+        end
+    end
+end
 -- The fight is on a different level from the entry pads. Never use a circular
 -- boundary for a polygon, or a lobby height for a missing arena coordinate.
 local boundary
@@ -225,6 +251,7 @@ if type(RegisterCommand)=='function' then
             ringEnabled=mode=='on'
             -- Remove the polygon immediately without touching labels, map pins or queue behaviour.
             if not ringEnabled then
+                for _,v in ipairs(ordered) do clearMarker(v) end
                 local rows={}
                 for i,r in ipairs(lastRows) do
                     if r.ring then
@@ -238,7 +265,7 @@ if type(RegisterCommand)=='function' then
                 send(rows)
             end
         end
-        call(TriggerEvent,'chat:addMessage',{args={'[Derby]',('Contorno %s. Uso: /ddring on|off (solo en esta sesión).'):format(ringEnabled and 'activado' or 'desactivado')}})
+        call(TriggerEvent,'chat:addMessage',{args={'[Derby]',('Marcadores %s. Uso: /ddring on|off (solo en esta sesión).'):format(ringEnabled and 'activados' or 'desactivados')}})
     end,false)
 end
 RegisterNetEvent('derby:state',function(s)
@@ -281,6 +308,7 @@ CreateThread(function()
                 if a.meters==b.meters then return a.v.id<b.v.id end
                 return a.meters<b.meters
             end)
+            updateMarkers(dist, now)
             local projecting=#dist>0 and canProject()
             if projecting then updateCamera(now) else cameraSample=nil end
             local car=#dist>0 and call(GetVehiclePedIsIn,ped,false) or nil
@@ -295,7 +323,9 @@ CreateThread(function()
                     ringRow,ringVenue=row,v
                 end
             end
-            if ringRow then ringRow.ring=outline(ringVenue) end
+            if ringRow and not ringVenue.marker then ringRow.ring=outline(ringVenue) end
+        else
+            updateMarkers({}, 0)
         end
         send(rows)
         Wait(#rows==0 and FAR_MS or (ringRow and ringHz==15 and FAST_RING_MS or NEAR_MS))

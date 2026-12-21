@@ -33,7 +33,7 @@ Only start one resource that controls player spawning and round placement on a s
 ## Lobby, garage and entry pads
 
 - **Lobby:** meet other players freely. This is not a queue.
-- **Garage:** enter on foot and open it with **J** or `/ddgarage`. Pick a vehicle for future rounds; the server saves the selection when a stable player identity is available. Browse the catalog without changing the saved vehicle, then use **Equipar** to save it. The camera and temporary preview are client-local and the menu never joins a queue. The menu releases controls when you leave or move to the grid.
+- **Garage:** enter on foot and open it with **J** or `/ddgarage`. Pick a vehicle for future rounds; the server saves the selection when a stable player identity is available. Browse the catalog without changing the saved vehicle, then use **Equipar** to save it. The menu never joins a queue. The menu releases controls when you leave or move to the grid.
 - **Arena entry:** look for the named native map marker or the contextual zone hint. Stand briefly on the pad for your chosen arena. Leaving the pad before the match reserves its drivers takes you out of the queue. The actual fighting platform is distinct from the entry pad. The server validates height as well as horizontal distance so another floor does not count.
 - **Charged ram:** when you are an active driver, **H** or `/ddpower` arms your next corroborated collision for a short window. It spends the charge and adds bonus Derby HP damage only on a valid hit; other drivers get a cue to avoid you. No physical push is applied to other cars.
 - The experience uses the project's [VI:MP identity kit](https://github.com/VI-MP/VI-MP/blob/687eba4b2cdc7d1930627485565fc9fde5f3f3ff/docs/IDENTITY.md). The HUD distinguishes statuses with words and symbols, not just color.
@@ -44,15 +44,17 @@ The checked-in garage and entry coordinates near the existing lobby are **starti
 
 Open the pause map and look for **Derby Arcade**. The lobby and garage have named pins, and the Arenas group lists entry pads and their queue counts. Reopen the map to refresh it. Older clients keep the regular pins and nearby on-screen hints. During countdown and play, a separate native radius tracks the circular arena in whole meters. Polygon arenas do not show a misleading circle.
 
-Use **← / →** to browse and **Q / E** to orbit the selected vehicle. Without a native provider, the two stock entries have stylized, client-side 3D illustrations labeled **Vista ilustrativa**. They are not exact models or a source of handling data. Additional vehicle IDs remain selectable without artwork. Browsing never equips the car.
+Nearby garage and arena pads use the game's race chevron via `CreateWorldMarker` (VI:MP 0.3.6-beta.2 or newer). If creation fails, a projected outline remains available. Recalibration, leaving the venue, opening the camera and stopping the resource release the markers.
+
+Use **← / →** to browse and **Q / E** to orbit the actual vehicle. Equip explicitly to save the selection. Only a small bottom control strip and the exit button overlay the game.
 
 Once the driver is seated, the camera sweeps around the actual grid vehicle for up to 3.2 seconds. It releases before the final two seconds, on cancellation, or when another camera takes over. Set `Config.GridCamera = false` to disable that shot.
 
-## Optional live showroom
+## Live showroom
 
-With a verified owner-scoped provider and a surveyed `Config.Garage.Showroom.Anchor` (`x`, `y`, `z` and optional `heading`), the selector replaces the illustration with an elevated **in-game camera** aimed at the actual vehicle. Q and E turn the camera in quarter turns. This provider is optional and is not included in the resource.
+Opening the selector streams the stand at `(-513.0, 563.1, 184.1)` and places a scripted camera at `(-499.1, 563.8, 186.3)` with a 19° field of view. The player stays on the garage pad. The client requests ground collision, spawns the selected vehicle, locks it and lets the suspension settle before freezing it and disabling collision. Configure both `Config.Garage.Showroom.Anchor` (position and heading) and `Camera` (position and FOV) when moving the stand. Omitting both defaults to a spot west of the garage.
 
-For a dedicated **single-client test instance only**, set `Config.Garage.Showroom = { AllowWorldSpawnForTest = true, Anchor = { x = ..., y = ..., z = ..., heading = ... } }` using a surveyed paved point outside traffic and the arena. No test anchor is set by default. From the server console, `ddshowroomtrial <server player id>` grants the test for up to ten minutes if the player is alone and Derby is idle. Additional players or a match revoke the trial immediately. The test provider freezes the real car, disables collision and locks it, replaces stale selections, and deletes the car on normal exit. Do not enable it on public servers or reload the resource while a car is loading: the regular game spawner cannot guarantee cleanup if the resource VM dies or the native itself times out. The chat catalog remains available without NUI.
+The car uses the normal game spawner. It is unoccupied and is never registered as a round car. Do not assume it is invisible to other clients on servers that synchronize ambient traffic. Check visibility with two players before public deployment. Switching models, leaving the garage and cancellation dispose of owned handles, including late results. If ground, camera or model loading fails, selection still works without a rendered preview.
 
 ## Commands
 
@@ -62,7 +64,7 @@ For a dedicated **single-client test instance only**, set `Config.Garage.Showroo
 | `/ddgarage` / `/ddpower` | Open the garage near its marker / arm the charged ram during a match |
 | `/dd autos` / `/dd auto <id>` | List available vehicle IDs and your selection / select your car while on foot in the garage and out of the match. Works when the NUI is unavailable and never queues you. |
 | `/ddringrate 8\|15` | Compare 8 Hz (default) and 15 Hz near a visible projected ring, on this client only |
-| `/ddring off` / `/ddring on` | Hide or restore the world ring without affecting map pins or the queue |
+| `/ddring off` / `/ddring on` | Hide or restore the world markers and fallback ring without affecting map pins or the queue |
 | `/dd estado` / `/dd top` | Show the current phase or top scores |
 | `/ddadmin start` / `/ddadmin stop` | Force-start a queued round or stop the current match |
 | `/ddadmin arenas` / `/ddadmin arena <id>` | List arenas or pick the next one |

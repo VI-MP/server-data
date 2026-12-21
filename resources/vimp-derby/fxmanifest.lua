@@ -13,7 +13,7 @@ shared_scripts {
 server_script 'server.lua'
 client_scripts {
 	'showroom_camera.lua',
-	'showroom_world_test.lua',
+	'showroom_world.lua',
 	'preview_vehicle_client.lua',
 	'client.lua',
 	'zones_client.lua',
@@ -24,7 +24,6 @@ files {
 	'html/index.html',
 	'html/style.css',
 	'html/app.js',
-	'html/turntable.js',
 	'html/fonts/*.ttf',
 	'html/fonts/OFL-BarlowCondensed.txt',
 }

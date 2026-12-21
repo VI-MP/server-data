@@ -23,11 +23,12 @@ local function abiReady()
 end
 
 local function pose(s)
-    local pos = GetEntityCoords(s.vehicle, false)
+    local pos = s.vehicle and GetEntityCoords(s.vehicle, false) or s.anchor
     if not pos or not finite(pos.x) or not finite(pos.y) or not finite(pos.z) then return false end
-    SetCamCoord(s.cam, vector3(pos.x + DISTANCE * math.cos(s.angle),
-        pos.y + DISTANCE * math.sin(s.angle), pos.z + HEIGHT), false)
-    PointCamAtCoord(s.cam, vector3(pos.x, pos.y, pos.z + TARGET_Z))
+    local pivot = s.pivot or pos
+    SetCamCoord(s.cam, vector3(pivot.x + s.radius * math.cos(s.angle),
+        pivot.y + s.radius * math.sin(s.angle), s.height or pos.z + (s.grid and HEIGHT or 1.55)), false)
+    PointCamAtCoord(s.cam, vector3(pos.x, pos.y, pos.z + (s.grid and TARGET_Z or 0.35)))
     return true
 end
 
@@ -39,6 +40,7 @@ function camera.close()
     -- The render toggle is global. A cutscene or another resource that took over keeps its view.
     local ownOk, owns = pcall(IsCamRendering, s.cam)
     local gameplayOk, gameplay = pcall(IsGameplayCamRendering)
+    if s.streaming and ((ownOk and owns) or (gameplayOk and gameplay)) then pcall(ClearFocus) end
     if s.requested and ((ownOk and owns) or (not s.rendered and gameplayOk and gameplay)) then
         pcall(RenderScriptCams, false, false, 0, true, false, 0)
     end
@@ -49,25 +51,49 @@ function camera.close()
     end
 end
 
-function camera.open(vehicle, grid)
-    if state and state.vehicle == vehicle then return true end
-    camera.close()
-    if type(vehicle) ~= 'number' or not finite(vehicle) or vehicle <= 0 or vehicle % 1 ~= 0 then
-        return false, 'invalid preview vehicle'
+local function start(vehicle, grid, anchor)
+    if state and not state.grid and not grid then
+        -- Keep the same camera live while the next model streams.
+        state.vehicle, state.anchor = vehicle, anchor
+        local ok, placed = pcall(pose, state)
+        if ok and placed then return true end
+        camera.close()
+        return false
     end
+    camera.close()
     if not abiReady() then return false, 'scripted cameras unavailable on this client' end
     local ok, success, reason = pcall(function()
-        if not DoesEntityExist(vehicle) then return false, 'preview vehicle unavailable' end
+        if vehicle and not DoesEntityExist(vehicle) then return false, 'preview vehicle unavailable' end
         if IsGameplayCamRendering() ~= true then return false, 'another camera is active' end
 
         local cam = CreateCamera(GetHashKey('DEFAULT_SCRIPTED_CAMERA'), false)
         if type(cam) ~= 'number' or cam <= 0 then return false, 'camera creation failed' end
-        state = {cam = cam, vehicle = vehicle, angle = HEADING, target = HEADING,
+        state = {cam = cam, vehicle = vehicle, anchor = anchor, angle = HEADING, target = HEADING, radius = DISTANCE,
             grid = grid == true, rendered = false, requested = false}
+        local fov = grid and FOV or 40.0
+        if anchor then
+            local options = Config and Config.Garage and Config.Garage.Showroom
+            local eye = options and options.Camera
+            if eye and finite(eye.x) and finite(eye.y) and finite(eye.z) then
+                local dx, dy = eye.x - anchor.x, eye.y - anchor.y
+                local radius = math.sqrt(dx*dx + dy*dy)
+                if radius >= 3 and radius <= 50 then
+                    state.pivot, state.radius, state.height = anchor, radius, eye.z
+                    state.angle = math.atan(dy, dx)
+                    state.target = state.angle
+                    if finite(eye.fov) then fov = math.max(10, math.min(80, eye.fov)) end
+                end
+            end
+            -- The stand can be on a different floor from the player. Stream the
+            -- stand while browsing, without moving the player off the garage pad.
+            if type(SetFocusPosAndVel)=='function' and type(ClearFocus)=='function' then
+                state.streaming = pcall(SetFocusPosAndVel, vector3(anchor.x, anchor.y, anchor.z), vector3(0,0,0))
+            end
+        end
         local now = GetGameTimer()
         state.started, state.prev = now, now
         if not DoesCamExist(cam) or not pose(state) then return false, 'camera placement failed' end
-        SetCamFov(cam, FOV)
+        SetCamFov(cam, fov)
         SetCamActive(cam, true)
         state.requested = true
         RenderScriptCams(true, false, 0, true, false, 0)
@@ -76,6 +102,15 @@ function camera.open(vehicle, grid)
     if ok and success then return true end
     camera.close()
     return false, ok and reason or 'camera native failed'
+end
+
+function camera.open(vehicle, grid)
+    if not finite(vehicle) or vehicle <= 0 or vehicle % 1 ~= 0 then return false end
+    return start(vehicle, grid)
+end
+
+function camera.stage(anchor)
+    return start(nil, false, anchor)
 end
 
 function camera.active() return state ~= nil end
@@ -91,7 +126,7 @@ end
 
 local function advance()
     local s = state
-    if not s or not DoesCamExist(s.cam) or not DoesEntityExist(s.vehicle) then return false end
+    if not s or not DoesCamExist(s.cam) or (s.vehicle and not DoesEntityExist(s.vehicle)) then return false end
 
     local now = GetGameTimer()
     if IsCamRendering(s.cam) then

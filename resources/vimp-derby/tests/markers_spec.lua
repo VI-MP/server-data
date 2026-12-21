@@ -98,9 +98,26 @@ local updated={arenas={{id='sahara',name='Sahara',queued=2,entry={x=e.x+14,y=e.y
 net['derby:state'](updated);tick();assert(#ctx==count+3 and removed[2] and removed[3] and removed[4])
 net['derby:state'](updated);tick();assert(#ctx==count+3)
 assert(not find('arena').inside and find('arena').queued==2)
+local markers, made, attempts = {}, 0, 0
+function CreateWorldMarker(kind,x,y,z,rx,ry,rz,sx,sy,sz,color,alpha)
+    attempts=attempts+1
+    if attempts==1 then return false,'not ready' end
+    assert(kind==0x0C5B4035 and alpha==220)
+    made=made+1
+    markers[made]=color
+    return made
+end
+function DeleteWorldMarker(h) assert(markers[h]); markers[h]=nil; return true end
+tick(); tick()
+assert(attempts==2 and made==1 and not find('arena').ring)
+tick(5100); tick()
+assert(attempts==3 and made==2 and not find('arena').ring)
+cmd.ddring(0,{'off'}); assert(next(markers)==nil)
+cmd.ddring(0,{'on'}); tick(); assert(made==4)
 GetScreenCoordFromWorldCoord=nil;tick()
 assert(find('arena').label=='Sahara' and find('arena').sx==nil and find('arena').ring==nil)
 actor.z=Config.Arenas[1].z; assert(tick()==750 and #rows()==0)
+assert(next(markers)==nil)
 local n=#messages;tick();assert(#messages==n)
 net['derby:state']({arenas={}}); tick()
 local arena = {x=10,y=20,z=42,radius=68}

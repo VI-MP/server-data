@@ -24,6 +24,7 @@ files {
 	'html/index.html',
 	'html/style.css',
 	'html/app.js',
+	'html/turntable.js',
 	'html/fonts/*.ttf',
 	'html/fonts/OFL-BarlowCondensed.txt',
 }

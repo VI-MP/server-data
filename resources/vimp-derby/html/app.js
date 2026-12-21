@@ -155,8 +155,13 @@
 		const status=$('garage-preview-status'), label=$('garage-preview-model'), equip=$('garage-equip');
 		const fallback=$('garage-preview-fallback'), left=$('garage-previous'), right=$('garage-next');
 		if (label) label.textContent=model?.label??'Sin vehículo';
-		if (status) status.textContent=!model?'No hay vehículos disponibles.':previewStatus==='ready'?'Cámara del garaje lista.':previewStatus==='loading'?'Preparando el auto…':'Cámara del garaje no disponible. Aún puedes equipar el auto.';
 		if (fallback) show(fallback,!!model&&previewStatus==='unavailable');
+		const drawing = window.derbyTurntable?.display(previewStatus==='unavailable' ? model?.id : null);
+		if (status) status.textContent=!model?'No hay vehículos disponibles.':previewStatus==='ready'?'Cámara del garaje lista.':previewStatus==='loading'?'Preparando el auto…':drawing?'Vista ilustrativa · 360°':'Catálogo · Sin vista previa';
+		for (const id of ['garage-orbit-left','garage-orbit-right']) {
+			const button=$(id);
+			if (button) button.disabled=!model||(!drawing&&previewStatus!=='ready');
+		}
 		if (equip) {
 			equip.disabled=!model||selected===previewModel||!!pending;
 			equip.textContent=pending?'Guardando…':model&&selected===previewModel?'Equipado':'Equipar auto';
@@ -217,6 +222,7 @@
 		if (typeof m.key==='string') garageKey=shortText(m.key,14);
 		document.body.classList.toggle('in-garage',garageOpen); show($('garage'),garageOpen);
 		if (!garageOpen) {
+			window.derbyTurntable?.display(null);
 			clearPreviewTimers(); clearTimeout(garageNoticeTimer);
 			closing=false; pending=null; equipRequest=null; garageNotice=''; garageEscapeDown=false;
 			previewModel=null; previewRequest=0; previewSupported=false;
@@ -264,11 +270,23 @@
 	$('garage-equip')?.addEventListener('click',equipModel);
 	$('garage-previous')?.addEventListener('click',()=>browseAdjacent(-1));
 	$('garage-next')?.addEventListener('click',()=>browseAdjacent(1));
+	function orbit(direction) {
+		if (!garageOpen || !previewModel) return;
+		if (previewStatus==='ready') post('garageRotate',{direction});
+		else if (previewStatus==='unavailable') window.derbyTurntable?.rotate(direction);
+	}
+	$('garage-orbit-left')?.addEventListener('click',()=>orbit(-1));
+	$('garage-orbit-right')?.addEventListener('click',()=>orbit(1));
 	document.addEventListener('keydown',e=>{
 		if(!garageOpen)return;
 		// Keep NUI focus through this press: Windows still reports a held Escape to the game after WM_KEYDOWN.
 		if(e.key==='Escape'){e.preventDefault();if(!e.repeat)garageEscapeDown=true;return;}
 		if ((e.key==='Enter'||e.key===' ')&&e.repeat) {e.preventDefault();return;}
+		if (!e.ctrlKey&&!e.altKey&&!e.metaKey&&/^[qe]$/i.test(e.key)) {
+			e.preventDefault();
+			if (!e.repeat) orbit(e.key.toLowerCase()==='q'?-1:1);
+			return;
+		}
 		if (e.key==='ArrowLeft'||e.key==='ArrowRight') {
 			e.preventDefault();
 			if (!e.repeat) browseAdjacent(e.key==='ArrowLeft'?-1:1);

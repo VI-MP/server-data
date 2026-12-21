@@ -205,12 +205,14 @@ button{font-family:DerbyText,sans-serif;cursor:pointer;color:var(--sand);border:
 .preview-kicker{color:var(--aqua)}
 #garage-preview-model{font:clamp(17px,1.8vw,25px)/1.14 DerbyText,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #garage-preview-status:not(:empty){position:absolute;left:50%;bottom:56px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 22px);padding:5px 11px;background:var(--night-1);border:1px solid var(--line);font-size:15px;text-align:center}
-#garage-preview-fallback{position:absolute;inset:27% 16%;display:grid;place-items:center;align-content:center;gap:9px;text-align:center;background:rgba(18,13,30,.88);color:var(--mist);border:1px solid var(--line);font-size:17px}
-#garage-preview-fallback svg{width:min(60%,230px)}
+#garage-preview-fallback{position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 55%,#362645,#110e20 75%)}
+#garage-turntable{position:absolute;inset:0 0 80px;width:100%;height:calc(100% - 80px)}
+.garage-stage:has(#garage-preview-fallback:not(.hidden)){background:var(--night-0)}
 .preview-controls{position:absolute;bottom:9px;left:50%;transform:translateX(-50%);display:flex;gap:8px}
 .preview-controls button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:42px;min-width:70px;padding:4px 10px;background:var(--night-1);border:1px solid var(--line);font-size:23px;line-height:1}
 .preview-controls button:hover:not(:disabled){border-color:var(--aqua)}
 .preview-controls kbd{font-size:14px}
+@media(max-width:760px){.preview-controls button{min-width:50px;padding:4px;gap:4px}}
 .garage-picker{background:var(--night-2);padding:clamp(12px,1.6vw,25px);min-width:0;min-height:0;display:flex;flex-direction:column;border-left:1px solid var(--line)}
 .picker-title{display:flex;justify-content:space-between;align-items:baseline;padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:10px}
 .picker-title h2{font:24px Derby,sans-serif;letter-spacing:.035em}#garage-total{color:var(--mist)}

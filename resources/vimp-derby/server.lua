@@ -425,7 +425,7 @@ local function snapshot()
 	if match then
 		s.matchId = match.id
 		local r = currentRadius()
-		s.arena = { id = match.arena.id, name = match.arena.name, x = match.arena.x, y = match.arena.y, radius = r,
+		s.arena = { id = match.arena.id, name = match.arena.name, x = match.arena.x, y = match.arena.y, z = match.arena.z, radius = r,
 			polygon = match.arena.polygon, scale = r / math.max(0.1, match.arena.radius) }
 		s.shrinking = match.goAt and (now() - match.goAt) / 1000 >= Config.ShrinkAfter or false
 		local alive, out = {}, {}

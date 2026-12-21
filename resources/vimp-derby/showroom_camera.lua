@@ -25,8 +25,8 @@ end
 local function pose(s)
     local pos = GetEntityCoords(s.vehicle, false)
     if not pos or not finite(pos.x) or not finite(pos.y) or not finite(pos.z) then return false end
-    SetCamCoord(s.cam, vector3(pos.x + DISTANCE * math.cos(HEADING),
-        pos.y + DISTANCE * math.sin(HEADING), pos.z + HEIGHT), false)
+    SetCamCoord(s.cam, vector3(pos.x + DISTANCE * math.cos(s.angle),
+        pos.y + DISTANCE * math.sin(s.angle), pos.z + HEIGHT), false)
     PointCamAtCoord(s.cam, vector3(pos.x, pos.y, pos.z + TARGET_Z))
     return true
 end
@@ -49,7 +49,7 @@ function camera.close()
     end
 end
 
-function camera.open(vehicle)
+function camera.open(vehicle, grid)
     if state and state.vehicle == vehicle then return true end
     camera.close()
     if type(vehicle) ~= 'number' or not finite(vehicle) or vehicle <= 0 or vehicle % 1 ~= 0 then
@@ -62,8 +62,8 @@ function camera.open(vehicle)
 
         local cam = CreateCamera(GetHashKey('DEFAULT_SCRIPTED_CAMERA'), false)
         if type(cam) ~= 'number' or cam <= 0 then return false, 'camera creation failed' end
-        state = {cam = cam, vehicle = vehicle, angle = -math.pi / 4,
-            offset = 0, rendered = false, requested = false}
+        state = {cam = cam, vehicle = vehicle, angle = HEADING, target = HEADING,
+            grid = grid == true, rendered = false, requested = false}
         local now = GetGameTimer()
         state.started, state.prev = now, now
         if not DoesCamExist(cam) or not pose(state) then return false, 'camera placement failed' end
@@ -81,13 +81,33 @@ end
 function camera.active() return state ~= nil end
 function camera.rendered() return state ~= nil and state.rendered end
 
+-- A tap moves a quarter turn. Keep the same camera and focus point throughout.
+function camera.nudge(direction)
+    local s = state
+    if not s or s.grid or not s.rendered or (direction ~= 1 and direction ~= -1) then return false end
+    s.target = s.angle + math.max(-math.pi, math.min(math.pi, s.target - s.angle + direction * math.pi / 2))
+    return true
+end
+
 local function advance()
     local s = state
     if not s or not DoesCamExist(s.cam) or not DoesEntityExist(s.vehicle) then return false end
 
     local now = GetGameTimer()
     if IsCamRendering(s.cam) then
-        s.rendered = true
+        local dt = math.min((now - s.prev) & 0xffffffff, 80) / 1000
+        s.prev, s.rendered = now, true
+        if s.grid then
+            local elapsed = ((now - s.started) & 0xffffffff) / 3200
+            if elapsed >= 1 then return false end
+            s.angle = HEADING + 1.25 * elapsed * (2 - elapsed)
+        elseif s.target ~= s.angle then
+            local delta = s.target - s.angle
+            s.angle = math.abs(delta) < 0.002 and s.target or s.angle + delta * (1 - math.exp(-8 * dt))
+        else
+            return true
+        end
+        return pose(s)
     elseif s.rendered or ((now - s.started) & 0xffffffff) >= START_TIMEOUT then
         -- Don't repeatedly toggle scripted rendering: it steals camera ownership and can flicker.
         return false
@@ -102,7 +122,8 @@ CreateThread(function()
             local ok, keep = pcall(advance)
             if not ok or not keep then camera.close() end
         end
-        Wait(state and 50 or 125)
+        local moving = state and (state.grid or state.angle ~= state.target)
+        Wait(moving and 0 or state and 50 or 125)
     end
 end)
 

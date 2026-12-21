@@ -49,6 +49,9 @@ owner = 'showroom'
 assert(latest.z > 6)
 assert(tick(17) == 50 and cam.rendered() and writes == 1)
 assert(tick(34) == 50 and writes == 1 and calls == 1)
+local initial = latest
+assert(not cam.nudge(2) and cam.nudge(1))
+assert(tick(45) == 0 and latest.x > initial.x and calls == 1)
 owner = 'other'
 assert(tick(50) == 125 and not cam.active() and not cam.rendered() and calls == 1 and destroyed == 1 and owner == 'other')
 cam.close()
@@ -70,4 +73,9 @@ unload('another-resource')
 assert(cam.active())
 unload('vimp-derby')
 assert(not cam.active() and destroyed == 1)
-print('showroom camera: native ABI mocks, startup timeout, fixed camera, ownership, deletion and stop passed')
+reset()
+assert(cam.open(7, true))
+owner = 'showroom'
+assert(tick(400) == 0 and not cam.nudge(1) and writes == 2)
+assert(tick(3200) == 125 and owner == 'game' and destroyed == 1)
+print('showroom camera: native ABI mocks, startup timeout, orbit and grid shot, ownership, deletion and stop passed')

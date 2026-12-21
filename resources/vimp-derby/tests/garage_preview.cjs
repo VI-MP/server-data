@@ -27,6 +27,9 @@ const key=(type,value,repeat=false)=>handlers[type]({key:value,repeat,preventDef
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 (async ()=>{
 	open();
+	key('keydown','q'); key('keydown','e',true); activate('garage-orbit-right');
+	assert.deepEqual(posts.map(p=>[p.route,p.body.direction]),[['garageRotate',-1],['garageRotate',1]]);
+	posts.length=0;
 	assert.equal($('garage-preview-model').textContent,'Alpha');
 	assert.equal($('garage-equip').disabled,true);
 	click('b'); click('b'); click('c');

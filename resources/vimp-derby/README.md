@@ -40,9 +40,17 @@ Only start one resource that controls player spawning and round placement on a s
 
 The checked-in garage and entry coordinates near the existing lobby are **starting points**, not surveyed locations. In GTA, confirm that each pad is reachable at its configured Z, does not overlap the garage or another pad, and has a clear approach on foot. Validate the map markers and the NUI fallback on the server/client build you deploy. Actual GTA paint or tuning parts are not part of this version.
 
-## Showroom preview (development)
+## Map and camera
 
-The selector switches to a fixed elevated **in-game camera** aimed at a real vehicle from the selected model. NUI is just the catalog overlay: it does not render the car. On public servers the in-game shot requires a verified owner-scoped provider and a surveyed `Config.Garage.Showroom.Anchor` (`x`, `y`, `z` and optional `heading`).
+Open the pause map and look for **Derby Arcade**. The lobby and garage have named pins, and the Arenas group lists entry pads and their queue counts. Reopen the map to refresh it. Older clients keep the regular pins and nearby on-screen hints. During countdown and play, a separate native radius tracks the circular arena in whole meters. Polygon arenas do not show a misleading circle.
+
+Use **← / →** to browse and **Q / E** to orbit the selected vehicle. Without a native provider, the two stock entries have stylized, client-side 3D illustrations labeled **Vista ilustrativa**. They are not exact models or a source of handling data. Additional vehicle IDs remain selectable without artwork. Browsing never equips the car.
+
+Once the driver is seated, the camera sweeps around the actual grid vehicle for up to 3.2 seconds. It releases before the final two seconds, on cancellation, or when another camera takes over. Set `Config.GridCamera = false` to disable that shot.
+
+## Optional live showroom
+
+With a verified owner-scoped provider and a surveyed `Config.Garage.Showroom.Anchor` (`x`, `y`, `z` and optional `heading`), the selector replaces the illustration with an elevated **in-game camera** aimed at the actual vehicle. Q and E turn the camera in quarter turns. This provider is optional and is not included in the resource.
 
 For a dedicated **single-client test instance only**, set `Config.Garage.Showroom = { AllowWorldSpawnForTest = true, Anchor = { x = ..., y = ..., z = ..., heading = ... } }` using a surveyed paved point outside traffic and the arena. No test anchor is set by default. From the server console, `ddshowroomtrial <server player id>` grants the test for up to ten minutes if the player is alone and Derby is idle. Additional players or a match revoke the trial immediately. The test provider freezes the real car, disables collision and locks it, replaces stale selections, and deletes the car on normal exit. Do not enable it on public servers or reload the resource while a car is loading: the regular game spawner cannot guarantee cleanup if the resource VM dies or the native itself times out. The chat catalog remains available without NUI.
 

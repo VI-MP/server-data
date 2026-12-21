@@ -4,6 +4,35 @@ local harness = dofile(here .. 'client_harness.lua')
 local function runCase(...) return harness(path, ...) end
 
 do
+	local shown, closed = 0, 0
+	DerbyShowroomCamera = {
+		open = function(veh, grid)
+			if veh == 100 and grid then shown = shown + 1 end
+			return true
+		end,
+		close = function() closed = closed + 1 end,
+	}
+	for _, exit in ipairs({'countdown', 'cleanup', 'go', 'eliminated'}) do
+		local t = runCase(false, true, true)
+		t.prepare(1, 60)
+		t.advance(3500)
+		assert(t.count('derby:ready', 1) == 1)
+		assert(shown == closed + 1)
+		t.events['derby:countdown'](2, 1)
+		t.events['derby:countdown'](1, 3)
+		t.advance(950)
+		assert(shown == closed + 1)
+		if exit ~= 'countdown' then
+			t.events['derby:' .. exit](1)
+			assert(closed == shown)
+		end
+		t.advance(100)
+		assert(closed == shown)
+	end
+	DerbyShowroomCamera = nil
+end
+
+do
 	local t = runCase(false, true, true)
 	t.state(false)
 	t.events['derby:toLobby']()
@@ -102,4 +131,4 @@ do
 	assert(t.count('derby:out', 1) == 1, 'did not report a fall after position returned')
 end
 
-print('6 Derby client lifecycle cases passed')
+print('Derby client lifecycle and grid camera exit cases passed')

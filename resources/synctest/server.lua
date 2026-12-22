@@ -3,17 +3,22 @@
 -- aiming, shooting, melee, a rifle drawn from the back, fired and put back, a car that drives and backs up, one that
 -- gets in and out of its car, one that turns its wheel left and right, one with its indicators and hazard lights, and an ambulance with its siren, horn and
 -- lights. They keep going
--- until /synctest stop. /synctest here lines them up where you stand instead.
+-- until /synctest stop. /synctest here lines them up where you stand instead. The `swim` bot is in the water
+-- (Config.water): /synctest water.
 
 local BOT_PREFIX = 'sync-'
 local tester = nil
+local toWater = false -- the tester's /synctest was /synctest water
 -- Where the lanes are now ({ x, y, z, heading }): Config.spot until a player lines them up somewhere else. Every bot
 -- gets it as soon as it is in (without it a bot has no place, and the others' games showed it at 0, 0).
 local field = nil
+-- The same for `swim`, in the water: Config.water until a player goes there (/synctest water).
+local water = nil
+local SWIM_BOT = BOT_PREFIX .. 'swim'
 local placed = {} -- bot id -> true once it got the lanes
 
-local function spotField()
-    local s = Config.spot
+local function spotField(s)
+    s = s or Config.spot
     if not s or not s.z or s.z == 0.0 then return nil end
     return { s.x + 0.0, s.y + 0.0, s.z + 0.0, (s.heading or 0.0) + 0.0 }
 end
@@ -27,9 +32,12 @@ local function sendDent(bot)
 end
 
 local function sendGo(bot, who)
-    local f = field or spotField()
+    local swims = (GetPlayerName(bot) or ''):lower() == SWIM_BOT
+    local own = swims and (water or (Config.water and spotField(Config.water))) or nil
+    local f = own or field or spotField()
     if not f then return false end
-    TriggerClientEvent('synctest:go', bot, who or 0, f[1], f[2], f[3], f[4], Config.length + 0.0, Config.gap + 0.0)
+    -- The last number: the place is this bot's alone, not one lane of the row's.
+    TriggerClientEvent('synctest:go', bot, who or 0, f[1], f[2], f[3], f[4], Config.length + 0.0, Config.gap + 0.0, own and 1 or 0)
     sendDent(bot)
     placed[bot] = true
     return true
@@ -117,13 +125,19 @@ local function reset(who)
     end)
 end
 
-local function start(src, here)
+local function start(src, here, swim)
     local list = bots()
     if #list == 0 then
         return say(src, 'no bots: start `vimp-bot --synctest --server <this server>` first (they join as sync-walk, sync-run...)')
     end
+    if swim and not Config.water then return say(src, 'no water: set Config.water in synctest/config.lua') end
     tester = src
-    if here then
+    toWater = swim or false
+    if swim then
+        local s = Config.water
+        say(src, 'to the water; the swim bot swims in front of you')
+        TriggerClientEvent('synctest:goto', src, s.x + 0.0, s.y + 0.0, (s.z or 0.0) + 0.0, s.heading and s.heading + 0.0 or nil)
+    elseif here then
         say(src, ('%d bots line up in front of you'):format(#list))
         TriggerClientEvent('synctest:where', src)
     else
@@ -142,7 +156,15 @@ RegisterNetEvent('synctest:here', function(x, y, z, heading)
     local src = source
     if src ~= tester then return end
     if type(x) ~= 'number' or type(y) ~= 'number' or type(z) ~= 'number' then return end
-    field = { x + 0.0, y + 0.0, z + 0.0, (tonumber(heading) or 0.0) + 0.0 }
+    local at = { x + 0.0, y + 0.0, z + 0.0, (tonumber(heading) or 0.0) + 0.0 }
+    if toWater then
+        water = at
+        for _, b in ipairs(bots()) do
+            if (GetPlayerName(b) or ''):lower() == SWIM_BOT then sendGo(b, src) end
+        end
+        return say(src, ('swim at %.1f %.1f %.1f'):format(x, y, z))
+    end
+    field = at
     reset(src)
     say(src, ('lanes at %.1f %.1f %.1f, heading %.0f: left to right walk, run, sprint, jump, runjump, crouch, aim, shoot, melee, rifle, car, carride, steer, hazards, ambulance'):format(x, y, z, tonumber(heading) or 0.0))
 end)
@@ -171,12 +193,12 @@ RegisterCommand('synctest', function(src, args)
         return TriggerClientEvent('synctest:dentask', src)
     end
     if src == 0 then
-        -- From the server console: /synctest [here|stop] <player id>.
+        -- From the server console: /synctest [here|water|stop] <player id>.
         local id = tonumber(args[2] or args[1])
         if what == 'stop' then return stop(0) end
         if what == 'clear' then sweep() return reset() end
-        if not id then return print('[synctest] from the console: synctest clear | stop | [here] <player id>') end
-        return start(id, what == 'here')
+        if not id then return print('[synctest] from the console: synctest clear | stop | [here|water] <player id>') end
+        return start(id, what == 'here', what == 'water')
     end
     if what == 'stop' then return stop(src) end
     if what == 'clear' then
@@ -184,7 +206,7 @@ RegisterCommand('synctest', function(src, args)
         say(src, ('%d car(s) on the lanes hidden; the bots take new ones'):format(n))
         return reset()
     end
-    start(src, what == 'here')
+    start(src, what == 'here', what == 'water')
 end, false)
 
 AddEventHandler('playerDropped', function()

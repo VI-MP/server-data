@@ -9,6 +9,11 @@ Config = {}
 -- z = 4.7 is where a player stood there in the game (17 Dec), so the bots can wait there before anyone asks.
 Config.spot = { x = -2860.3, y = -273.1, z = 4.7, heading = 0.0 }
 
+-- Where the `swim` bot swims, away from the other lanes; /synctest water takes you there. "Atlantic Ocean" of the same
+-- landmarks data, off Ocean Beach; z is about the sea's surface. Not seen in the game yet: once you are there the bot
+-- swims at the height you float at, in front of you. nil: it swims on its lane, on dry ground.
+Config.water = { x = 3147.4, y = 1206.8, z = 0.5, heading = 0.0 }
+
 -- When the game does not say where the ground is at the spot (it found none on the first try in the game), the
 -- player is let down from this height (metres) and the lanes go where they land: keep it a little above the ground
 -- there, so the fall does not hurt.

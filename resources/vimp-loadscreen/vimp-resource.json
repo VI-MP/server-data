@@ -1,7 +1,7 @@
 {
   "name": "vimp-loadscreen",
   "title": "VI:MP loading screen",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "server",
   "summary": "The server's loading screen in VI:MP's design: its name, players, the join's steps, tips and links.",
   "authors": ["VI:MP"],

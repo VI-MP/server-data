@@ -50,7 +50,7 @@ Use `pairs(roster)`, not `#roster`, to enumerate it. This is a connected
 roster for a dimension, not a list of nearby entities, a team, queue, or
 reservation to rejoin. The original `getSession()` remains unfiltered.
 
-In `resources/` but off (remove the `#` in `server.cfg`): `vimp-speedometer`, `hello` (an example to start your
+In `resources/` but off (remove the `#` in `server.cfg`): `scheduledrestart` (restarts at set times or with `restart_in`, with warnings in the chat, then `quit`; its `server.lua` lists the settings), `vimp-speedometer`, `hello` (an example to start your
 own from), `jumptest`, and [`vimp-derby`](resources/vimp-derby/README.md) (Destruction Derby for a dedicated instance).
 `jumptest` and `pma-test` are test resources for VI:MP's developers.
 

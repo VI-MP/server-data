@@ -10,5 +10,6 @@
   "dependencies": [],
   "convars": [],
   "tags": ["loadscreen", "ui", "join"],
-  "homepage": "https://github.com/VI-MP/server-data"
+  "homepage": "https://github.com/VI-MP/server-data",
+  "cover": "media/cover.webp"
 }

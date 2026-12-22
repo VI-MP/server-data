@@ -22,6 +22,7 @@ The full guide, with every setting and how to open the ports: [vimp.app/host](ht
 
 | Resource | What it does |
 |---|---|
+| [`vimp-loadscreen`](resources/vimp-loadscreen/README.md) | The loading screen, in VI:MP's design: the server's name, players, how far the join is, tips and links (its `config.lua`). A server with a loading screen of its own starts that one instead |
 | `oxmysql`, `mysql-async` | FiveM's `MySQL.*` for scripts, on the server's own database (SQLite) |
 | `sessionmanager` | Who is in the session, for scripts and the server window |
 | `spawnmanager` | Spawn points, `spawnPlayer` and auto-respawn |

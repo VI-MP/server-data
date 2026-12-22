@@ -10,7 +10,9 @@ glance how other players look in your game.
    and the bots line up in front of you, the lanes running the way you face. `/synctest here` lines them up
    where you stand instead, `/synctest stop` stops them where they are. Until then the bots already run their lanes
    at the spot (as soon as they join), so the others in the server see them there and not at 0, 0. From the server console:
-   `synctest [here|stop] <player id>`.
+   `synctest [here|water|stop] <player id>`.
+4. The `swim` bot (`vimp-bot --synctest --lanes swim`) swims in the sea, at `Config.water`: `/synctest water` takes you
+   there, and it swims in front of you at the height you float at. The other lanes stay where they are.
 
 Each time the bots line up, the cars on the lanes are hidden from everyone first (`Config.clearRadius`, 40 m from
 the lanes' middle): the ones bots of an earlier run left behind, and anybody's parked there; a car within 4 m of a

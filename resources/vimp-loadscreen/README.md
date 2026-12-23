@@ -63,6 +63,9 @@ exports['vimp-loadscreen']:Shutdown()
 - Until its script starts (once the player is in) the page has the server's name, description, tags and players,
   and the server's steps; the tips, the links and a picture of your own come with the script.
 
+`media/cover.webp` is the picture resources.vimp.app shows for this resource (a sample server). It is not in
+`files`, so players never download it.
+
 ## Licence
 
 GPL-3.0-or-later, like the rest of this repo. The fonts in `html/fonts` are Barlow and Barlow Condensed, under the

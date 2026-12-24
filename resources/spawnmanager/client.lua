@@ -5,7 +5,8 @@
 -- Taken from vimp (gecko-vimp), https://github.com/Geckomacabre/vimp, commit c4a47fe,
 -- resources/[system]/spawnmanager/spawnmanager.lua. Copyright (c) the vimp contributors, GPL-3.0-or-later.
 -- Changed for VI:MP: the natives by VI:MP's names, the ground at the spawn point is asked for before the player is
--- moved there, and spawnPlayer sets the heading. The model of a spawn point is not applied.
+-- moved there, spawnPlayer sets the heading and applies the spawn point's model, and a dead player is brought back
+-- here (config.lua) instead of waiting for the game's hospital.
 
 local spawnPoints = {}
 local nextId = 1
@@ -63,24 +64,30 @@ local function applyModel(model)
     local deadline = GetGameTimer() + 10000
     while not SetPlayerModel(PlayerId(), model) do
         if GetGameTimer() > deadline then return false end
-        Wait(250)
+        Wait(50)
     end
-    while GetPlayerModelChangeState() == 1 and GetGameTimer() < deadline do Wait(100) end
+    while GetPlayerModelChangeState() == 1 and GetGameTimer() < deadline do Wait(50) end
     return GetPlayerModelChangeState() == 2
+end
+
+local function placeAt(sp)
+    local ped = PlayerPedId()
+    RequestCollisionAtCoord(sp.x + 0.0, sp.y + 0.0, sp.z + 0.0)
+    SetEntityCoords(ped, sp.x + 0.0, sp.y + 0.0, sp.z + 0.0)
+    SetEntityHeading(ped, (sp.heading or 0.0) + 0.0)
 end
 
 -- spawnPlayer(spawn index or spawn table, callback(spawn))
 local function spawnPlayer(spawnIdx, cb)
     local sp = pickSpawn(spawnIdx)
+    -- Moved first: the place loads around the player while the model does.
+    if sp and sp.x then placeAt(sp) end
     if sp and sp.model then
         if not applyModel(sp.model) then print(('spawnmanager: could not change the player to %s'):format(tostring(sp.model))) end
+        if sp.x then placeAt(sp) end  -- the new body, exactly there
     end
-    local ped = PlayerPedId()
-    if sp and sp.x then
-        RequestCollisionAtCoord(sp.x + 0.0, sp.y + 0.0, sp.z + 0.0)
-        SetEntityCoords(ped, sp.x + 0.0, sp.y + 0.0, sp.z + 0.0)
-        SetEntityHeading(ped, (sp.heading or 0.0) + 0.0)
-    else
+    if not (sp and sp.x) then
+        local ped = PlayerPedId()
         local c = GetEntityCoords(ped)
         sp = { x = c.x, y = c.y, z = c.z, heading = GetEntityHeading(ped), model = sp and sp.model }
     end
@@ -98,24 +105,73 @@ exports('setAutoSpawnCallback', function(cb) autoSpawnCallback = cb end)
 exports('forceRespawn', function() spawned = false end)
 exports('getSpawnPoints', function() return spawnPoints end)
 
+local function isDead()
+    local ped = PlayerPedId()
+    return ped ~= 0 and IsEntityDead(ped)
+end
+
+-- Brings the dead player back where they lie, without the wait for the game's own hospital. Only a body at rest on
+-- foot and out of the water: the others are left to the game. True once the player is alive.
+local function revive()
+    local ped = PlayerPedId()
+    if IsPedInAnyVehicle(ped, false, false, false) or IsEntityInWater(ped) or GetEntitySpeed(ped) > 1.0 then
+        return false
+    end
+    ResurrectPed(ped)
+    local deadline = GetGameTimer() + 1000
+    while isDead() do
+        if GetGameTimer() > deadline then return false end
+        Wait(50)
+    end
+    ped = PlayerPedId()
+    SetEntityHealth(ped, GetEntityMaxHealth(ped, false), 0, false, false)
+    ClearPedTasksImmediately(ped, false, false)
+    return true
+end
+
+local function autoSpawnNow()
+    spawned = true
+    if autoSpawnCallback then autoSpawnCallback() else spawnPlayer() end
+end
+
+-- After a revive the game may still finish its own death: a fade out, then the hospital. A player it takes away like
+-- that within these seconds is spawned again, once.
+local GAME_DEATH_MS = 10000
+local AWAY = 100.0
+
 CreateThread(function()
-    local deadSince = nil
+    local deadSince, tried = nil, false
+    local watchUntil, watchAt, faded = nil, nil, false
     while true do
-        Wait(250)
-        if autoSpawn then
-            local ped = PlayerPedId()
-            if not spawned then
-                spawned = true
-                if autoSpawnCallback then autoSpawnCallback() else spawnPlayer() end
-            elseif ped ~= 0 and IsEntityDead(ped) then
-                deadSince = deadSince or GetGameTimer()
-                -- The game brings the player back itself; we move them to a spawn point after.
-                if GetGameTimer() - deadSince > 2000 then
-                    deadSince = nil
-                    spawned = false
+        Wait(100)
+        if not autoSpawn then
+            deadSince, tried, watchUntil = nil, false, nil
+        elseif isDead() then
+            watchUntil = nil
+            deadSince = deadSince or GetGameTimer()
+            -- One try: when it does not work the game brings the player back itself, and we spawn them after.
+            if not tried and GetGameTimer() - deadSince >= Config.RespawnDelay and GetEntitySpeed(PlayerPedId()) <= 1.0 then
+                tried = true
+                if revive() then
+                    deadSince, tried = nil, false
+                    autoSpawnNow()
+                    watchUntil, watchAt, faded = GetGameTimer() + GAME_DEATH_MS, GetEntityCoords(PlayerPedId()), false
+                else
+                    print('spawnmanager: the game brings the player back')
                 end
-            else
-                deadSince = nil
+            end
+        elseif PlayerPedId() ~= 0 and (deadSince or not spawned) then
+            deadSince, tried = nil, false
+            autoSpawnNow()
+        elseif watchUntil then
+            if GetGameTimer() > watchUntil then
+                watchUntil = nil
+            elseif IsScreenFadedOut() then
+                faded = true
+            elseif faded then
+                local c = GetEntityCoords(PlayerPedId())
+                if math.sqrt((c.x - watchAt.x) ^ 2 + (c.y - watchAt.y) ^ 2) > AWAY then autoSpawnNow() end
+                watchUntil = nil
             end
         end
     end

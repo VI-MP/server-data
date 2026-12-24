@@ -3,8 +3,8 @@
 Config = {}
 
 -- Where players start and come back after dying: { x = , y = , z = , heading = }, or nil to leave them where
--- server.cfg's vimp_spawn (or, without it, the game) put them. Set one or the other, not both: VI:MP places a player
--- at vimp_spawn first, and this moves them again a moment later.
+-- server.cfg's vimp_spawn (or, without it, the game) put them. Set one or the other, not both: with both, the
+-- player is seen going to one and back to the other as they join.
 Config.spawn = nil
 -- Example, the beach in Vice City that the launcher's Host server uses:
 -- Config.spawn = { x = -2283.9, y = -5936.5, z = 2.9, heading = 0.0 }
@@ -15,8 +15,8 @@ Config.model = nil
 -- Example: Lucia.
 -- Config.model = '0x6B13B6B43F959856'
 
--- Put the player back at Config.spawn (and in Config.model) after dying. The game brings them back first, at a
--- hospital; this moves them a couple of seconds later.
+-- Put the player back at Config.spawn (and in Config.model) after dying, without the game's wait and its hospital. How
+-- long after is spawnmanager's Config.RespawnDelay.
 Config.respawn = true
 
 -- The doors of the hospitals. The game brings a dead player back at a hospital, but for some of them on the roof:

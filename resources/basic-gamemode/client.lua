@@ -7,6 +7,9 @@ local function worldUp()
     return ped ~= 0 and not GetIsLoadingScreenActive() and IsScreenFadedIn()
 end
 
+local SETTLED = 4000  -- ms after the world is up when VI:MP's own start is done (3 s, and a second to act)
+local AWAY = 30.0     -- m from Config.spawn: further than a player walks meanwhile
+
 CreateThread(function()
     if not Config.spawn and not Config.model then return end
     local point = nil
@@ -18,24 +21,62 @@ CreateThread(function()
     else
         point = { model = Config.model }  -- spawnmanager keeps the player where they are and changes the body
     end
-    -- The world must be up, and VI:MP's own placement (vimp_spawn, 3 s after that) done.
+    -- Only the place: at once, while the game settles. The body needs a settled world (below).
     local since = nil
     while true do
         if worldUp() then
             since = since or GetGameTimer()
-            if GetGameTimer() - since > 5000 then break end
+            if GetGameTimer() - since >= 500 then break end
         else
             since = nil
         end
-        Wait(250)
+        Wait(100)
     end
-    exports.spawnmanager:setAutoSpawnCallback(function()
-        exports.spawnmanager:spawnPlayer(point)
-    end)
-    if Config.respawn then
+    local function place()
+        local ped = PlayerPedId()
+        RequestCollisionAtCoord(point.x + 0.0, point.y + 0.0, point.z + 0.0)
+        SetEntityCoords(ped, point.x + 0.0, point.y + 0.0, point.z + 0.0)
+        SetEntityHeading(ped, point.heading)
+    end
+    local function away()
+        local c = GetEntityCoords(PlayerPedId())
+        return math.sqrt((c.x - point.x) ^ 2 + (c.y - point.y) ^ 2) > AWAY
+    end
+    if Config.spawn then place() end
+    -- VI:MP ends the story's prologue 3 s after the world is up, and moves the player to vimp_spawn if server.cfg has
+    -- one. The player is put back at Config.spawn if that, or the prologue, took them away.
+    while GetGameTimer() - since < SETTLED do
+        Wait(100)
+        if not worldUp() then
+            since = GetGameTimer()  -- a fade: the 3 s start again
+        elseif Config.spawn and away() then
+            place()
+        end
+    end
+    -- Already there: only the body and playerSpawned, so a player who took a few steps is not pulled back.
+    local first = Config.spawn and away() and point or { model = Config.model }
+    if Config.spawn and Config.respawn then
+        exports.spawnmanager:setAutoSpawnCallback(function()
+            local to = first or point
+            first = nil
+            exports.spawnmanager:spawnPlayer(to)
+        end)
         exports.spawnmanager:setAutoSpawn(true)  -- spawns now, and again after each death
-    else
-        exports.spawnmanager:spawnPlayer(point)
+        return
+    end
+    exports.spawnmanager:spawnPlayer(first)
+    if not Config.respawn or not Config.model then return end
+    -- Only a body: the game brings the player back where it wants, and they get the body again.
+    local died = false
+    while true do
+        Wait(250)
+        local ped = PlayerPedId()
+        if ped ~= 0 and IsEntityDead(ped) then
+            died = true
+        elseif ped ~= 0 and died then
+            died = false
+            exports.spawnmanager:spawnPlayer(point)
+        end
     end
 end)
 

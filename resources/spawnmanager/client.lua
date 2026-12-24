@@ -110,13 +110,20 @@ local function isDead()
     return ped ~= 0 and IsEntityDead(ped)
 end
 
--- Brings the dead player back where they lie, without the wait for the game's own hospital. Only a body at rest on
--- foot and out of the water: the others are left to the game. True once the player is alive.
+-- Slower than this (m/s) a body is at rest: one that floats in the sea still moves a little.
+local AT_REST = 3.0
+
+-- Whether the body can be brought back now: not one still thrown or falling, but one in a vehicle at any speed (it is
+-- taken out, and the wreck may roll on for longer than the game waits).
+local function canRevive()
+    local ped = PlayerPedId()
+    return IsPedInAnyVehicle(ped, false) or GetEntitySpeed(ped) <= AT_REST
+end
+
+-- Brings the dead player back where they lie, without the wait for the game's own hospital: on foot, in a vehicle (they
+-- are taken out of it) or in the water. True once the player is alive.
 local function revive()
     local ped = PlayerPedId()
-    if IsPedInAnyVehicle(ped, false, false, false) or IsEntityInWater(ped) or GetEntitySpeed(ped) > 1.0 then
-        return false
-    end
     ResurrectPed(ped)
     local deadline = GetGameTimer() + 1000
     while isDead() do
@@ -138,19 +145,20 @@ end
 -- that within these seconds is spawned again, once.
 local GAME_DEATH_MS = 10000
 local AWAY = 100.0
+local GAME_BACK_MS = 15000  -- the longest its black screen is waited for
 
 CreateThread(function()
-    local deadSince, tried = nil, false
+    local deadSince, tried, backSince = nil, false, nil
     local watchUntil, watchAt, faded = nil, nil, false
     while true do
         Wait(100)
         if not autoSpawn then
-            deadSince, tried, watchUntil = nil, false, nil
+            deadSince, tried, watchUntil, backSince = nil, false, nil, nil
         elseif isDead() then
-            watchUntil = nil
+            watchUntil, backSince = nil, nil
             deadSince = deadSince or GetGameTimer()
             -- One try: when it does not work the game brings the player back itself, and we spawn them after.
-            if not tried and GetGameTimer() - deadSince >= Config.RespawnDelay and GetEntitySpeed(PlayerPedId()) <= 1.0 then
+            if not tried and GetGameTimer() - deadSince >= Config.RespawnDelay and canRevive() then
                 tried = true
                 if revive() then
                     deadSince, tried = nil, false
@@ -160,8 +168,16 @@ CreateThread(function()
                     print('spawnmanager: the game brings the player back')
                 end
             end
-        elseif PlayerPedId() ~= 0 and (deadSince or not spawned) then
-            deadSince, tried = nil, false
+        elseif PlayerPedId() ~= 0 and deadSince then
+            -- The game brought the player back: they are alive while the screen is still black, and it puts them at its
+            -- hospital until it fades in. Moved earlier, they end at the hospital.
+            backSince = backSince or GetGameTimer()
+            if (IsScreenFadedIn() and not GetIsLoadingScreenActive()) or GetGameTimer() - backSince > GAME_BACK_MS then
+                deadSince, tried, backSince = nil, false, nil
+                autoSpawnNow()
+                watchUntil, watchAt, faded = GetGameTimer() + GAME_DEATH_MS, GetEntityCoords(PlayerPedId()), false
+            end
+        elseif PlayerPedId() ~= 0 and not spawned then
             autoSpawnNow()
         elseif watchUntil then
             if GetGameTimer() > watchUntil then

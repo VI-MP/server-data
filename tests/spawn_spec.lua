@@ -109,12 +109,28 @@ check(atSpawn(g) and #g.spawns == 3, 'death: the game still took the player to t
 g = run({ spawn = SPAWN }, 30000, { { 8000, die }, { 12000, function(w) w.pos = { x = 0, y = 0, z = 0 } end } })
 check(not atSpawn(g), 'death: a script that teleports the player afterwards is left alone')
 
-for _, case in ipairs({ { 'in a vehicle', 'vehicle', true }, { 'the revive does nothing', 'revivable', false } }) do
+g = run({ spawn = SPAWN }, 20000, { { 8000, function(w) w.pos = { x = 0, y = 0, z = 0 } die(w) end } }, function(w) w.vehicle = true end)
+check(g.revives == 1 and atSpawn(g) and g.spawns[2] and g.spawns[2] <= 10300, 'death, in a vehicle: at the spawn point 2 s later too')
+
+g = run({ spawn = SPAWN }, 20000, { { 8000, die } }, function(w) w.vehicle = true w.speed = 20 end)
+check(g.revives == 1 and atSpawn(g) and g.spawns[2] and g.spawns[2] <= 10300, 'death, in a vehicle that rolls on: 2 s later too')
+
+for _, case in ipairs({ { 'the body never comes to rest', 'speed', 20 }, { 'the revive does nothing', 'revivable', false } }) do
     g = run({ spawn = SPAWN }, 30000, { { 8000, die }, { 18000, hospital } }, function(w) w[case[2]] = case[3] end)
     local corpse = false
     for _, m in ipairs(g.moves) do corpse = corpse or m.dead end
     check(atSpawn(g) and not corpse and #g.spawns == 2 and g.spawns[2] <= 18200,
         'death, ' .. case[1] .. ': waits for the game, then the spawn point; the body is not moved while dead')
+end
+
+-- As the real game does it (measured): black at 6 s, alive at the hospital at 7.5 s, and held there until it fades in at 10.8 s.
+do
+    local events = { { 8000, die }, { 14000, function(w) w.up = false end }, { 15500, hospital } }
+    for t = 15510, 18790, 10 do events[#events + 1] = { t, function(w) w.pos = { x = -1200.0, y = 1100.0, z = 30.0 } end } end
+    events[#events + 1] = { 18800, function(w) w.up = true end }
+    g = run({ spawn = SPAWN }, 40000, events, function(w) w.revivable = false end)
+    check(atSpawn(g) and #g.spawns == 2 and g.spawns[2] >= 18800 and g.spawns[2] <= 19100,
+        'death, the revive does nothing: spawned once the hospital faded in, not while the game still holds the player there')
 end
 
 g = run({ model = '0x6B13B6B43F959856' }, 30000, { { 8000, die }, { 18000, function(w) hospital(w) w.body = 1 end } })

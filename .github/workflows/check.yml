@@ -15,6 +15,8 @@ jobs:
 
       - name: Install Lua 5.4
         run: sudo apt-get update && sudo apt-get install -y lua5.4
+      - name: Test spawnmanager and basic-gamemode
+        run: lua5.4 tests/spawn_spec.lua
       - name: Check character studio
         working-directory: resources/vimp-appearance
         run: |

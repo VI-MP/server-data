@@ -15,6 +15,7 @@ import stat
 import subprocess
 import sys
 import qa_real_fixtures
+import qa_bot_scenarios
 import time
 from datetime import datetime, timezone
 
@@ -266,7 +267,7 @@ def dispatch(args):
     case=CASES[args.case]
     if args.cmd=="plan":
         a=dict(case)
-        a["command_example"]=f"python qa_host_runner.py run {args.case} --out evidence/{args.case}-NEW"+(" --bot-bin /path/to/vimp-bot --server-bin /path/to/vimp-server" if case["mode"]=="bot_socket" else " --server-bin /path/to/vimp-server" if case["mode"]=="real_fixture" else " --repo /path/to/local/VI-MP")
+        a["command_example"]=f"python qa_host_runner.py run {args.case} --out evidence/{args.case}-NEW"+(" --bot-bin /path/to/vimp-bot --server-bin /path/to/vimp-server" if case["mode"] in ("bot_socket","bot_scenario") else " --server-bin /path/to/vimp-server" if case["mode"]=="real_fixture" else " --repo /path/to/local/VI-MP")
         print(json.dumps(a,ensure_ascii=False,indent=2));return 0
     out=Path(args.out).resolve()
     out.mkdir(parents=True,exist_ok=False)
@@ -286,6 +287,9 @@ def dispatch(args):
         elif mode=="real_fixture":
             if case["mode"]!="real_fixture":raise Blocked("this case has no real server fixture")
             result["subchecks"].append(qa_real_fixtures.fixture_case(case["id"],out,args.server_bin,sys.modules[__name__]))
+        elif mode=="bot_scenario":
+            if case["mode"]!="bot_scenario":raise Blocked("this case has no fixed bot scenario")
+            result["subchecks"].append(qa_bot_scenarios.scenario_case(case,out,args.server_bin,args.bot_bin,sys.modules[__name__]))
         else:raise Blocked("invalid mode")
     except (Blocked,OSError,subprocess.SubprocessError) as e:
         result["subchecks"].append({"status":"BLOCKED","reason":str(e)})
@@ -427,8 +431,8 @@ def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__); sub=p.add_subparsers(dest="cmd",required=True)
     q=sub.add_parser("list");q.add_argument("--json",action="store_true")
     q=sub.add_parser("plan");q.add_argument("case",choices=CASES)
-    q=sub.add_parser("run");q.add_argument("case",choices=CASES);q.add_argument("--mode",choices=["auto","bot_socket","sim_tests","real_fixture"],default="auto");q.add_argument("--out",required=True);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin")
-    q=sub.add_parser("run-all");q.add_argument("--out",required=True);q.add_argument("--kind",choices=["all","bot_socket","sim_tests","real_fixture"],default="all");q.add_argument("--start-at",choices=CASES);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin")
+    q=sub.add_parser("run");q.add_argument("case",choices=CASES);q.add_argument("--mode",choices=["auto","bot_socket","sim_tests","real_fixture","bot_scenario"],default="auto");q.add_argument("--out",required=True);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin")
+    q=sub.add_parser("run-all");q.add_argument("--out",required=True);q.add_argument("--kind",choices=["all","bot_socket","sim_tests","real_fixture","bot_scenario"],default="all");q.add_argument("--start-at",choices=CASES);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin")
     q=sub.add_parser("watch");q.add_argument("--queue",required=True);q.add_argument("--results",required=True);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin");q.add_argument("--once",action="store_true")
     args=p.parse_args(argv)
     if args.cmd=="list":

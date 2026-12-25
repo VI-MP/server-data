@@ -17,6 +17,10 @@ local verifiedModels={
 }
 
 Q.byId={
+    D18={adapter='mechanic',mechanic='D18',model='lowline',coverage='PARTIAL',detail='Own vehicle actual fuel capacity/litres/fraction getter; set quarter and three-quarter tank, verify and restore original litres. Battery and fuel synchronization/persistence remain unverified.'},
+    T1={adapter='traffic',traffic='moving',coverage='PARTIAL',detail='Read-only local nonmission, nonshared NPC-driven vehicle trajectory measured near viewer; remote population ownership not certified.'},
+    T2={adapter='traffic',traffic='parked',coverage='PARTIAL',detail='Read-only local nonmission empty stopped vehicle sampled continuously; latejoin persistence remains unverified.'},
+    T5={adapter='traffic',traffic='lights',coverage='PARTIAL',detail='Read-only actual NPC-driven vehicle stopped at traffic lights then moving with measured displacement; light rendering/replication not certified.'},
     V13={adapter='tow',coverage='PARTIAL',detail='Stationary native hitch and unhitch of exact owned hauler/freight trailer pair; shared driving/physics remains untested.'},
     K1={adapter='drive',coverage='PARTIAL',detail='Verified bicycle class, natural mount, two low-speed drive legs and natural stops; wheelies, pedalling quality and lean synchronization not certified.',model='bmx'},
     K2={adapter='water',coverage='PARTIAL',detail='Verified boat model on a probed deep-water scene; unoccupied floating trajectory and wave/pose samples, no driven wake or grounding certification.',model='dinghy'},
@@ -622,6 +626,7 @@ local mechanismFns={
     D15={'IsVehicleAConvertible','GetConvertibleRoofState','LowerConvertibleRoof','RaiseConvertibleRoof'},
     D16={'SetVehicleAlarm','StartVehicleAlarm','IsVehicleAlarmActivated'},
     D17={'SetVehicleDirtLevel','GetVehicleDirtLevel'},
+    D18={'GetVehicleFuelState','GetVehicleFuelLevel','SetVehicleFuelFraction','SetVehicleFuelLevel'},
     K5={'IsThisModelAPlane','ControlLandingGear','GetLandingGearState'},
     repair={'GetVehicleBodyHealth','GetVehicleEngineHealth','SetVehicleBodyHealth','SetVehicleEngineHealth','IsVehicleTyreBurst','SetVehicleTyreBurst','SetVehicleFixed','IsEntityOnFire','IsEntityDead'},
 }
@@ -777,6 +782,34 @@ local function runMechanic(id,ctx,e,s,metrics)
         set('SetVehicleDirtLevel',0);exactNumber('GetVehicleDirtLevel',0,0.05,1500)
         set('SetVehicleDirtLevel',0.85);exactNumber('GetVehicleDirtLevel',0.85,0.05,1500);metric(metrics,'Dirty level',read('GetVehicleDirtLevel'));e.Wait(500);guard()
         set('SetVehicleDirtLevel',0);exactNumber('GetVehicleDirtLevel',0,0.05,1500);metric(metrics,'Clean level',read('GetVehicleDirtLevel'))
+    elseif m=='D18' then
+        -- Official VI:MP SDK and script binding tests (9d30dba) expose actual
+        -- local tank capacity/litres/fraction. They explicitly do not replicate.
+        local function fuel()
+            local f=read('GetVehicleFuelState');local level=read('GetVehicleFuelLevel')
+            if type(f)~='table' or not finite(f.capacity) or f.capacity<=0 or f.capacity>10000 or
+               not finite(f.level) or f.level<0 or f.level>f.capacity or not finite(f.fraction) or f.fraction<0 or f.fraction>1 or
+               not finite(level) or math.abs(f.level-level)>0.05 or math.abs(f.fraction-f.level/f.capacity)>0.01 then
+                bad('Fuel tank state/independent litres readback unavailable or inconsistent')
+            end
+            return f
+        end
+        local initial=fuel();local capacity=initial.capacity
+        local function expectFuel(litres)
+            expect(ctx,e,guard,2000,function()
+                local value=fuel();return math.abs(value.capacity-capacity)<=0.05 and math.abs(value.level-litres)<=0.05
+            end,'Requested fuel state not observed')
+        end
+        phase('Fuel quarter/three-quarter transitions on the owned parked fixture')
+        if read('SetVehicleFuelFraction',0.25)~=true then bad('Fuel fraction refused')end
+        expectFuel(capacity*0.25);metric(metrics,'Quarter tank litres',fuel().level,'L')
+        if read('SetVehicleFuelLevel',capacity*0.75)~=true then bad('Fuel litres refused')end
+        expectFuel(capacity*0.75);metric(metrics,'Three-quarter tank litres',fuel().level,'L')
+        -- Binding's own tests reject negative litres and a fraction above one.
+        if read('SetVehicleFuelLevel',-1)~=false or read('SetVehicleFuelFraction',1.1)~=false then bad('Invalid fuel range not rejected')end
+        expectFuel(capacity*0.75);metric(metrics,'Invalid ranges','rejected unchanged')
+        if read('SetVehicleFuelLevel',initial.level)~=true then bad('Fuel restore refused')end
+        expectFuel(initial.level);metric(metrics,'Tank capacity',capacity,'L');metric(metrics,'Restored litres',fuel().level,'L')
     elseif m=='K5' then
         phase('Raising/lowering landing gear while plane is frozen and unoccupied')
         if read('GetLandingGearState')~=0 then bad('Initial gear state not confirmed down')end
@@ -901,6 +934,79 @@ local function runWater(id,ctx,e,s,metrics)
     while ctx.isCurrent() and not s.closed do e.Wait(250);if ctx.isCurrent()then guard()end end
 end
 
+-- Local ambient-like candidates follow VI:MP clearworld's conservative exclusions:
+-- non-mission, nonshared, no player driver. Read only, with a fixed handle/model
+-- and unchanged driver identity for the entire observed transition.
+local function runTraffic(id,ctx,e,s,metrics)
+    requireFns(e,{'GetGameTimer','Wait','PlayerPedId','DoesEntityExist','GetGamePool','GetEntityCoords','GetEntityModel','IsEntityAVehicle',
+        'IsEntityAMissionEntity','NetworkGetEntityIsNetworked','GetDriverSeatIndex','GetPedInVehicleSeat','GetVehicleNumberOfPassengers',
+        'GetEntitySpeed','IsVehicleStopped','IsEntityAPed','IsPedAPlayer'})
+    if id.traffic=='lights' then requireFns(e,{'IsVehicleStoppedAtTrafficLights'})end
+    local p,v=playerOrigin(e)
+    local function sample(h)
+        still(ctx);if d2(e.GetEntityCoords(v,false),p)>9 then bad('Viewer left traffic observation area')end
+        if not handle(h) or e.DoesEntityExist(h)~=true or e.IsEntityAVehicle(h)~=true or e.IsEntityAMissionEntity(h)~=false or e.NetworkGetEntityIsNetworked(h)~=false then return nil end
+        local pos=e.GetEntityCoords(h,false);local model=key(e.GetEntityModel(h));local speed=e.GetEntitySpeed(h)
+        if not point(pos) or d2(pos,p)>45^2 or not model or not finite(speed) or speed<0 or speed>60 then return nil end
+        local seat=e.GetDriverSeatIndex(h);if not integer(seat) or seat< -1 or seat>31 then return nil end
+        local driver=e.GetPedInVehicleSeat(h,seat);local passengers=e.GetVehicleNumberOfPassengers(h)
+        if not integer(passengers) or passengers<0 or passengers>31 or not integer(driver) or driver<0 then return nil end
+        local driverModel=nil
+        if driver~=0 then
+            if driver==v or not handle(driver) or e.DoesEntityExist(driver)~=true or e.IsEntityAPed(driver)~=true or
+               e.IsPedAPlayer(driver)~=false or e.IsEntityAMissionEntity(driver)~=false or e.NetworkGetEntityIsNetworked(driver)~=false then return nil end
+            driverModel=key(e.GetEntityModel(driver));if not driverModel then return nil end
+        end
+        local stopped=e.IsVehicleStopped(h);if type(stopped)~='boolean' then return nil end
+        local light=nil;if id.traffic=='lights' then light=e.IsVehicleStoppedAtTrafficLights(h);if type(light)~='boolean' then return nil end end
+        return {h=h,model=model,driver=driver,driverModel=driverModel,passengers=passengers,pos={x=pos.x,y=pos.y,z=pos.z},speed=speed,stopped=stopped,light=light}
+    end
+    local function matching(o)
+        if id.traffic=='moving' then return o.driver~=0 and o.speed>=0.5 and not o.stopped end
+        if id.traffic=='parked' then return o.driver==0 and o.passengers==0 and o.speed<=0.15 and o.stopped end
+        return o.driver~=0 and o.speed<=0.2 and o.stopped and o.light==true
+    end
+    local chosen=nil
+    local function selectCandidate()
+        local list=e.GetGamePool('CVehicle');if type(list)~='table' or #list>1024 then bad('Traffic pool unavailable or exceeds bounded observation budget')end
+        local candidates={}
+        for _,h in ipairs(list)do
+            if #candidates>=32 then break end
+            local o=sample(h);if o and matching(o) then candidates[#candidates+1]=o end
+        end
+        table.sort(candidates,function(a,b)return d2(a.pos,p)<d2(b.pos,p)end)
+        return candidates[1]
+    end
+    report(ctx,'Searching for local nonmission traffic matching this specific scene','PLAYBACK','RUNNING',metrics)
+    local start=time(e)
+    repeat chosen=selectCandidate();if not chosen then e.Wait(250)end until chosen or elapsed(e,start)>=3000
+    if not chosen then bad('No matching local nonmission traffic scene observed (world may be empty or traffic is shared)')end
+    if not ctx.track(v,'ped')then bad('Camera unavailable')end
+    local function same()
+        local o=sample(chosen.h)
+        if not o or o.model~=chosen.model or o.driver~=chosen.driver or o.driverModel~=chosen.driverModel or o.passengers~=chosen.passengers then
+            bad('Traffic identity/driver/occupancy changed or left observation range')
+        end
+        return o
+    end
+    local peak,travel,n=chosen.speed,0,0
+    local at=time(e);local observed=false
+    repeat
+        local o=same();n=n+1;peak=math.max(peak,o.speed);travel=math.max(travel,math.sqrt(d2(chosen.pos,o.pos)))
+        if id.traffic=='parked' then
+            if not matching(o) or travel>0.15 then bad('Parked vehicle changed position or occupancy')end
+            observed=n>=7
+        elseif id.traffic=='moving' then observed=travel>=1.0 and peak>=0.5 and n>=5
+        else observed=o.light==false and o.speed>=0.5 and travel>=1.0 end
+        if not observed then e.Wait(200)end
+    until observed or elapsed(e,at)>=(id.traffic=='lights' and 11000 or 3000)
+    if not observed then bad('Requested traffic movement/light/residency transition was not observed within the deadline')end
+    metric(metrics,'Local vehicle samples',n);metric(metrics,'Maximum displacement',travel,'m');metric(metrics,'Peak speed',peak,'m/s')
+    if id.traffic=='lights' then metric(metrics,'Traffic light stop/release','observed')elseif id.traffic=='parked' then metric(metrics,'Empty stationary residency','observed')end
+    report(ctx,'LOCAL PREVIEW · '..id.detail,'READBACK','INCONCLUSIVE',metrics)
+    -- Read-only sample finished. Never manipulate or delete ambient handles.
+end
+
 function Q.run(case,ctx)
     local id=Q.byId[case]
     if not id then return false,Q.blocked[case] or 'No vehicle adapter for this case' end
@@ -917,6 +1023,7 @@ function Q.run(case,ctx)
         elseif id.adapter=='mechanic' then runMechanic(id,ctx,e,s,metrics)
         elseif id.adapter=='tow' then runTow(id,ctx,e,s,metrics)
         elseif id.adapter=='water' then runWater(id,ctx,e,s,metrics)
+        elseif id.adapter=='traffic' then runTraffic(id,ctx,e,s,metrics)
         else runVehicle(id,ctx,e,s,metrics) end
     end,function(x)return x end)
     s.cleanup()

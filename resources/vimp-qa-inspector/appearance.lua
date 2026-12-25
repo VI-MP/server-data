@@ -17,6 +17,7 @@ local routes={
  ['QA.PED.LOCAL.DELETE']={'delete',PED},
  ['QA.PROP.LOCAL.SPAWN']={'spawn',PROP},
  ['QA.CLIENT.MAP.PLACEMENT']={'map-placement',PROP},
+ ['QA.CLIENT.BLIP.ENTITY']={'entity-blip',PED},
  ['QA.CLIENT.COLLISION.DYNAMIC']={'dynamic-drop',PROP},
  ['QA.PERF.PED.BATCH']={'batch',PED},
  ['QA.PERF.PROP.BATCH']={'batch',PROP},
@@ -30,6 +31,8 @@ local routes={
  ['QA.EXTRA.PROP.COMPOUND']={'prop-compound',PROP_SMALL},
  ['QA.EXTRA.PROP.DYNAMIC']={'prop-dynamic',PROP_SMALL},
  ['QA.EXTRA.PROP.LIFECYCLE']={'prop-lifecycle',PROP_SMALL},
+ ['QA.EXTRA.NPC.GROUP']={'npc-group',PED},
+ ['W6']={'prop-contact',PROP_SMALL},
 }
 local epoch, active=0,nil
 local function elapsed(a,b) return (a-b)&0xffffffff end
@@ -79,7 +82,7 @@ local function releaseClaim(s)
  local claim=s.claim
  if not claim then return true end
  s.claim=nil
- return pcall(SetModelAsNoLongerNeeded,claim.key)
+ local ok,result=pcall(SetModelAsNoLongerNeeded,claim.key);return ok and result~=false
 end
 local function untrack(s,e)
  if e and s.tracked==e then
@@ -87,11 +90,31 @@ local function untrack(s,e)
    if type(s.ctx.untrack)=='function' then pcall(s.ctx.untrack,e.handle,e.kind) end
  end
 end
+-- Entity blips are resource-owned. SetBlipCustomName is also the documented
+-- ownership check: another resource's recycled handle returns not_owned.
+local function cleanupBlip(s)
+ local h=s.blip;if not h then return true end
+ local ok,v=pcall(function()
+   local exists=DoesBlipExist(h)
+   if exists==false then return true end
+   if exists~=true or SetBlipCustomName(h,'QA entity blip')~=true then return false end
+   ClearBlip(h)
+   return DoesBlipExist(h)==false
+ end)
+ if ok and v==true then s.blip=nil;return true end
+ return false
+end
 local function cleanup(s)
- local ok=releaseClaim(s)
+ local ok=cleanupBlip(s)
+ if not releaseClaim(s) then ok=false end
  for i=#s.entities,1,-1 do
    local e=s.entities[i]
    untrack(s,e)
+   if e.contactActive and own(e) then
+    -- Stop contact stimulus on cancellation before deleting this owned prop.
+    local a=pcall(FreezeEntityPosition,e.handle,true);local b=pcall(SetEntityCollision,e.handle,false,false,false)
+    if not a or not b then ok=false end
+   end
    if not release(e) then ok=false end
    s.entities[i]=nil
  end
@@ -211,9 +234,18 @@ local function load(s,key,mode)
  if HasModelLoaded(key)~=true then return nil,'Model load timed out.' end
  if mode~='scene' then addmetrics(s,'Resident after',elapsed(GetGameTimer(),t),'ms') end
  if mode=='warm' then
-   local tt=GetGameTimer()
-   if HasModelLoaded(key)~=true then return nil,'Model no longer resident.' end
-   addmetrics(s,'Warm recheck',elapsed(GetGameTimer(),tt),'ms')
+   -- Keep any claim this case issued until the warm observations complete.
+   -- Separate the initial warm/cold status from eight actual later cache hits
+   -- across script ticks; never unload a model another owner had resident.
+   local total=0
+   addmetrics(s,'Warm prefill',loaded and 'already resident' or 'case requested')
+   for _=1,8 do
+     Wait(50);if not current(s) then return nil,'Cancelled' end
+     local tt=GetGameTimer()
+     if HasModelLoaded(key)~=true then return nil,'Warm residency lost during cache observations.' end
+     total=total+elapsed(GetGameTimer(),tt)
+   end
+   addmetrics(s,'Warm hits',8);addmetrics(s,'Warm lookup total',total,'ms')
  end
  return true
 end
@@ -236,9 +268,12 @@ local function createAt(s,spec,key,origin,offset)
    SetBlockingOfNonTemporaryEvents(h,true)
    SetEntityInvincible(h,true)
  end
- FreezeEntityPosition(h,true)
- -- The prop/ped is local QA only. Disable collisions on our newly confirmed fixture.
- SetEntityCollision(h,false,false,false)
+ -- Ordinary owned QA ped tasks use the game's default ground collision, as
+ -- client.lua's single-ped fixture does. Other appearance fixtures stay frozen.
+ if not (spec.kind=='ped' and spec.taskMotion==true) then
+  FreezeEntityPosition(h,true)
+  SetEntityCollision(h,false,false,false)
+ end
  return e,elapsed(GetGameTimer(),started)
 end
 local function origin()
@@ -710,8 +745,307 @@ local function runDynamicDrop(s,spec,k,bounds)
  end
  if active==s then active=nil end
 end
+-- Two independent, task-driven local NPCs. No relationship/global group change,
+-- no synthetic animation conversation; actual heading, movement and distinct IDs.
+local function runNPCGroup(s)
+ local required={'GetCurrentServerEndpoint','GetGameTimer','Wait','GetGamePool','PlayerPedId','IsPedInAnyVehicle','GetEntityCoords','GetGroundZFor_3dCoord',
+  'IsModelValid','IsModelAPed','HasModelLoaded','RequestModel','SetModelAsNoLongerNeeded','DoesEntityExist','GetEntityModel','NetworkGetEntityIsNetworked','NetworkGetNetworkIdFromEntity',
+  'IsEntityAPed','IsPedAPlayer','CreatePed','DeletePed','SetBlockingOfNonTemporaryEvents','SetEntityInvincible','TaskTurnPedToFaceCoord','GetEntityHeading',
+  'ClearPedTasks','TaskStandStill','TaskWalkAway','IsPedStopped','IsPedWalking','GetEntitySpeed','vector3'}
+ local ok,why=check(required);if not ok then fail(s,why);return end
+ local p,why=origin();if s.ctx.mode~='local-visual' or not p or not sceneScope(s,p) then fail(s,why or 'Private loopback NPC scene required');return end
+ local k=resolve(s,PED);if not k then fail(s,'Verified QA ped model unavailable');return end
+ local function clear(q)
+  local found,z=GetGroundZFor_3dCoord(q.x,q.y,q.z+1.5)
+  if found~=true or not finite(z) or math.abs(z-q.z)>1.3 then return false end
+  for _,v in ipairs({{'CPed',1.5},{'CVehicle',3},{'CObject',1}})do
+   local pool=GetGamePool(v[1]);if type(pool)~='table' or #pool>1024 then return false end
+   for _,h in ipairs(pool)do
+    if math.type(h)~='integer' or h<=0 then return false end
+    if DoesEntityExist(h)==true then
+     local ours=false
+     for _,e in ipairs(s.entities)do if e.handle==h and own(e) then ours=true;break end end
+     if not ours then
+      local pos=GetEntityCoords(h,false)
+      if not pos or not finite(pos.x) or not finite(pos.y) or not finite(pos.z) or nearVec(pos,q,v[2]) then return false end
+     end
+    end
+   end
+  end
+  return true
+ end
+ local offsets={{x=3.3,y=-1.5},{x=4.9,y=1.2}}
+ local start={{x=p.x+3.3,y=p.y-1.5,z=p.z},{x=p.x+4.9,y=p.y+1.2,z=p.z}}
+ local dx,dy=start[2].x-start[1].x,start[2].y-start[1].y;local len=math.sqrt(dx*dx+dy*dy)
+ local paths={{x=start[1].x-dx/len,y=start[1].y-dy/len,z=p.z},{x=start[2].x+dx/len,y=start[2].y+dy/len,z=p.z}}
+ for _,q in ipairs({start[1],start[2],paths[1],paths[2]})do if not clear(q) then fail(s,'NPC group start or dispersal scene not clear');return end end
+ local function block(why)if current(s) then fail(s,why) elseif active==s then cleanup(s);active=nil end end
+ report(s,'PREPARING','RUNNING','Preparing two distinct owned local NPCs in a clear private scene')
+ for i,v in ipairs(offsets)do
+  local loaded,why=load(s,k,'scene');if not loaded then block(why);return end
+  if not sceneScope(s,p) or not clear(start[i]) then block('NPC group scope changed during load');return end
+  local e,why=createAt(s,{kind='ped',model=PED.model,taskMotion=true},k,p,v);if not e then block(why);return end
+  if not releaseClaim(s) then block('NPC group model release unverified');return end
+ end
+ local a,b=s.entities[1],s.entities[2]
+ local function scope()
+  if not sceneScope(s,p) or a.handle==b.handle or not own(a) or not own(b) then return false end
+  for _,e in ipairs({a,b})do
+   if NetworkGetNetworkIdFromEntity(e.handle)~=0 then return false end
+   local at=GetEntityCoords(e.handle,false);if not nearVec(at,p,7) or not clear(at) then return false end
+  end
+  return not nearVec(GetEntityCoords(a.handle,false),GetEntityCoords(b.handle,false),1.5)
+ end
+ local function stand(e)
+  return scope() and ClearPedTasks(e.handle,false,false)~=false and TaskStandStill(e.handle,-1)~=false
+ end
+ local function still(e)
+  local speed=GetEntitySpeed(e.handle);return finite(speed) and speed<.15 and IsPedStopped(e.handle)==true
+ end
+ local function waitFor(pred,ms)
+  local at=GetGameTimer()
+  repeat if not scope() then return false end;if pred() then return true end;Wait(100) until elapsed(GetGameTimer(),at)>=ms
+  return false
+ end
+ if not stand(a) or not stand(b) or not waitFor(function()return still(a) and still(b)end,1300) then block('Two distinct stationary NPC readbacks not confirmed');return end
+ if type(s.ctx.track)=='function' then local yes,tracked=pcall(s.ctx.track,a.handle,'ped');if yes and tracked==true then s.tracked=a end end
+ local pa,pb=GetEntityCoords(a.handle,false),GetEntityCoords(b.handle,false)
+ local h1,h2=GetEntityHeading(a.handle),GetEntityHeading(b.handle)
+ if not finite(h1) or not finite(h2) then block('NPC heading readbacks missing');return end
+ local wantA=math.atan(-(pb.x-pa.x),pb.y-pa.y);local wantB=math.atan(-(pa.x-pb.x),pa.y-pb.y)
+ local function angle(x,y)if not finite(x) then return math.huge end;return math.abs((x-y+math.pi)%(2*math.pi)-math.pi)end
+ if angle(h1,wantA)<.25 and angle(h2,wantB)<.25 then block('NPCs already facing; no new orientation transition confirmed');return end
+ if not scope() or TaskTurnPedToFaceCoord(a.handle,vector3(pb.x,pb.y,pb.z),1800)==false or not scope() or TaskTurnPedToFaceCoord(b.handle,vector3(pa.x,pa.y,pa.z),1800)==false then block('Paired native turn request failed');return end
+ report(s,'PLAYBACK','RUNNING','Two distinct local task-driven NPCs orient to each other; no conversation or shared AI claim')
+ if not waitFor(function()
+  return nearVec(GetEntityCoords(a.handle,false),pa,.6) and nearVec(GetEntityCoords(b.handle,false),pb,.6) and angle(GetEntityHeading(a.handle),wantA)<.45 and angle(GetEntityHeading(b.handle),wantB)<.45
+ end,2000) then block('Both actual heading targets not observed');return end
+ if not stand(a) or not stand(b) or not waitFor(function()return still(a) and still(b)end,1200) then block('Pair did not settle before dispersal');return end
+ pa,pb=GetEntityCoords(a.handle,false),GetEntityCoords(b.handle,false)
+ for _,q in ipairs(paths)do if not clear(q) then block('NPC dispersal path changed');return end end
+ if not scope() or TaskWalkAway(a.handle,b.handle)==false or not scope() or TaskWalkAway(b.handle,a.handle)==false then block('Own NPC dispersal requests refused');return end
+ local function distance(v,w)return math.sqrt((v.x-w.x)^2+(v.y-w.y)^2+(v.z-w.z)^2)end
+ local d0=distance(pa,pb);local movedA,movedB,separated=false,false,false;local at=GetGameTimer()
+ repeat
+  if not scope() then block('NPC pair left bounded scene');return end
+  local qa,qb=GetEntityCoords(a.handle,false),GetEntityCoords(b.handle,false)
+  if not nearVec(qa,pa,1.3) or not nearVec(qb,pb,1.3) then break end
+  local sa,sb=GetEntitySpeed(a.handle),GetEntitySpeed(b.handle)
+  if not finite(sa) or not finite(sb) or sa>2.5 or sb>2.5 then block('Unexpected NPC speed');return end
+  movedA=movedA or (not nearVec(qa,pa,.15) and IsPedWalking(a.handle)==true and sa>.15)
+  movedB=movedB or (not nearVec(qb,pb,.15) and IsPedWalking(b.handle)==true and sb>.15)
+  separated=separated or distance(qa,qb)>d0+.25
+  if movedA and movedB and separated then break end
+  Wait(100)
+ until elapsed(GetGameTimer(),at)>=1000
+ if not scope() or not stand(a) or not stand(b) or not waitFor(function()return still(a) and still(b)end,1500) then block('NPC pair stop not observed');return end
+ if not movedA or not movedB or not separated then block('Both movement flags/displacement and growing separation not observed');return end
+ addmetrics(s,'Distinct local actors',2);addmetrics(s,'Heading targets confirmed',2);addmetrics(s,'Dispersal readbacks',2);addmetrics(s,'Separation increased','yes')
+ if cleanup(s) then addmetrics(s,'Owned cleanup','verified');report(s,'LOCAL_DONE','INCONCLUSIVE','Two separately tasked local NPCs faced each other and dispersed; distinct local handles and rest observed. No conversation, group AI or remote claim.')
+ else report(s,'BLOCKED','BLOCKED','Owned NPC group cleanup not fully verified.') end
+ if active==s then active=nil end
+end
+-- W6: two tiny own script props, actual pair contact and displacement/rotation.
+-- Unlike the collision-disabled dynamic probe this opts into temporary local
+-- collision, ONLY within a long-suite/private grant and checked empty scene.
+local function runPropContact(s,spec)
+ local required={'GetCurrentServerEndpoint','GetGameTimer','Wait','GetGamePool','PlayerPedId','IsPedInAnyVehicle','GetEntityCoords','GetGroundZFor_3dCoord','GetModelKey','IsModelValid','IsModelAPed','IsModelAnObject','GetModelDimensions',
+  'HasModelLoaded','RequestModel','SetModelAsNoLongerNeeded','DoesEntityExist','GetEntityModel','NetworkGetEntityIsNetworked','NetworkGetNetworkIdFromEntity','IsEntityAnObject','CreateObject','DeleteObject',
+  'FreezeEntityPosition','SetEntityCollision','GetEntityCollisionDisabled','SetEntityVelocity','GetEntitySpeed','GetEntityRotation','IsEntityAttached','IsEntityTouchingEntity','vector3'}
+ local ok,why=check(required);if not ok then fail(s,why);return end
+ if s.ctx.mode~='local-visual' or s.ctx.allowPropContact~=true or type(Citizen)~='table' or type(Citizen.PointerValueVector)~='function' then fail(s,'Real prop contact requires explicit private long-suite grant and verified model bounds');return end
+ local p,why=origin();if not p or not sceneScope(s,p) then fail(s,why or 'Private loopback contact scene required');return end
+ local k=resolve(s,spec)
+ local function tiny(key)
+  if not key then return nil end
+  local good,lo,hi=pcall(GetModelDimensions,key,Citizen.PointerValueVector(),Citizen.PointerValueVector())
+  if not good or not lo or not hi then return nil end
+  local size=0
+  for _,axis in ipairs({'x','y','z'})do
+   if not finite(lo[axis]) or not finite(hi[axis]) or hi[axis]-lo[axis]<.05 or hi[axis]-lo[axis]>.80 then return nil end
+   size=math.max(size,hi[axis]-lo[axis])
+  end
+  return size
+ end
+ local size=tiny(k)
+ if not size then fail(s,'Documented QA prop missing or too large for contact (all bounds <=0.80m); supply a verified small fixture model.');return end
+ local offsets={{x=4.2,y=.6},{x=4.2+size+.25,y=.6}}
+ local points={{x=p.x+offsets[1].x,y=p.y+.6,z=p.z},{x=p.x+offsets[2].x,y=p.y+.6,z=p.z},{x=p.x+offsets[2].x+.9,y=p.y+.6,z=p.z}}
+ local function clearScene()
+  if not sceneScope(s,p) then return false end
+  for _,q in ipairs(points)do
+   local yes,z=GetGroundZFor_3dCoord(q.x,q.y,q.z+1.5)
+   if yes~=true or not finite(z) or math.abs(z-q.z)>1.3 then return false end
+  end
+  for _,v in ipairs({{'CPed',3.0},{'CVehicle',4.0},{'CObject',2.25}})do
+   local pool=GetGamePool(v[1]);if type(pool)~='table' or #pool>512 then return false end
+   for _,h in ipairs(pool)do
+    if math.type(h)~='integer' or h<=0 then return false end
+    if DoesEntityExist(h)==true then
+     local ours=false;for _,e in ipairs(s.entities)do if e.handle==h and own(e) then ours=true;break end end
+     if not ours then
+      local at=GetEntityCoords(h,false)
+      if not at or not finite(at.x) or not finite(at.y) or not finite(at.z) then return false end
+      for _,q in ipairs(points)do if nearVec(q,at,v[2]) then return false end end
+     end
+    end
+   end
+  end
+  return true
+ end
+ if not clearScene() then fail(s,'Contact scene must be flat and clear of other local peds, vehicles and props');return end
+ local function block(why)if current(s) then fail(s,why) elseif active==s then cleanup(s);active=nil end end
+ report(s,'PREPARING','RUNNING','Creating two tiny private local props with collision disabled')
+ for _,v in ipairs(offsets)do
+  local loaded,why=load(s,k,'scene');if not loaded then block(why);return end
+  if not clearScene() then block('Contact scene changed during model load');return end
+  local e,why=createAt(s,{kind='prop',model=spec.model,dynamic=true},k,p,v);if not e then block(why);return end
+  if not releaseClaim(s) then block('Contact model release unverified');return end
+ end
+ local a,b=s.entities[1],s.entities[2]
+ local function scope(collider)
+  if not clearScene() or a.handle==b.handle then return false end
+  for i,e in ipairs({a,b})do
+   if not own(e) or NetworkGetNetworkIdFromEntity(e.handle)~=0 or IsEntityAttached(e.handle)~=false or GetEntityCollisionDisabled(e.handle)~=not collider then return false end
+   local q=GetEntityCoords(e.handle,false);local speed=GetEntitySpeed(e.handle)
+   if not nearVec(q,points[i],1.4) or not finite(speed) or speed>2.5 then return false end
+  end
+  return true
+ end
+ if not scope(false) then block('Contact local identity/collision-disabled preflight failed');return end
+ if type(s.ctx.track)=='function' then local good,tracked=pcall(s.ctx.track,b.handle,'prop');if good and tracked==true then s.tracked=b end end
+ for _,e in ipairs({a,b})do
+  if not clearScene() or not own(e) then block('Contact scene no longer safe');return end
+  e.contactActive=true
+  -- own vimp.cpp/trafficsync.h uses the exact typed enable flags true,true,false.
+  SetEntityCollision(e.handle,true,true,false);FreezeEntityPosition(e.handle,false)
+ end
+ local still=0;local t=GetGameTimer()
+ repeat
+  if not scope(true) then block('Contact scene changed during settling');return end
+  local touching=IsEntityTouchingEntity(a.handle,b.handle)
+  if touching~=false then block('Contact baseline already touching or unreadable');return end
+  if GetEntitySpeed(a.handle)<.08 and GetEntitySpeed(b.handle)<.08 then still=still+1 else still=0 end
+  if still>=3 then break end
+  Wait(50)
+ until elapsed(GetGameTimer(),t)>=700
+ if still<3 then block('Two stationary contact baselines not observed');return end
+ local baseline=GetEntityCoords(b.handle,false);local rot=GetEntityRotation(b.handle,2)
+ if not rot or not finite(rot.x) or not finite(rot.y) or not finite(rot.z) then block('Target rotation unavailable');return end
+ if not scope(true) then block('Contact scope expired before stimulus');return end
+ report(s,'PLAYBACK','RUNNING','Applying low-speed horizontal stimulus to one own prop; requiring actual pair touch and second prop change')
+ SetEntityVelocity(a.handle,vector3(.8,0,0))
+ local touch=false;local changed=false;local samples=0;t=GetGameTimer()
+ repeat
+  if not scope(true) then block('Contact safety bounds, clearance or identity changed');return end
+  local touching=IsEntityTouchingEntity(a.handle,b.handle)
+  if type(touching)~='boolean' then block('Pair contact readback unavailable');return end
+  local q,r=GetEntityCoords(b.handle,false),GetEntityRotation(b.handle,2)
+  if not r or not finite(r.x) or not finite(r.y) or not finite(r.z) then block('Target transform unavailable');return end
+  local moved=not nearVec(q,baseline,.05) or not sameAngle(r.x,rot.x) or not sameAngle(r.y,rot.y) or not sameAngle(r.z,rot.z)
+  -- Evidence must follow an observed touch; pre-contact target drift invalidates the baseline.
+  if not touch and not touching and moved then block('Second prop changed before observed contact');return end
+  touch=touch or touching
+  if touch and moved then changed=true end
+  samples=samples+1
+  if touch and changed then break end
+  Wait(25)
+ until elapsed(GetGameTimer(),t)>=800
+ -- Safely quench both before final clean-up; never leave collision enabled on error.
+ for _,e in ipairs({a,b})do
+  if own(e) then FreezeEntityPosition(e.handle,true);SetEntityCollision(e.handle,false,false,false) end
+ end
+ if not scope(false) then block('Contact shutdown readback or identity failed');return end
+ a.contactActive=false;b.contactActive=false
+ if not touch or not changed then block('Actual pair contact and target transform change after it were not both observed');return end
+ addmetrics(s,'Pair touch','observed');addmetrics(s,'Second prop changed','observed');addmetrics(s,'Motion samples',samples)
+ if cleanup(s) then addmetrics(s,'Owned cleanup','verified');report(s,'LOCAL_DONE','INCONCLUSIVE','Actual low-speed own-prop contact and second-prop displacement/rotation observed before freeze/cleanup; no deliberate map alteration, vehicle hit or remote sync claim.')
+ else report(s,'BLOCKED','BLOCKED','Contact own cleanup not confirmed') end
+ if active==s then active=nil end
+end
+
+-- The exact style/modifier and six-argument entity blip call are used in the
+-- project's own testdata/example/resources/playerblips/client.lua and
+-- client/blips.h. Unlike coordinate blips, never update its coords manually.
+local function runEntityBlip(s,spec,k)
+ local p,why=origin();if not p then fail(s,why);return end
+ local a=flatPoint(p,p.x+3,p.y);local b=flatPoint(p,p.x+5,p.y+1)
+ if not sceneScope(s,p) or not a or not b or not clearPoint(a,1.5) or not clearPoint(b,1.5) then fail(s,'Clear private entity-blip fixture scene unavailable');return end
+ local function prepare(at)
+   local e,why=createAt(s,spec,k,p,{x=at.x-p.x,y=at.y-p.y})
+   if not e then return nil,why end
+   if not own(e) or NetworkGetNetworkIdFromEntity(e.handle)~=0 then return nil,'Owned local ped identity unavailable' end
+   return e
+ end
+ local function safe(e)
+   return current(s) and sceneScope(s,p) and own(e)
+ end
+ local function matches(e,blip)
+   if not safe(e) or DoesBlipExist(blip)~=true or IsBlipAttachedToAnyEntity(blip)~=true then return false end
+   local coords=GetBlipCoords(blip);local at=GetEntityCoords(e.handle,false)
+   -- Attached icon height can be offset by the engine; compare actual XY
+   -- following, not an invented vertical offset or same handle on other peers.
+   return coords and at and finite(coords.x) and finite(coords.y) and finite(at.x) and finite(at.y)
+     and (coords.x-at.x)^2+(coords.y-at.y)^2<.16
+ end
+ local function observe(fn)
+   for i=1,30 do
+     if not current(s) then return false end
+     if fn() then return true end
+     if i<30 then Wait(50) end
+   end
+   return false
+ end
+ local function bind(e)
+   if not safe(e) then return nil,'Owned ped no longer scoped' end
+   local h=BlipAddForEntity(0x811F9939,e.handle,0xEA2BE367,0,vector3(0,0,0),true)
+   if math.type(h)~='integer' or h<=0 or h>2147483647 then return nil,'Entity blip creation refused' end
+   s.blip=h
+   if not current(s) then cleanupBlip(s);return nil,'Cancelled' end
+   if SetBlipCustomName(h,'QA entity blip')~=true then return nil,'Resource-owned blip naming/refusal check failed' end
+   if not observe(function()return matches(e,h)end) then return nil,'Entity blip initial attachment/coordinate readback unavailable' end
+   return h
+ end
+ local e,reason=prepare(a);if not e then if current(s) then fail(s,reason)end;return end
+ local h,why=bind(e);if not h then if current(s) then fail(s,why)end;return end
+ addmetrics(s,'Entity blip attached',1)
+ if type(s.ctx.track)=='function' then local ok,tracked=pcall(s.ctx.track,e.handle,e.kind);if ok and tracked==true then s.tracked=e end end
+ report(s,'PLAYBACK','RUNNING','Moving only the frozen local fixture ped and observing its attached blip without setting blip coordinates...')
+ local old=GetEntityCoords(e.handle,false)
+ if not safe(e) or not clearPoint(b,1.5,e.handle) then fail(s,'Destination occupied or scope lost');return end
+ SetEntityCoordsNoOffset(e.handle,vector3(b.x,b.y,b.z),false,false,false,-1.0)
+ local moved=observe(function()
+   local now=GetEntityCoords(e.handle,false)
+   return safe(e) and now and old and finite(now.x) and finite(now.y) and nearVec(now,b,.5)
+     and not nearVec(now,old,.8) and matches(e,h)
+ end)
+ if not moved then if current(s) then fail(s,'Entity moved but native blip did not show expected following readback')end;return end
+ addmetrics(s,'Blip followed translation','observed')
+ untrack(s,e)
+ if not release(e) then fail(s,'Own ped deletion failed');return end
+ s.entities={}
+ -- Observe automatic disappearance when it happens. The own production
+ -- playerblips resource explicitly removes a blip when its ped disappears;
+ -- if the engine keeps it, perform and independently verify our own cleanup.
+ local gone=observe(function()return DoesBlipExist(h)==false end)
+ if not current(s) then return end
+ addmetrics(s,'Blip after ped delete',gone and 'automatically absent' or 'explicit removal needed')
+ if not cleanupBlip(s) then fail(s,'Owned blip cleanup could not be verified');return end
+ local nextPed,err=prepare(a);if not nextPed then if current(s) then fail(s,err)end;return end
+ local nextBlip,err=bind(nextPed);if not nextBlip then if current(s) then fail(s,err)end;return end
+ addmetrics(s,'Recreated fixture blip',1)
+ if not cleanupBlip(s) then fail(s,'Recreated blip deletion unverified');return end
+ if not release(nextPed) then fail(s,'Recreated local ped deletion unverified');return end
+ s.entities={}
+ if not releaseClaim(s) then fail(s,'Model release call failed');return end
+ addmetrics(s,'Blip generations removed',2)
+ report(s,'LOCAL_DONE','INCONCLUSIVE','Two actual entity-blip generations: attachment, ped translation and coordinate following, old marker removed before recreating, new marker verified and deleted. Real map pixels and network stream-out not certified.')
+ if active==s then active=nil end
+end
 local function run(s)
  local mode,spec=s.route[1],s.route[2]
+ if mode=='npc-group' then runNPCGroup(s);return end
+ if mode=='prop-contact' then runPropContact(s,spec);return end
  if mode:match('^prop%-') then runPropMechanics(s,mode,spec);return end
  if mode:match('^scene%-') then
    local ok,why=check({'GetGameTimer','Wait','IsModelValid','IsModelAnObject','HasModelLoaded','RequestModel','SetModelAsNoLongerNeeded'})
@@ -721,10 +1055,13 @@ local function run(s)
  local required={'GetGameTimer','Wait','IsModelValid','IsModelAPed','HasModelLoaded','RequestModel','SetModelAsNoLongerNeeded'}
  if spec.kind=='prop' then required=names(required,'GetModelKey','IsModelAnObject') end
  if mode=='wrong-type' then required=names(required,'IsModelAnObject') end
- local entityMode=mode=='spawn' or mode=='delete' or mode=='batch' or mode=='model64' or mode=='inspect-prop' or mode=='presentation' or mode=='map-placement' or mode=='dynamic-drop'
+ local entityMode=mode=='spawn' or mode=='delete' or mode=='batch' or mode=='model64' or mode=='inspect-prop' or mode=='presentation' or mode=='map-placement' or mode=='dynamic-drop' or mode=='entity-blip'
  if mode=='model64' then required=names(required,'GetEntityModelNameHash') end
  if mode=='inspect-prop' then required=names(required,{'GetEntityCollisionDisabled','IsEntityStatic','IsEntityAttached','NetworkGetNetworkIdFromEntity'}) end
  if mode=='presentation' then required=names(required,{'SetEntityAlpha','ResetEntityAlpha','GetEntityCollisionDisabled','GetCurrentServerEndpoint'}) end
+ if mode=='entity-blip' then
+   required=names(required,{'GetCurrentServerEndpoint','GetGamePool','NetworkGetNetworkIdFromEntity','BlipAddForEntity','IsBlipAttachedToAnyEntity','DoesBlipExist','GetBlipCoords','SetBlipCustomName','ClearBlip','SetEntityCoordsNoOffset','vector3'})
+ end
  if mode=='map-placement' or mode=='dynamic-drop' then
    required=names(required,{'GetCurrentServerEndpoint','GetGamePool','NetworkGetNetworkIdFromEntity','GetEntityCollisionDisabled'})
  end
@@ -738,7 +1075,7 @@ local function run(s)
    else required=names(required,{'CreateObject','DeleteObject','IsEntityAnObject'}) end
  end
  local available,why=check(required);if not available then fail(s,why);return end
- if (mode=='batch' or mode=='presentation' or mode=='map-placement' or mode=='dynamic-drop') and s.ctx.mode~='local-visual' then fail(s,'This fixture requires the private loopback local-visual profile.');return end
+ if (mode=='batch' or mode=='presentation' or mode=='map-placement' or mode=='dynamic-drop' or mode=='entity-blip') and s.ctx.mode~='local-visual' then fail(s,'This fixture requires the private loopback local-visual profile.');return end
  if mode=='presentation' then
    local ep=GetCurrentServerEndpoint()
    if type(ep)~='string' or not (ep:match('^127%.0%.0%.1:%d+$') or ep:match('^%[::1%]:%d+$')) then fail(s,'Presentation fixture requires literal loopback endpoint.');return end
@@ -769,11 +1106,15 @@ local function run(s)
  report(s,'LOADING_MODEL','NOT_RUN','Requesting documented model (bounded timeout)...')
  local loaded,reason=load(s,k,mode)
  if not loaded then if current(s) then fail(s,reason) end; return end
+ if mode=='entity-blip' then runEntityBlip(s,spec,k);return end
  if mode=='map-placement' then runPlacement(s,spec,k);return end
  if mode=='dynamic-drop' then runDynamicDrop(s,spec,k,bounds);return end
  if not entityMode then
+   local madeClaim=s.claim~=nil
    if not releaseClaim(s) then fail(s,'Model release call failed.');return end
-   report(s,'LOCAL_DONE','INCONCLUSIVE','Local residency and request-release calls verified. No visual or network assertion.')
+   addmetrics(s,'Claim issued',madeClaim and 'yes' or 'no; initially resident')
+   addmetrics(s,'Own release call',madeClaim and 'accepted' or 'not needed')
+   report(s,'LOCAL_DONE','INCONCLUSIVE',madeClaim and 'Model residency observed and owned request/release calls accepted. No forced eviction, visual or network assertion.' or 'Already-resident model observed; no request or release performed against another owner. No visual or network assertion.')
    if active==s then active=nil end
    return
  end
@@ -973,3 +1314,127 @@ QAAppearanceAdapters['QA.CLIENT.APPEARANCE.BODY']={
    return true
  end
 }
+
+-- Finite NPC scenario operations using the existing owned local ped fixture.
+-- These are actual in-place engine scenario tasks from the project's existing
+-- trainer fixture list (same vetted hashes as locomotion_next.lua), not arbitrary
+-- clip playback or a claim of natural/remote AI synchronization.
+local npcScenarioNames={sit={0x889397D6,'ground seated'},phone={0x924F0761,'standing cellphone'},camera={0xF7356024,'cellphone camera'}}
+local function npcClearAt(c,q)
+ for _,entry in ipairs({{'CPed',1.35},{'CVehicle',3.0}})do
+  local pool=GetGamePool(entry[1]);if type(pool)~='table' or #pool>4096 then return false end
+  for _,h in ipairs(pool)do
+   if math.type(h)~='integer' or h<=0 then return false end
+   if h~=c.handle and DoesEntityExist(h)==true then
+    local at=GetEntityCoords(h,false)
+    if not at or not finite(at.x) or not finite(at.y) or not finite(at.z) or nearVec(at,q,entry[2]) then return false end
+   end
+  end
+ end
+ return true
+end
+local function npcScene(c)
+ if not owned(c) or c.mode~='local-visual' or NetworkGetEntityIsNetworked(c.handle)~=false or IsEntityAPed(c.handle)~=true or IsPedAPlayer(c.handle)~=false then return nil end
+ local ep=GetCurrentServerEndpoint();if type(ep)~='string' or not (ep:match('^127%.0%.0%.1:%d+$') or ep:match('^%[::1%]:%d+$')) then return nil end
+ local viewer=PlayerPedId();if viewer~=c.state.viewer or not nearVec(GetEntityCoords(viewer,false),c.state.viewerAt,1.0) then return nil end
+ local q=GetEntityCoords(c.handle,false);if not nearVec(q,c.state.viewerAt,7) or not nearVec(q,c.state.anchor,2.6) then return nil end
+ local ok,z=GetGroundZFor_3dCoord(q.x,q.y,q.z+1.5)
+ if ok~=true or not finite(z) or math.abs(z-q.z)>1.5 then return nil end
+ if not npcClearAt(c,q) then return nil end
+ return q
+end
+local function npcStand(c)
+ if not npcScene(c) then return false end
+ local a=ClearPedTasks(c.handle,false,false);if a==false then return false end
+ return TaskStandStill(c.handle,-1)~=false
+end
+local function npcStatus(c,item)
+ local any=IsPedUsingAnyScenario(c.handle,true);local exact=IsPedUsingScenarioHash(c.handle,item[1]);local speed=GetEntitySpeed(c.handle)
+ if type(any)~='boolean' or type(exact)~='boolean' or not finite(speed) or speed<0 then return nil end
+ return any,exact,speed
+end
+local function npcMetrics(s)
+ return {{label='Exact scenario starts',value=s.starts},{label='Observed exits',value=s.exits},
+  {label='Scenario stages',value=#s.items},{label='Native walk observed',value=s.walked and 'yes' or (s.walk and 'not observed' or 'not requested')}}
+end
+local function npcStart(c)
+ local s=c.state;local item=s.items[s.index]
+ if not npcScene(c) then return false,'NPC private scope or ownership unavailable' end
+ if TaskStartScenarioInPlaceHash(c.handle,item[1],-1,true,0,0.0,false)==false then return false,'Scenario request rejected' end
+ s.phase='start';s.at=c.now()
+ return true,'Requested exact engine scenario: '..item[2],npcMetrics(s)
+end
+local function npcScenarioAction(c,items,walk)
+ if not owned(c) or c.mode~='local-visual' or type(c.state)~='table' then return false,'Private own NPC fixture required' end
+ local s=c.state;s.viewer=PlayerPedId();s.viewerAt=GetEntityCoords(s.viewer,false);s.anchor=GetEntityCoords(c.handle,false)
+ if not nearVec(s.anchor,s.viewerAt,5.5) or nearVec(s.anchor,s.viewerAt,1.5) or not npcScene(c) then return false,'Clear private scene required' end
+ s.items=items;s.index=1;s.starts=0;s.exits=0;s.walk=walk;s.walked=false
+ if IsPedUsingAnyScenario(c.handle,true)~=false then return false,'NPC already in a scenario' end
+ if not npcStand(c) then return false,'Initial stand request rejected' end
+ s.phase='initial';s.at=c.now();return true,'Observed initial standing state required',npcMetrics(s)
+end
+local function npcScenarioTick(c)
+ local s=c.state;local q=npcScene(c);if not q then return false,'NPC scene scope or ownership changed',npcMetrics(s) end
+ local now=c.now();local dt=elapsed(now,s.at);local item=s.items[s.index]
+ local any,exact,speed=npcStatus(c,item);if any==nil then return false,'NPC scenario readbacks unavailable',npcMetrics(s) end
+ if s.phase=='initial' then
+  if not any and not exact and speed<.15 and IsPedStopped(c.handle)==true and dt>=300 then return npcStart(c) end
+  if dt>=1500 then return false,'Initial standing readback missing',npcMetrics(s) end
+ elseif s.phase=='start' then
+  if any and exact then s.phase='hold';s.at=now;s.starts=s.starts+1;return true,'Actual requested scenario active: '..item[2],npcMetrics(s) end
+  if any or exact or dt>=4500 then return false,'Expected native scenario did not start',npcMetrics(s) end
+ elseif s.phase=='hold' then
+  if not any or not exact then return false,'Requested scenario ended unexpectedly',npcMetrics(s) end
+  if dt>=900 then if not npcStand(c) then return false,'Scenario clear rejected',npcMetrics(s) end;s.phase='exit';s.at=now end
+ elseif s.phase=='exit' then
+  if not any and not exact and speed<.15 and IsPedStopped(c.handle)==true then
+   s.exits=s.exits+1;s.phase='rest';s.at=now;return true,'Actual scenario stop and stand witnessed',npcMetrics(s)
+  end
+  if dt>=2200 then return false,'Scenario clear not confirmed',npcMetrics(s) end
+ elseif s.phase=='rest' then
+  if any or exact or IsPedStopped(c.handle)~=true then return false,'Previous native scenario restarted or stand was lost',npcMetrics(s) end
+  if dt>=450 then
+   if s.index<#s.items then s.index=s.index+1;return npcStart(c) end
+   if s.walk then
+    -- Existing own locomotion fixture's exact TaskWalkAway(ped, entity) ABI.
+    -- Inspect two forward ground points away from the stationary viewer first.
+    local dx,dy=q.x-s.viewerAt.x,q.y-s.viewerAt.y;local d=math.sqrt(dx*dx+dy*dy)
+    if d<1.5 then return false,'Unsafe walk direction',npcMetrics(s) end
+    for _,step in ipairs({.6,1.2})do
+     local x,y=q.x+dx/d*step,q.y+dy/d*step;local good,z=GetGroundZFor_3dCoord(x,y,q.z+1.5)
+     if good~=true or not finite(z) or math.abs(z-q.z)>1.2 or not npcClearAt(c,{x=x,y=y,z=z}) then return false,'NPC walk path unavailable',npcMetrics(s) end
+    end
+    s.walkStart=q
+    if TaskWalkAway(c.handle,s.viewer)==false then return false,'Native NPC walk request rejected',npcMetrics(s) end
+    s.phase='walk';s.at=now;return true,'Walking away after actual scenario exit',npcMetrics(s)
+   end
+   return true,'Exact scenario transitions witnessed on one owned NPC; no visual/network certification.',npcMetrics(s),true
+  end
+ elseif s.phase=='walk' then
+  if any or exact then return false,'Old scenario replayed during NPC walk',npcMetrics(s) end
+  s.walked=s.walked or (not nearVec(q,s.walkStart,.15) and IsPedWalking(c.handle)==true and speed>.15)
+  if dt>=1200 or not nearVec(q,s.walkStart,.85) then
+   if not npcStand(c) then return false,'NPC walk stop rejected',npcMetrics(s) end
+   s.phase='walk-stop';s.at=now
+  end
+ elseif s.phase=='walk-stop' then
+  if dt>=350 and not any and not exact and IsPedStopped(c.handle)==true and speed<.15 then
+   if not s.walked then return false,'NPC gait and movement were not observed',npcMetrics(s) end
+   return true,'Standing, seated exact scenario, exit, actual walk and rest witnessed; owner transfer/rejoin untested.',npcMetrics(s),true
+  end
+  if dt>=1500 then return false,'NPC walk stop not observed',npcMetrics(s) end
+ else return false,'Invalid NPC scenario phase',npcMetrics(s) end
+ return true,nil,npcMetrics(s)
+end
+local function npcScenarioAdapter(id,itemIds,walk,description)
+ local items={} for _,id in ipairs(itemIds)do items[#items+1]=npcScenarioNames[id] end
+ local required={'PlayerPedId','GetCurrentServerEndpoint','NetworkGetEntityIsNetworked','IsEntityAPed','IsPedAPlayer','GetEntityCoords','GetGroundZFor_3dCoord','GetGamePool','DoesEntityExist',
+  'ClearPedTasks','TaskStandStill','TaskStartScenarioInPlaceHash','IsPedUsingAnyScenario','IsPedUsingScenarioHash','IsPedStopped','GetEntitySpeed'}
+ if walk then required=names(required,{'TaskWalkAway','IsPedWalking'})end
+ QAAppearanceAdapters[id]={required=required,description=description,coverage='partial',privateOnly=true,sequence=true,tickMs=100,
+  action=function(c)return npcScenarioAction(c,items,walk)end,tick=npcScenarioTick}
+end
+npcScenarioAdapter('N4',{'sit','phone'},false,'Finite owned NPC ground seated and standing cellphone scenarios; exact start/stop flags only.')
+npcScenarioAdapter('QA.EXTRA.NPC.SCENARIO',{'sit'},true,'Finite owned NPC stand/seated/exit/walk/rest with exact native readbacks and bounded path.')
+npcScenarioAdapter('QA.EXTRA.GESTURE.NATURAL',{'sit'},false,'Actual engine seated scenario and natural task exit; no arbitrary animation clip or point/bench claim.')
+npcScenarioAdapter('QA.EXTRA.ACTION.DEVICE',{'phone','camera'},false,'Actual engine phone and cellphone-camera scenario flags and exits; device prop, audio, light and network not certified.')

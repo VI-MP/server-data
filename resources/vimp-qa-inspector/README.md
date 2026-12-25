@@ -58,10 +58,10 @@ python host/qa_host_runner.py list
 python host/qa_host_runner.py run F2 --out evidence/f2 --server-bin /path/to/vimp-server --bot-bin /path/to/vimp-bot
 python host/qa_host_runner.py run-all --out evidence/headless --repo /path/to/VI-MP --server-bin /path/to/vimp-server --bot-bin /path/to/vimp-bot
 ```
-`run-all` runs all 152 registered headless recipes serially, snapshots a summary
+`run-all` runs all 170 registered headless recipes serially, snapshots a summary
 after each case, and can resume in a new output directory using `--start-at`.
 It starts only owned disposable IPv4 loopback servers, never a public server.
-Use `--kind bot_socket`, `--kind sim_tests` or `--kind real_fixture` to restrict the run.
+Use `--kind bot_socket`, `--kind sim_tests`, `--kind real_fixture` or `--kind bot_scenario` to restrict the run.
 The game client is not opened by the host runner. Headless PASS is not visual PASS.
 
 ## Acceptance and outstanding work
@@ -95,3 +95,16 @@ non-zero exit code until every catalog case has a complete declared automatic
 route. Manual guides never count as automatic routes. This is an inventory gate,
 not a substitute for measured live actor/observer evidence; both must be checked
 before promoting the draft.
+
+### Consenting remote actor observations
+
+The optional `vimp-qa` observer now measures F1/F2/F3/F5/F7/F8/F9/F10 and the
+corresponding locomotion/turn/vertical/stance visual subsets. Bind a consenting
+actor using the existing console grant/bind procedure. It samples position,
+heading and speed every 50 ms during the 6-second observation; specific cases
+also collect engine gait, duck, jump, airborne, falling, climb or ragdoll/get-up
+flags. The receiver-side report includes gaps, large steps, stall duration or
+speed disagreement where relevant. A disconnected/changed actor is aborted,
+missing readback capability blocks the measurement. The actor is never moved
+or controlled by the observer. A measured stimulus is not visual certification
+and the observer cannot infer an unseen source player's actual animation.

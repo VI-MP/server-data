@@ -10,7 +10,7 @@ local function fixture(overrides)
     e.GetGameTimer=function()return f.now end
     e.Wait=function(ms)
         f.now=f.now+ms
-        for _,obj in pairs(f.entities)do if obj.drivePending then obj.speed=0;obj.drivePending=nil end;if obj.tuningPending then obj.tuningItem=obj.tuningPending;obj.tuningPending=nil end end
+        for _,obj in pairs(f.entities)do if obj.ambient and obj.kind=='vehicle' and obj.speed and obj.speed>0 then obj.at.x=obj.at.x+obj.speed*ms/1000 end;if obj.ambient and obj.light and f.now>700 then obj.light=false;obj.speed=2 end;if obj.drivePending then obj.speed=0;obj.drivePending=nil end;if obj.tuningPending then obj.tuningItem=obj.tuningPending;obj.tuningPending=nil end end
         if f.waitHook then f.waitHook(ms)end
         coroutine.yield()
     end
@@ -24,6 +24,8 @@ local function fixture(overrides)
     e.IsPedAPlayer=function(h)return E(h).player==true end
     e.GetEntityModel=function(h)return E(h).key end
     e.NetworkGetEntityIsNetworked=function(h)return E(h).net==true end
+    e.IsEntityAMissionEntity=function(h)return E(h).mission==true end
+    e.IsVehicleStoppedAtTrafficLights=function(h)return E(h).light==true end
     e.IsPedInAnyVehicle=function()return false end
     e.GetGamePool=function(pool)
         local kind=({CPed='ped',CVehicle='vehicle',CObject='object'})[pool]
@@ -42,7 +44,7 @@ local function fixture(overrides)
         if f.spawnHook then f.spawnHook(h,kind)end
         return h
     end
-    e.CreateVehicle=function(k,x,y,z,heading,plate)local h=spawn(k,x,y,z,'vehicle');local x=E(h);x.plate=plate;x.lock=1;x.body=1;x.engine=1;x.engineRunning=false;x.dirt=0;x.roof=0;x.gear=0;x.siren=false;x.sirenAudio=false;x.alarm=false;x.door={};x.broken={};x.tyre={};x.window={};x.tuningItem=11;return h end
+    e.CreateVehicle=function(k,x,y,z,heading,plate)local h=spawn(k,x,y,z,'vehicle');local x=E(h);x.plate=plate;x.lock=1;x.body=1;x.engine=1;x.engineRunning=false;x.dirt=0;x.roof=0;x.gear=0;x.siren=false;x.sirenAudio=false;x.alarm=false;x.door={};x.broken={};x.tyre={};x.window={};x.tuningItem=11;x.fuelCapacity=60;x.fuelLevel=18;return h end
     e.CreatePed=function(t,k,x,y,z,heading,net,host)assert(net==false and host==false);return spawn(k,x,y,z,'ped')end
     e.DeleteVehicle=function(h)assert(not E(h).net and not E(h).driver and not E(h).passengers);f.deleted[#f.deleted+1]=h;f.entities[h]=nil end
     e.DeletePed=function(h)assert(h~=1 and not E(h).player and not E(h).net);f.deleted[#f.deleted+1]=h;for _,v in pairs(f.entities)do if v.driver==h then v.driver=nil end;if v.passenger==h then v.passenger=nil end end;f.entities[h]=nil end
@@ -117,6 +119,10 @@ local function fixture(overrides)
     e.IsVehicleAlarmActivated=function(h)return E(h).alarm end
     e.SetVehicleDirtLevel=function(h,w)assert(w==0 or w==0.85);mech(h).dirt=w;record('dirt-'..w)end
     e.GetVehicleDirtLevel=function(h)return E(h).dirt end
+    e.GetVehicleFuelState=function(h)local x=E(h);return {capacity=x.fuelCapacity,level=x.fuelLevel,fraction=x.fuelLevel/x.fuelCapacity}end
+    e.GetVehicleFuelLevel=function(h)return E(h).fuelLevel end
+    e.SetVehicleFuelLevel=function(h,w)local x=mech(h);if w<0 or w>x.fuelCapacity then return false end;x.fuelLevel=w;record('fuel-litres-'..w);return true end
+    e.SetVehicleFuelFraction=function(h,w)local x=mech(h);if w<0 or w>1 then return false end;x.fuelLevel=w*x.fuelCapacity;record('fuel-fraction-'..w);return true end
     e.ControlLandingGear=function(h,order)assert(order==0 or order==3);mech(h).gear=order;record('gear-'..order)end
     e.GetLandingGearState=function(h)return E(h).gear end
     e.Citizen={PointerValueEntity=function()return 'entity-pointer' end}
@@ -162,6 +168,11 @@ local function fixture(overrides)
     f.ctx=ctx;f.e=e
     function f.start(id)
         f.case=id
+        if id=='T1' or id=='T2' or id=='T5' then
+            f.entities[6]={kind='vehicle',key=0x123456789ABA0012,at={x=10,y=0,z=10},ambient=true,speed=id=='T1' and 2 or 0,light=id=='T5',driver=id=='T2' and nil or 7}
+            if id=='T2' then f.entities[6].driver=nil else f.entities[7]={kind='ped',key=0x09F52475B7518AE5,at={x=10,y=0,z=10},ambient=true,veh=6}end
+            if f.trafficHook then f.trafficHook()end
+        end
         f.thread=coroutine.create(function()f.result,f.why=QAVehicleAdapters.run(id,ctx)end)
         return f
     end
@@ -182,10 +193,11 @@ for id,meta in pairs(QAVehicleAdapters.byId)do
     local t=fixture().start(id).tick(35)
     local last=t.reports[#t.reports]
     if not(last and last.status=='INCONCLUSIVE')then print(id,t.result,t.why,last and last.msg)end
-    check(last and last.status=='INCONCLUSIVE' and last.stage=='PLAYBACK',id..' real preparation entry point')
+    check(last and last.status=='INCONCLUSIVE' and (last.stage=='PLAYBACK' or (meta.adapter=='traffic' and last.stage=='READBACK')),id..' real preparation entry point')
     check(t.track and t.entities[t.track],id..' tracks real existing target')
     t.stop()
-    check(next(t.markers)==nil and next(t.blips)==nil and next(t.entities)==1 and next(t.entities,1)==nil,id..' cleans only fixtures')
+    if meta.adapter=='traffic' then check(#t.created==0 and #t.deleted==0 and t.entities[6]~=nil,id..' read-only never mutates ambient traffic')
+    else check(next(t.markers)==nil and next(t.blips)==nil and next(t.entities)==1 and next(t.entities,1)==nil,id..' cleans only fixtures')end
 end
 local denied=fixture();denied.ctx.mode='public-observer';denied.start('V10').tick()
 check(denied.result==false and #denied.created==0,'public blocked before native')
@@ -326,4 +338,28 @@ local towCancel=fixture().start('V13').tick(1)
 check(towCancel.entities[towCancel.created[1]].tow==towCancel.created[2],'hitch active at cancellation');towCancel.stop()
 check(#towCancel.deleted==2 and table.concat(towCancel.logs,','):find('unhitch'),'cancel releases exact hitch before own entity cleanup')
 print('wave2 vehicle scenarios: '..(count-countBefore)..' additional action/negative assertions')
+local wave3Before=count
+local fuel=fixture().start('D18').tick(35)
+local fv=values(fuel);check(fv['Quarter tank litres']==15 and fv['Three-quarter tank litres']==45 and fv['Restored litres']==18 and fv['Tank capacity']==60,'D18 exact litres, fraction, and restoration')
+check(fv['Invalid ranges']=='rejected unchanged','D18 invalid range no mutation');fuel.stop()
+local fuelBad=fixture(function(f,e)e.SetVehicleFuelFraction=function()return true end end).start('D18').tick(80)
+check(fuelBad.result==false and fuelBad.why:find('not observed'),'setter acceptance without fuel state transition not counted')
+local inconsistent=fixture(function(f,e)e.GetVehicleFuelLevel=function()return 999 end end).start('D18').tick(6)
+check(inconsistent.result==false and inconsistent.why:find('inconsistent'),'independent fuel readback inconsistency blocks')
+local rejectedInvalid=fixture(function(f,e)local original=e.SetVehicleFuelLevel;e.SetVehicleFuelLevel=function(h,w)if w<0 then return true end;return original(h,w)end end).start('D18').tick(10)
+check(rejectedInvalid.result==false and rejectedInvalid.why:find('Invalid fuel range'),'invalid range wrongly accepted blocks')
+local t1=fixture().start('T1').tick(30);check(values(t1)['Maximum displacement']>=1 and #t1.created==0 and #t1.deleted==0,'T1 actual observed local movement')
+local t2=fixture().start('T2').tick(30);check(values(t2)['Empty stationary residency']=='observed','T2 stationary empty vehicle sampled')
+local t5=fixture().start('T5').tick(40);check(values(t5)['Traffic light stop/release']=='observed','T5 exact stopped-at-light to moving observation')
+local sharedTraffic=fixture(function(f,e)f.trafficHook=function()f.entities[6].net=true end end).start('T1').tick(20)
+check(sharedTraffic.result==false and #sharedTraffic.created==0 and #sharedTraffic.deleted==0,'shared traffic not misclassified or changed')
+local playerTraffic=fixture(function(f,e)f.trafficHook=function()f.entities[7].player=true end end).start('T1').tick(20)
+check(playerTraffic.result==false and #playerTraffic.deleted==0,'player driver excluded from ambient readback')
+local missionTraffic=fixture(function(f,e)f.trafficHook=function()f.entities[6].mission=true end end).start('T2').tick(20)
+check(missionTraffic.result==false and #missionTraffic.deleted==0,'script mission vehicle excluded')
+local changedTraffic=fixture(function(f,e)f.waitHook=function()f.entities[6].key=0x22 end end).start('T1').tick(10)
+check(changedTraffic.result==false and changedTraffic.why:find('identity'),'traffic handle identity changed blocks continuity')
+local falseLight=fixture(function(f,e)f.waitHook=function()f.entities[6].light=true;f.entities[6].speed=0 end end).start('T5').tick(80)
+check(falseLight.result==false and falseLight.why:find('not observed'),'traffic light getter stuck true does not count')
+print('wave3 A fuel/traffic tests: '..(count-wave3Before)..' additional action/negative assertions')
 print('vehicle_spec: '..count..' checks passed')

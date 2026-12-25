@@ -399,6 +399,46 @@ registerScenario('VIS.ANIM.STANCE',{'sit','prone'},2200,true,'Ground posture alt
 registerScenario('VIS.ANIM.FULL_BODY',{'cheer'},2200,true,'Repeat whole-body scenario start/hold/clear; not clip phase or natural final-frame proof.')
 registerScenario('VIS.ANIM.BLEND',{'arms','cheer','arms'},1250,true,'A→exit→B→exit→A task transitions; inspect blend visually, not numerical blend weights.')
 registerScenario('VIS.ANIM.INTERRUPT',{'cheer','sit'},800,false,'Observe first scenario, interrupt early, confirm old task cleared, start second distinct scenario, clear; network/resource-stop variants pending.')
+-- The same audited scenario IDs form a deliberately tiny private catalog.
+-- Select three real categories for an actually verified human rig: posture,
+-- gesture and a compatible device scenario. Do not enumerate/execute unknown
+-- IDs, invoke an external trainer, or assert compatibility from a name alone.
+local function catalogMetrics(s)
+    local out={m('Fixture rig',s.catalogRig or 'unread'),m('Known categories',3)}
+    for _,row in ipairs(s.catalogRows or {}) do
+        out[#out+1]=m(row.category,row.item.name..': '..(row.stopped and 'start+exit observed' or row.started and 'started' or 'not observed'))
+    end
+    return out
+end
+A['QA.EXT.VISE.SCENARIO.CATALOG']={required=req(scenarioReq,'IsPedHuman','IsPedMale'),description='Bounded compatible native scenario catalog: posture, gesture and device lifecycle on verified human rig.',coverage='partial',sequence=true,privateOnly=true,
+    action=function(c)
+        if c.mode~='local-visual' or not own(c) then return false,'Scenario catalog requires private loopback owned fixture' end
+        local human,male=read(c,'IsPedHuman'),read(c,'IsPedMale')
+        if human~=true or type(male)~='boolean' then return false,'Confirmed human rig and sex readback required; incompatible rig not changed' end
+        local device=male and scenarios.binocular or scenarios.phone
+        local items={scenarios.sit,scenarios.arms,device}
+        local ok,why=scenarioAction(c,items,750,false)
+        if not ok then return false,why end
+        local s=c.state;s.catalogRig=male and 'human male' or 'human female'
+        s.catalogRows={{category='Posture',item=items[1]},{category='Gesture',item=items[2]},{category='Device',item=items[3]}}
+        return true,'Rig verified; executing three allowlisted native scenario categories and confirming each exit.',catalogMetrics(s)
+    end,
+    tick=function(c)
+        local s=c.state;local i=s.i;local starts,stops=s.starts,s.stops
+        local male=read(c,'IsPedMale')
+        if read(c,'IsPedHuman')~=true or type(male)~='boolean' or (male~=(s.catalogRig=='human male')) then return false,'Fixture rig changed during catalog',catalogMetrics(s) end
+        local ok,why=scenarioTick(c)
+        local row=s.catalogRows[i]
+        if s.starts>starts then row.started=true end
+        if s.stops>stops then row.stopped=true end
+        if not ok then return false,why,catalogMetrics(s) end
+        if s.phase=='done' then
+            for _,e in ipairs(s.catalogRows) do if not e.started or not e.stopped then return false,'Catalog scenario start/exit missing',catalogMetrics(s),true end end
+            return true,'Three verified rig-appropriate scenario categories started and exited. Catalog sample only; unsupported IDs, animation quality and network replicas untested.',catalogMetrics(s),true
+        end
+        return true,why,catalogMetrics(s),false
+    end}
+
 -- Existing local primitives are reused as actual stimuli with case-specific honest scope,
 -- not as arbitrary substitutes. Their readbacks already sample locomotion, root heading and height.
 local function reuse(id,base,description)

@@ -115,3 +115,21 @@ for _,id in ipairs({'F6','L7','L9','L10','QA.EXTRA.MOVE.POSTURES','VIS.ANIM.STAR
     check(A[id].privateSequence and A[id].privateSequence.sequence==true,'finite route '..id)
 end
 print(('finite out/back, injury and native-scenario tests: %d PASS; mocks only'):format(count))
+local Catalog=A['QA.EXT.VISE.SCENARIO.CATALOG'];local humanFlag,maleFlag=true,true
+function IsPedHuman(h)assert(h==actor);return humanFlag end
+function IsPedMale(h)assert(h==actor);return maleFlag end
+local prior=count
+reset();c=ctx();check(Catalog.action(c) and c.state.catalogRig=='human male','catalog reads actual human/male rig')
+for i,hash in ipairs({0x889397D6,0x03F4C5C7,0x9DFF1839})do
+    check(currentScenario==hash,'exact compatible category task '..i)
+    local ok,_,_,done=tick(Catalog,c,100);check(ok and not done and c.state.catalogRows[i].started,'actual scenario start only')
+    tick(Catalog,c,850);tick(Catalog,c,100)
+    ok,_,_,done=tick(Catalog,c,550)
+    check(ok and c.state.catalogRows[i].stopped and (done==(i==3)),'each category exits before completion')
+end
+reset();maleFlag=false;c=ctx();check(Catalog.action(c) and c.state.catalogRows[3].item.hash==0x924F0761,'female rig gets known compatible phone instead of male-only binoculars')
+reset();humanFlag=false;c=ctx();check(not Catalog.action(c) and #calls==0,'unknown/incompatible rig blocked without task')
+reset();humanFlag=true;maleFlag=true;c=ctx();Catalog.action(c);maleFlag=false;local n=#calls
+check(not tick(Catalog,c,100) and #calls==n,'rig change cancels before mutation')
+reset();maleFlag=true;check(not Catalog.action(ctx('public-observer')) and #calls==0,'catalog private only')
+print(('native scenario catalog checks: %d PASS; mocks only'):format(count-prior))

@@ -120,7 +120,7 @@ class RealRunnerFixture(unittest.TestCase):
             self.assertNotIn("QA_TEST_SECRET_123",R.child_env()); self.assertEqual(R.child_env()["CARGO_NET_OFFLINE"],"true")
         finally:del os.environ["QA_TEST_SECRET_123"]
     def test_catalog(self):
-        self.assertEqual(len(R.CASES),152)
+        self.assertEqual(len(R.CASES),170)
         self.assertEqual(len([x for x in R.CASES if x.startswith("NET-X")]),20)
         self.assertEqual(R.CASES["R6"]["mode"],"sim_tests")
         self.assertEqual(R.CASES["C2"]["checks"],["shoot"])

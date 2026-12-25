@@ -35,7 +35,7 @@ function A:registry()
     if not m or type(m.cases)~='table' then return nil end
     local out={};local count=0
     for id,c in pairs(m.cases) do
-        if type(id)~='string' or not self.env.catalog[id] or type(c)~='table' or (c.mode~='bot_socket' and c.mode~='sim_tests' and c.mode~='real_fixture') then return nil end
+        if type(id)~='string' or not self.env.catalog[id] or type(c)~='table' or (c.mode~='bot_socket' and c.mode~='sim_tests' and c.mode~='real_fixture' and c.mode~='bot_scenario') then return nil end
         count=count+1;if count>1000 then return nil end
         out[id]=c.mode
     end
@@ -81,7 +81,7 @@ function A:start(id,case,rev,tag)
     end
     if not nonce then self:notify(j,'BLOCKED');return false end
     j.nonce=nonce;j.session=session;j.path=base..'requests/'..nonce;j.report=base..'reports/'..nonce..'.json'
-    j.limit=m[case]=='bot_socket' and 185000 or m[case]=='real_fixture' and 240000 or 930000
+    j.limit=(m[case]=='bot_socket' or m[case]=='bot_scenario') and 185000 or m[case]=='real_fixture' and 240000 or 930000
     local ok,raw=pcall(self.env.encode,{caseId=case,nonce=nonce,session=session})
     -- A ready marker is written LAST; the host will never consume an incomplete request document.
     if not ok or type(raw)~='string' or #raw>512 or not self:write(j.path..'.json',raw) or

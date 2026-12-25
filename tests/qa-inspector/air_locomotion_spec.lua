@@ -128,3 +128,22 @@ local ok,why=tick(J,c,2500);check(ok and mode=='stand' and why:find('unobserved'
 tick(J,c,350);tick(J,c,50);tick(J,c,100);check(mode=='run' and not c.state.observations.standing.credible,'separate running stimulus attempted without fake standing result')
 for _,a in ipairs({J,D,K,C})do reset();check(not a.action(ctx('public-observer')) and #calls==0,'private only');check(a.sequence==true and a.tickMs and a.tickMs>=50,'finite fast readback declaration') end
 print(('air/knockout/climb finite recipe tests: %d PASS; native mocks only'):format(count))
+local Cycle=QAPlaybackAdapters['QA.EXTRA.RAGDOLL.CYCLE']
+local before=count
+reset();c=ctx();check(Cycle.action(c) and mode=='stand','ordered cycle requires grounded local actor')
+tick(Cycle,c,350);tick(Cycle,c,100);check(mode=='knockout' and c.state.cycleStand,'standing snapshot before exact knockout task')
+flags.rag=true;flags.air=true;flags.stopped=false;tick(Cycle,c,350)
+check(c.state.cycleDown and not c.state.cycleGrounded,'airborne ragdoll cannot count grounded contact')
+tick(Cycle,c,650);check(mode=='knockout','no recovery mutation before grounded-down')
+flags.air=false;tick(Cycle,c,100);check(c.state.cycleGrounded and mode=='clear','confirmed grounded-down before own task release')
+flags.rag=false;flags.getup=true;tick(Cycle,c,450)
+flags.getup=false;flags.stopped=true;local ok,why,_,done=tick(Cycle,c,450)
+check(ok and done and c.state.cycleDown<=c.state.cycleGrounded and c.state.cycleGrounded<=c.state.cycleUp and c.state.cycleUp<=c.state.cycleRest and why:find('Contact geometry'),'ordered observation only, no contact mesh claim')
+reset();c=ctx();Cycle.action(c);tick(Cycle,c,350);tick(Cycle,c,100)
+flags.rag=true;flags.air=true;flags.getup=true;flags.stopped=false;local n=#calls
+check(not tick(Cycle,c,350) and #calls==n,'early get-up blocks without native mutation')
+reset();c=ctx();Cycle.action(c);tick(Cycle,c,350);tick(Cycle,c,100)
+flags.rag=true;flags.air=true;flags.stopped=false;tick(Cycle,c,350);n=#calls
+check(not tick(Cycle,c,1500) and #calls==n,'never force recovery when grounded flag missing')
+reset();flags.air=true;c=ctx();check(not Cycle.action(c) and #calls==0,'no airborne initial fixture')
+print(('ordered ragdoll cycle checks: %d PASS; mocks only'):format(count-before))

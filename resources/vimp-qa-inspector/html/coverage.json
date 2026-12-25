@@ -13,6 +13,11 @@
   ],
   "F2": [
     {
+      "mode": "lab",
+      "runner": "vimp-qa remote observer motion",
+      "partial": true
+    },
+    {
       "mode": "local",
       "runner": "inspector local fixture",
       "partial": true
@@ -143,6 +148,11 @@
   ],
   "F9": [
     {
+      "mode": "lab",
+      "runner": "vimp-qa remote observer motion",
+      "partial": true
+    },
+    {
       "mode": "local",
       "runner": "inspector local fixture",
       "partial": true
@@ -159,6 +169,11 @@
     }
   ],
   "F7": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa remote observer motion",
+      "partial": true
+    },
     {
       "mode": "local",
       "runner": "inspector local fixture",
@@ -223,6 +238,11 @@
   ],
   "F1": [
     {
+      "mode": "lab",
+      "runner": "vimp-qa remote observer motion",
+      "partial": true
+    },
+    {
       "mode": "local",
       "runner": "inspector local fixture",
       "partial": true
@@ -251,6 +271,11 @@
     }
   ],
   "F3": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa remote observer motion",
+      "partial": true
+    },
     {
       "mode": "local",
       "runner": "inspector local fixture",
@@ -685,6 +710,11 @@
   "D18": [
     {
       "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
       "runner": "qa_state_adapter sample",
       "partial": true
     },
@@ -965,6 +995,11 @@
   ],
   "N4": [
     {
+      "mode": "local",
+      "runner": "inspector finite local NPC or prop contact",
+      "partial": true
+    },
+    {
       "mode": "lab",
       "runner": "qa_state_adapter sample",
       "partial": true
@@ -1150,6 +1185,11 @@
   ],
   "QA.EXTRA.NPC.GROUP": [
     {
+      "mode": "local",
+      "runner": "inspector finite local NPC or prop contact",
+      "partial": true
+    },
+    {
       "mode": "lab",
       "runner": "qa_state_adapter sample",
       "partial": true
@@ -1173,6 +1213,11 @@
     }
   ],
   "QA.EXTRA.NPC.SCENARIO": [
+    {
+      "mode": "local",
+      "runner": "inspector finite local NPC or prop contact",
+      "partial": true
+    },
     {
       "mode": "lab",
       "runner": "qa_state_adapter sample",
@@ -1256,6 +1301,11 @@
   ],
   "QA.EXTRA.VEHICLE.TOW": [
     {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
       "mode": "lab",
       "runner": "inspector private fixture",
       "partial": true
@@ -1327,6 +1377,11 @@
   "T1": [
     {
       "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
       "runner": "qa_state_adapter sample",
       "partial": true
     },
@@ -1342,6 +1397,11 @@
     }
   ],
   "T2": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
     {
       "mode": "lab",
       "runner": "qa_state_adapter sample",
@@ -1390,6 +1450,11 @@
   "T5": [
     {
       "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
       "runner": "qa_state_adapter sample",
       "partial": true
     },
@@ -1429,6 +1494,11 @@
     }
   ],
   "F5": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa remote observer motion",
+      "partial": true
+    },
     {
       "mode": "local",
       "runner": "inspector finite duck fixture (private loopback only)",
@@ -1555,6 +1625,11 @@
   ],
   "F8": [
     {
+      "mode": "lab",
+      "runner": "vimp-qa remote observer motion",
+      "partial": true
+    },
+    {
       "mode": "local",
       "runner": "inspector low-step climb fixture (private loopback only)",
       "partial": true
@@ -1571,6 +1646,11 @@
     }
   ],
   "F10": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa remote observer motion",
+      "partial": true
+    },
     {
       "mode": "local",
       "runner": "inspector knockout recovery fixture (private loopback only)",
@@ -2566,6 +2646,11 @@
   ],
   "F16": [
     {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
       "mode": "local",
       "runner": "inspector local fixture",
       "partial": true
@@ -2577,6 +2662,11 @@
     }
   ],
   "F17": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",
@@ -2684,6 +2774,11 @@
   ],
   "C17": [
     {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
@@ -2704,6 +2799,11 @@
     }
   ],
   "V13": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
     {
       "mode": "lab",
       "runner": "inspector private fixture",
@@ -2814,12 +2914,22 @@
   ],
   "X6": [
     {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
     }
   ],
   "X7": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",
@@ -2828,12 +2938,22 @@
   ],
   "X8": [
     {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
     }
   ],
   "W2": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",
@@ -2855,6 +2975,11 @@
     }
   ],
   "W6": [
+    {
+      "mode": "local",
+      "runner": "inspector finite local NPC or prop contact",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",
@@ -3206,6 +3331,11 @@
   ],
   "QA.INTERACTION.LATEJOIN": [
     {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
@@ -3256,12 +3386,22 @@
   ],
   "QA.EXTRA.RAGDOLL.CYCLE": [
     {
+      "mode": "local",
+      "runner": "inspector ordered grounded ragdoll fixture (private loopback only)",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
     }
   ],
   "QA.EXTRA.MOVE.PLATFORMS": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",
@@ -3320,12 +3460,22 @@
   ],
   "QA.EXTRA.GESTURE.LOOP": [
     {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
     }
   ],
   "QA.EXTRA.GESTURE.NATURAL": [
+    {
+      "mode": "local",
+      "runner": "inspector finite local NPC or prop contact",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",
@@ -3341,6 +3491,11 @@
   ],
   "QA.EXTRA.ACTION.DEVICE": [
     {
+      "mode": "local",
+      "runner": "inspector finite local NPC or prop contact",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
@@ -3355,6 +3510,11 @@
   ],
   "QA.EXTRA.PROP.DYNAMIC": [
     {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
       "mode": "local",
       "runner": "inspector local prop mechanics",
       "partial": true
@@ -3367,6 +3527,11 @@
   ],
   "QA.EXTRA.PROP.COMPOUND": [
     {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
       "mode": "local",
       "runner": "inspector local prop mechanics",
       "partial": true
@@ -3378,6 +3543,11 @@
     }
   ],
   "QA.EXTRA.PROP.LIFECYCLE": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
     {
       "mode": "local",
       "runner": "inspector local prop mechanics",
@@ -3397,6 +3567,11 @@
     }
   ],
   "QA.EXTRA.INTERIOR.THRESHOLD": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
     {
       "mode": "local",
       "runner": "inspector state readback",
@@ -3497,6 +3672,11 @@
     }
   ],
   "QA.CLIENT.BLIP.ENTITY": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",
@@ -3802,6 +3982,11 @@
   ],
   "QA.CLIENT.PHONE.POSE": [
     {
+      "mode": "local",
+      "runner": "inspector runtime state",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
@@ -3904,6 +4089,11 @@
   ],
   "VIS.ANIM.LOCOMOTION": [
     {
+      "mode": "lab",
+      "runner": "vimp-qa remote observer motion",
+      "partial": true
+    },
+    {
       "mode": "local",
       "runner": "inspector local fixture",
       "partial": true
@@ -3915,6 +4105,11 @@
     }
   ],
   "VIS.ANIM.TURN": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa remote observer motion",
+      "partial": true
+    },
     {
       "mode": "local",
       "runner": "inspector local fixture",
@@ -3928,6 +4123,11 @@
   ],
   "VIS.ANIM.VERTICAL": [
     {
+      "mode": "lab",
+      "runner": "vimp-qa remote observer motion",
+      "partial": true
+    },
+    {
       "mode": "local",
       "runner": "inspector local fixture",
       "partial": true
@@ -3939,6 +4139,11 @@
     }
   ],
   "VIS.ANIM.STANCE": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa remote observer motion",
+      "partial": true
+    },
     {
       "mode": "local",
       "runner": "inspector local fixture",
@@ -4043,6 +4248,11 @@
     }
   ],
   "VIS.ANIM.TIME_RECOVERY": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",
@@ -4321,6 +4531,11 @@
     }
   ],
   "EXT.SRV.O03": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",
@@ -4604,6 +4819,11 @@
   ],
   "QA.EXT.VISE.SCENARIO.CATALOG": [
     {
+      "mode": "local",
+      "runner": "inspector finite native scenario catalog (private loopback only)",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
@@ -4653,6 +4873,11 @@
     }
   ],
   "QA.EXT.VISE.DATA.STATS": [
+    {
+      "mode": "local",
+      "runner": "inspector synthetic stats KVP profile fixture (private loopback only)",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",

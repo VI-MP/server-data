@@ -772,7 +772,10 @@ A.F10={required={'TaskKnockedOut','TaskKnockedOutSetDuration','SetPedCanRagdoll'
             return true,'Own native knockout requested; waiting for actual ragdoll/down flags.',knockoutMetrics(s)
         elseif s.phase=='ko-down' then
             s.ragdoll=s.ragdoll or rag;s.fell=s.fell or fall
-            if t>=1800 or (s.ragdoll and t>=800) then
+            if s.requireGroundedCycle and t>=1800 and not s.cycleGrounded then
+                return false,'No grounded ragdoll observation before recovery deadline; fixture will be released.',knockoutMetrics(s)
+            end
+            if (t>=1800 or (s.ragdoll and t>=800)) and (not s.requireGroundedCycle or s.cycleGrounded) then
                 local ok,err=mutate(c,'TaskKnockedOutSetDuration',0);if not ok then return false,err end
                 ok,err=mutate(c,'ClearPedTasks',false,false);if not ok then return false,err end
                 s.phase='ko-recovery';s.at=c.now()
@@ -788,6 +791,52 @@ A.F10={required={'TaskKnockedOut','TaskKnockedOutSetDuration','SetPedCanRagdoll'
             elseif t>=4000 then return false,'Knockout did not recover before deadline',knockoutMetrics(s) end
         elseif s.phase=='done' then return true,'Local knockout observation complete.',knockoutMetrics(s),true end
         return true,nil,knockoutMetrics(s)
+    end}
+
+-- Distinct ragdoll lifecycle case: the same own verified native knockout
+-- stimulus, but check observed DOWN → grounded DOWN → getting-up/rest order
+-- before recovery, rather than treating a task return as physical contact.
+-- IsEntityInAir is only a grounded-state readback, not mesh/contact geometry.
+local function cycleMetrics(s)
+    return {metric('Baseline standing',s.cycleStand and 'observed' or 'not observed'),
+        metric('First ragdoll',s.cycleDown or 'not observed',s.cycleDown and 'ms' or ''),
+        metric('Grounded while down',s.cycleGrounded or 'not observed',s.cycleGrounded and 'ms' or ''),
+        metric('Getting-up flag',s.cycleUp or 'not observed',s.cycleUp and 'ms' or ''),
+        metric('Recovery rest',s.cycleRest or 'not observed',s.cycleRest and 'ms' or '')}
+end
+A['QA.EXTRA.RAGDOLL.CYCLE']={required=req(A.F10.required,'IsEntityInAir'),description='Finite local ragdoll lifecycle with ordered grounded-down and recovery readbacks.',coverage='partial',sequence=true,privateOnly=true,tickMs=100,
+    action=function(c)
+        if c.mode~='local-visual' or read(c,'IsEntityInAir')~=false then return false,'Private grounded disposable ragdoll fixture required' end
+        local ok,why=A.F10.action(c);if not ok then return false,why end
+        local s=c.state;s.requireGroundedCycle=true;s.cycleAt=c.now()
+        return true,'Preparing ordered local ragdoll cycle.',cycleMetrics(s)
+    end,
+    tick=function(c)
+        local s=c.state;local p,v=scope(c);if not p then return false,v end
+        local air,rag,up=read(c,'IsEntityInAir'),read(c,'IsPedRagdoll'),read(c,'IsPedGettingUp')
+        local speed=read(c,'GetEntitySpeed')
+        if type(air)~='boolean' or type(rag)~='boolean' or type(up)~='boolean' or not finite(speed) then return false,'Ragdoll cycle readback unavailable',cycleMetrics(s) end
+        local t=elapsed(c.now(),s.cycleAt)
+        if s.phase=='ko-prepare' and not air and not rag and not up and read(c,'IsPedStopped')==true and speed<.15 then s.cycleStand=true end
+        if rag then
+            if not s.cycleStand then return false,'No verified standing posture before ragdoll',cycleMetrics(s) end
+            s.cycleDown=s.cycleDown or t
+            if not air and ground(c,{x=p.x,y=p.y,z=s.origin.z}) then s.cycleGrounded=s.cycleGrounded or t end
+        end
+        if up then
+            if not s.cycleGrounded then return false,'Getting-up flag appeared before grounded-down observation',cycleMetrics(s) end
+            s.cycleUp=s.cycleUp or t
+        end
+        local ok,why,_,done=A.F10.tick(c)
+        if not ok then return false,why,cycleMetrics(s) end
+        if done then
+            if air or rag or up or not s.cycleStand or not s.cycleDown or not s.cycleGrounded or not s.recovered then
+                return false,'Ordered grounded-down/recovery cycle not fully observed',cycleMetrics(s),true
+            end
+            s.cycleRest=t
+            return true,'Observed standing → native ragdoll → grounded-down → stable recovery, with get-up flag reported separately. Contact geometry and network animation unverified.',cycleMetrics(s),true
+        end
+        return true,why,cycleMetrics(s)
     end}
 
 -- F8: discover a nearby conservative low step from actual ground samples,

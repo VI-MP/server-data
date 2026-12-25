@@ -6,7 +6,7 @@ local convars={vimp_qa_inspector='1',vimp_qa_profile='local-visual',sv_master='0
 local function encode(v)local k='doc'..tostring(#objects+1);objects[#objects+1]=v;return k end
 local function decode(k)local n=tonumber(k:match('^doc(%d+)$'));return objects[n] end
 json={encode=encode,decode=decode}
-files['host/headless_cases.json']=encode({cases={F1={mode='bot_socket'},F2={mode='sim_tests'},['EXT.SRV.D04']={mode='real_fixture'}}})
+files['host/headless_cases.json']=encode({cases={F1={mode='bot_socket'},F2={mode='sim_tests'},['EXT.SRV.D04']={mode='real_fixture'},['EXT.SRV.O03']={mode='bot_scenario'}}})
 files['host_bridge_runtime/session.json']=encode(currentSession)
 function LoadResourceFile(r,p)assert(r=='vimp-qa-inspector');return files[p] end
 function SaveResourceFile(r,p,v,len)assert(r=='vimp-qa-inspector' and len==#v);assert(p:match('^host_bridge_runtime/sessions/[0-9a-f]+/requests/[0-9a-f]+%.[a-z]+$'));files[p]=v;writes[#writes+1]=p;return true end
@@ -45,7 +45,7 @@ local function report(path,case,nonce,status,visual)
 end
 grant('grant',7);check(request(7).args[6]==nil,'ordinary grant no headless')
 select(7,'F1',1);local n=#writes;evt('headlessStart',7,'F1',1,1);check(#writes==n,'ordinary grant cannot write')
-grant('grant-suite',7);local r=request(7);check(r.args[6] and #r.args[6]==3,'explicit private headless allowlist')
+grant('grant-suite',7);local r=request(7);check(r.args[6] and #r.args[6]==4,'explicit private headless allowlist')
 select(7,'F1',2);n=#writes;evt('headlessStart',8,'F1',2,1);evt('headlessStart',7,'F1',1,1);evt('headlessStart',7,'F2',2,1);check(#writes==n,'source/revision/case mismatch blocked')
 local nonce,req,path=job('F1',2,1)
 n=#writes;evt('headlessStart',7,'F1',2,1);check(#writes==n,'tag replay rejected')
@@ -65,4 +65,9 @@ nonce,req,path=job('F1',4,6);players={'7','8'};tick();check(files[req..'.cancel'
 players={'7'};grant('grant-suite',7);request(7);select(7,'F1',1);nonce,req,path=job('F1',1,1);H.onResourceStop('vimp-qa-inspector');check(files[req..'.cancel']==nonce,'resource stop cancels owned job')
 convars.vimp_qa_profile='public-observer';convars.vimp_qa_public_observer='1';convars.sv_master='1';grant('grant',7);check(request(7).args[6]==nil,'public no bridge')
 convars.vimp_qa_profile='local-visual';convars.sv_master='0';convars.vimp_autoreload='1';grant('grant-suite',7);check(request(7).args[6]==nil,'autoreload must be expressly disabled')
+convars.vimp_autoreload='0';grant('grant-suite',7);request(7);select(7,'EXT.SRV.O03',99)
+nonce,req,path=job('EXT.SRV.O03',99,99)
+evt('headlessPulse',7,'EXT.SRV.O03',99,99)
+evt('headlessCancel',7,'EXT.SRV.O03',99,99)
+check(files[req..'.cancel']==nonce and sent[#sent].args[4]=='ABORTED','scenario cancellation')
 print(('host server integration: %d PASS'):format(cnt))

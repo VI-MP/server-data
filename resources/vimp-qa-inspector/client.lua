@@ -642,6 +642,7 @@ AddEventHandler(E..'selected',function(id,rev)
             report=function(phase,status,message,metrics)if fixtureCurrent(s,id,rev,epoch) then fixtureReport(s,message,phase,status,metrics)end end,
             mode=grantUntil and grantUntil.mode,
             allowAmbientPropDiscovery=grantUntil and grantUntil.mode=='local-visual' and grantUntil.discoverProps==true,
+            allowPropContact=grantUntil and grantUntil.mode=='local-visual' and grantUntil.longSuite==true,
             track=function(h,kind)
                 if not fixtureCurrent(s,id,rev,epoch) or not QAAppearance.isOwned(h,kind) then return false end
                 local ok,model=pcall(function()

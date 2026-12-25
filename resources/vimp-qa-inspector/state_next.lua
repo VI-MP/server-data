@@ -3,7 +3,7 @@
 QANextState={}
 local A=QANextState
 local routes={}
-local inspectorIds={['P1']=true,['P4']=true,['R2']=true,['R3']=true,['Q7']=true,['QA.EXTRA.STATE.MODEL-IN-ACTION']=true,['QA.EXTRA.STATE.RESPAWN']=true,['QA.EXTRA.INTERIOR.THRESHOLD']=true,['QA.EXTRA.INTERIOR.STACKED']=true,['QA.EXTRA.WORLD.TIME-WEATHER']=true,['QA.EXTRA.WORLD.WEATHER-EFFECT']=true,['QA.EXTRA.FLOW.BUCKET-INTERIOR']=true,['QA.CLIENT.COLLISION.LOAD']=true,['QA.CLIENT.STORAGE.KVP']=true,['QA.CLIENT.EVENTS']=true,['QA.EXT.TRAINER.TIME.PAUSE']=true,['QA.EXT.TRAINER.WEATHER.TRANSITION']=true}
+local inspectorIds={['P1']=true,['P4']=true,['R2']=true,['R3']=true,['Q7']=true,['QA.EXTRA.STATE.MODEL-IN-ACTION']=true,['QA.EXTRA.STATE.RESPAWN']=true,['QA.EXTRA.INTERIOR.THRESHOLD']=true,['QA.EXTRA.INTERIOR.STACKED']=true,['QA.EXTRA.WORLD.TIME-WEATHER']=true,['QA.EXTRA.WORLD.WEATHER-EFFECT']=true,['QA.EXTRA.FLOW.BUCKET-INTERIOR']=true,['QA.CLIENT.COLLISION.LOAD']=true,['QA.CLIENT.STORAGE.KVP']=true,['QA.EXT.VISE.DATA.STATS']=true,['QA.CLIENT.EVENTS']=true,['QA.EXT.TRAINER.TIME.PAUSE']=true,['QA.EXT.TRAINER.WEATHER.TRANSITION']=true}
 function A.inspectorSupports(id) return inspectorIds[id]==true and routes[id]~=nil end
 A.routes=routes
 local function add(id,kind,probe,requirements,limitations)
@@ -231,6 +231,7 @@ add('QA.CLIENT.MODEL64','player','model','Native model key; fixed hex and exact 
 add('QA.CLIENT.ENTITY.NETID.PROP','object','entityBag','Registered prop handle, read canonical bag and actual mapping (if supported)','Docs conflict on shared prop net IDs; report absence without inventing ID')
 add('QA.CLIENT.DOOR.FIXTURE','door','door','Approved local building-door fixture read exact wrapper','No unlock/move/clear mutation')
 add('QA.CLIENT.STORAGE.KVP','local','kvp','Private resource-owned string/int/float scratch keys absent; write/read/delete verify','Single scope; cross-server isolation requires second server')
+add('QA.EXT.VISE.DATA.STATS','local','syntheticStats','Two synthetic resource-KVP profiles, bounds validation, independent reads and owned deletion','Own synthetic keys only; no real user/story stats, cross-bucket or restart persistence')
 add('QA.CLIENT.EVENTS','local','event','Resource-scoped ordinary/repeated/cancelled local event and exact callback count; remove handler','No network event replication/ACL certification')
 add('QA.EXT.TRAINER.TIME.PAUSE','world','clock','Sample clock before and after manual QA worldscale freeze/resume','No automatic server clock mutation; sustained freeze requires follow-up')
 add('QA.EXT.TRAINER.WEATHER.TRANSITION','world','weather','Manual weather cycle on isolated server; source/observer before/during/after','No visual phase equivalence')
@@ -287,7 +288,7 @@ function A.sample(id,c)
  elseif d.probe=='collisionLoad' then
   f.collisionLoaded=bool(r(e,'HasCollisionLoadedAroundEntity',h));f.waitingCollision=bool(r(e,'IsEntityWaitingForWorldCollision',h))
   return verdict(id,(f.collisionLoaded~=nil and 'INCONCLUSIVE' or 'BLOCKED'),'Initial collision state; run invokes bounded request at own existing position',f,d)
- elseif d.probe=='event' or d.probe=='kvp' then return verdict(id,'BLOCKED','Use run() to execute this dedicated resource-local operation',{},d)
+ elseif d.probe=='event' or d.probe=='kvp' or d.probe=='syntheticStats' then return verdict(id,'BLOCKED','Use run() to execute this dedicated resource-local operation',{},d)
  end
  if not coverageFields(id,f) then return verdict(id,'BLOCKED','Required readback unsupported or no valid QA state key',f,d)end
  return verdict(id,'INCONCLUSIVE','Actual local probe captured; not visual/network conformance',f,d)
@@ -344,6 +345,74 @@ local function kvp(id,c,e,d)
  end
  local good=f.writeAccepted and f.readbackMatched and f.cleanupVerified and #touched==#rows
  return verdict(id,good and 'INCONCLUSIVE' or 'BLOCKED',good and 'String, signed integer and float resource-local roundtrips and deletion observed; cross-server isolation/restart persistence untested' or 'Typed KVP roundtrip or owned scratch cleanup unverified',f,d)
+end
+-- A distinct synthetic stats fixture, not the game's progression system:
+-- exercise actual resource-local KVP storage with two bounded typed profiles.
+-- Fixed reserved keys, strict absent preflight, no user identifiers, no
+-- external payloads and no persistence beyond this run.
+local function syntheticStats(id,c,e,d)
+ for _,n in ipairs({'GetResourceKvpString','GetResourceKvpInt','GetResourceKvpFloat','SetResourceKvp','DeleteResourceKvp'}) do
+  if type(e[n])~='function' then return verdict(id,'BLOCKED','Missing typed KVP API: '..n,{},d) end
+ end
+ local ka,kb='vimpqa-synthetic-stats-A','vimpqa-synthetic-stats-B'
+ local function absent(k)
+  local good,v=pcall(e.GetResourceKvpString,k)
+  local gi,iv=pcall(e.GetResourceKvpInt,k)
+  local gf,fv=pcall(e.GetResourceKvpFloat,k)
+  return good and v==nil and gi and (iv==nil or iv==0) and gf and (fv==nil or fv==0)
+ end
+ if not absent(ka) or not absent(kb) then return verdict(id,'BLOCKED','Synthetic stat scratch key already present; no existing data touched',{},d) end
+ local function encoded(p)
+  if type(p)~='table' then return nil end
+  local n=0;for k in pairs(p) do if k~='stamina' and k~='credits' and k~='stage' then return nil end;n=n+1 end
+  if n~=3 or not int(p.stamina,0,100) or not int(p.credits,0,10000) or not int(p.stage,0,3) then return nil end
+  return ('stamina=%d;credits=%d;stage=%d'):format(p.stamina,p.credits,p.stage)
+ end
+ local expected={};local touched={};local f={invalidRejected=0,updatesObserved=0,profilesObserved=0,cleanupVerified=true,isolationObserved=false}
+ local function write(k,p)
+  local s=encoded(p)
+  if not s or not current(c) then return false end
+  -- Track possible writes before invoking the setter; call may partially fail.
+  touched[k]=touched[k] or {};touched[k][s]=true
+  local ok=attempt(e,'SetResourceKvp',k,s)
+  local good,v=pcall(e.GetResourceKvpString,k)
+  if not ok or not good or v~=s then return false end
+  expected[k]=s;f.updatesObserved=f.updatesObserved+1;return true
+ end
+ local function both()
+  for _,k in ipairs({ka,kb}) do
+   local ok,v=pcall(e.GetResourceKvpString,k)
+   if not ok or v~=expected[k] then return false end
+  end
+  return true
+ end
+ local ok=write(ka,{stamina=80,credits=12,stage=1}) and write(kb,{stamina=65,credits=7,stage=0}) and both()
+ if ok then
+  f.profilesObserved=2
+  ok=write(ka,{stamina=0,credits=10000,stage=3}) and both() and write(ka,{stamina=100,credits=0,stage=0}) and both()
+  f.isolationObserved=ok
+ end
+ if ok then
+  for _,invalid in ipairs({{stamina=-1,credits=0,stage=0},{stamina=101,credits=0,stage=0},
+      {stamina=100,credits=-1,stage=0},{stamina=100,credits=10001,stage=0},
+      {stamina=100,credits=0,stage=-1},{stamina=100,credits=0,stage=4},{stamina=50.5,credits=0,stage=0}}) do
+   if not current(c) or write(ka,invalid) or not both() then ok=false;break end
+   f.invalidRejected=f.invalidRejected+1
+  end
+ end
+ -- No yields inside the operation. Always clean only exact known values
+ -- written by this run, never overwrite/delete unknown content.
+ for _,k in ipairs({kb,ka}) do
+  if touched[k] then
+   local good,v=pcall(e.GetResourceKvpString,k)
+   if good and type(v)=='string' and touched[k][v] then
+    local removed=attempt(e,'DeleteResourceKvp',k)
+    f.cleanupVerified=f.cleanupVerified and removed and absent(k)
+   elseif not absent(k) then f.cleanupVerified=false end
+  end
+ end
+ ok=ok and current(c) and f.profilesObserved==2 and f.updatesObserved==4 and f.invalidRejected==7 and f.isolationObserved and f.cleanupVerified
+ return verdict(id,ok and 'INCONCLUSIVE' or 'BLOCKED',ok and 'Actual synthetic stats KVP bounds, independent profile updates/readbacks and deletion observed. No story stats, real identities, cross-bucket or restart persistence tested.' or 'Synthetic stats bounds, independent readback or owned cleanup unverified.',f,d)
 end
 local eventSeq=0
 local function event(id,c,e,d,token)
@@ -443,6 +512,7 @@ function A.run(id,c)
   if not current(cc) then if active==token then active=nil end;return end
   local v
   if d.probe=='kvp'then v=kvp(id,cc,e,d)
+  elseif d.probe=='syntheticStats'then v=syntheticStats(id,cc,e,d)
   elseif d.probe=='event'then v=event(id,cc,e,d,token)
   elseif d.probe=='collisionLoad'then v=collisionLoad(id,cc,e,d)
   else

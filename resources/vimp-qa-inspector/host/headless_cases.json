@@ -2657,6 +2657,204 @@
       "id": "EXT.SRV.R09",
       "title": "EXT / SRV / R09",
       "requires": "explicit trusted local vimp-server binary; disposable IPv4 loopback resources and database. No public server."
+    },
+    "EXT.SRV.O03": {
+      "mode": "bot_scenario",
+      "checks": [
+        "emote"
+      ],
+      "scope": "Real protocol actor sends finite animation start in shared server time; independent observer reports heard latency and shared-clock difference, later join reports active clip and both receive stop, at 0/40/100/200ms simulated ping over sockets. Does not trace server ingest to native frame or application.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.O03",
+      "title": "EXT / SRV / O03",
+      "requires": "explicit trusted matching local VI:MP bot/server binaries; loopback actor and independent observer; no public server"
+    },
+    "QA.EXTRA.GESTURE.LOOP": {
+      "mode": "bot_scenario",
+      "checks": [
+        "emote"
+      ],
+      "scope": "Finite emote, second persistent emote and explicit stop, independent receiver and late join at four ping levels. Protocol node timing/identity only; no native clip execution, exact loop phase or visual verification.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.EXTRA.GESTURE.LOOP",
+      "title": "EXTRA / GESTURE / LOOP",
+      "requires": "explicit trusted matching local VI:MP bot/server binaries; loopback actor and independent observer; no public server"
+    },
+    "QA.INTERACTION.LATEJOIN": {
+      "mode": "bot_scenario",
+      "checks": [
+        "emote"
+      ],
+      "scope": "A later independent protocol client joins during persistent emote and receives its start metadata, then both observe stop. Not a confirmed real bag/hat/pickup animation or transition frame.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.INTERACTION.LATEJOIN",
+      "title": "INTERACTION / LATEJOIN",
+      "requires": "explicit trusted matching local VI:MP bot/server binaries; loopback actor and independent observer; no public server"
+    },
+    "VIS.ANIM.TIME_RECOVERY": {
+      "mode": "bot_scenario",
+      "checks": [
+        "emote"
+      ],
+      "scope": "Shared-clock emote start and stop timing at 0/40/100/200ms simulated ping, independent observer and late join. Jitter, reordering, stale ephemeral action replay and actual visual animation phase need separate tests.",
+      "result_scope": "headless only; no visual certification",
+      "id": "VIS.ANIM.TIME_RECOVERY",
+      "title": "VIS / ANIM / TIME RECOVERY",
+      "requires": "explicit trusted matching local VI:MP bot/server binaries; loopback actor and independent observer; no public server"
+    },
+    "QA.EXTRA.PROP.LIFECYCLE": {
+      "mode": "bot_scenario",
+      "checks": [
+        "props"
+      ],
+      "scope": "Real protocol script-owned shared props: three created, moved, late join, compatibility client without prop support, deletion and owner departure. Does not send a truly local nonshared native prop or render it.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.EXTRA.PROP.LIFECYCLE",
+      "title": "EXTRA / PROP / LIFECYCLE",
+      "requires": "explicit trusted matching local VI:MP bot/server binaries; loopback actor and independent observer; no public server"
+    },
+    "QA.EXTRA.PROP.COMPOUND": {
+      "mode": "bot_scenario",
+      "checks": [
+        "props"
+      ],
+      "scope": "One prop becomes held by maker and returns to ground, other props preserved, independent receiver and cleanup. This tests actual held-prop network metadata only, not native attachment hierarchy or vehicle joints.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.EXTRA.PROP.COMPOUND",
+      "title": "EXTRA / PROP / COMPOUND",
+      "requires": "explicit trusted matching local VI:MP bot/server binaries; loopback actor and independent observer; no public server"
+    },
+    "QA.EXTRA.PROP.DYNAMIC": {
+      "mode": "bot_scenario",
+      "checks": [
+        "objects"
+      ],
+      "scope": "Real shared map-object state from a moving cone and independent observer: movement/settling errors, late join and conflicting sender ignored at four ping values. Dynamic/static physical collision and native rendering not certified.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.EXTRA.PROP.DYNAMIC",
+      "title": "EXTRA / PROP / DYNAMIC",
+      "requires": "explicit trusted matching local VI:MP bot/server binaries; loopback actor and independent observer; no public server"
+    },
+    "X7": {
+      "mode": "bot_scenario",
+      "checks": [
+        "objects"
+      ],
+      "scope": "Virtual moved map cone state, independent observer and conflicting sender ignored; measured trajectory error and final state. No actual physical collision or native object mesh.",
+      "result_scope": "headless only; no visual certification",
+      "id": "X7",
+      "title": "A car pushes a loose object (a cone, a dumpster)",
+      "requires": "explicit trusted matching local VI:MP bot/server binaries; loopback actor and independent observer; no public server"
+    },
+    "F17": {
+      "mode": "bot_scenario",
+      "checks": [
+        "ride"
+      ],
+      "scope": "Actor walks relative to moving pickup, independent observer receives NODE_RIDE and pose, measures relative error and departure. No in-game physical support or animation.",
+      "result_scope": "headless only; no visual certification",
+      "id": "F17",
+      "title": "Walking on something that moves (a train roof, a boat deck, a pickup's bed)",
+      "requires": "explicit trusted matching local VI:MP bot/server binaries; loopback actor and independent observer; no public server"
+    },
+    "X6": {
+      "mode": "bot_scenario",
+      "checks": [
+        "ride"
+      ],
+      "scope": "Real protocol driver and rider plus independent observer measure shared car-relative position and exit. Native contact/standing and collision not measured.",
+      "result_scope": "headless only; no visual certification",
+      "id": "X6",
+      "title": "A player standing on another player's car",
+      "requires": "explicit trusted matching local VI:MP bot/server binaries; loopback actor and independent observer; no public server"
+    },
+    "QA.EXTRA.MOVE.PLATFORMS": {
+      "mode": "bot_scenario",
+      "checks": [
+        "ride"
+      ],
+      "scope": "Shared moving pickup relative rider movement and departure at four ping values, independent observer; no real support physics, step-on/step-off animation or boat/train variants.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.EXTRA.MOVE.PLATFORMS",
+      "title": "EXTRA / MOVE / PLATFORMS",
+      "requires": "explicit trusted matching local VI:MP bot/server binaries; loopback actor and independent observer; no public server"
+    },
+    "V13": {
+      "mode": "bot_scenario",
+      "checks": [
+        "tow"
+      ],
+      "scope": "Actual truck/trailer protocol handover, independent observer, third party push denied, next driver gets both and detaches. No native joint or towing animation.",
+      "result_scope": "headless only; no visual certification",
+      "id": "V13",
+      "title": "Towing, hooking and unhooking a trailer",
+      "requires": "explicit trusted matching local VI:MP bot/server binaries; loopback actor and independent observer; no public server"
+    },
+    "QA.EXTRA.VEHICLE.TOW": {
+      "mode": "bot_scenario",
+      "checks": [
+        "tow"
+      ],
+      "scope": "Protocol tow relation, quantitative trailer offset, conflicting ownership denied, driver handover and detach at four ping values. Physical hook/trailer model and native collision untested.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.EXTRA.VEHICLE.TOW",
+      "title": "EXTRA / VEHICLE / TOW",
+      "requires": "explicit trusted matching local VI:MP bot/server binaries; loopback actor and independent observer; no public server"
+    },
+    "F16": {
+      "mode": "bot_scenario",
+      "checks": [
+        "indoors"
+      ],
+      "scope": "Actual interior-state node toggles enter/leave, independent observer and client joining during entry. No native interior loading, occlusion, geometry or bucket isolation asserted.",
+      "result_scope": "headless only; no visual certification",
+      "id": "F16",
+      "title": "Going in and out of an interior",
+      "requires": "explicit trusted matching local VI:MP bot/server binaries; loopback actor and independent observer; no public server"
+    },
+    "QA.EXTRA.INTERIOR.THRESHOLD": {
+      "mode": "bot_scenario",
+      "checks": [
+        "indoors"
+      ],
+      "scope": "Protocol interior-state node transition reaches independent observer and late join, then clears. No real door traversal, pose, visible scene or collision.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.EXTRA.INTERIOR.THRESHOLD",
+      "title": "EXTRA / INTERIOR / THRESHOLD",
+      "requires": "explicit trusted matching local VI:MP bot/server binaries; loopback actor and independent observer; no public server"
+    },
+    "C17": {
+      "mode": "bot_scenario",
+      "checks": [
+        "stun"
+      ],
+      "scope": "Only videogame protocol stun-shot/knockdown states from synthetic actor and independent observer, once for three shots with measured duration. No native stun weapon or animation effect.",
+      "result_scope": "headless only; no visual certification",
+      "id": "C17",
+      "title": "Tasers, weapons that knock down",
+      "requires": "explicit trusted matching local VI:MP bot/server binaries; loopback actor and independent observer; no public server"
+    },
+    "X8": {
+      "mode": "bot_scenario",
+      "checks": [
+        "blast"
+      ],
+      "scope": "Only videogame network thrown vehicle/player states after synthetic scenario event, third virtual observer timing and convergence. No real physics or live-game effect was measured.",
+      "result_scope": "headless only; no visual certification",
+      "id": "X8",
+      "title": "An explosion throws cars and people",
+      "requires": "explicit trusted matching local VI:MP bot/server binaries; loopback actor and independent observer; no public server"
+    },
+    "W2": {
+      "mode": "bot_scenario",
+      "checks": [
+        "fire"
+      ],
+      "scope": "Only videogame burning status node on one synthetic player reaching independent observer and late join, then clears. Fire spread, native flame effect and world interaction not established.",
+      "result_scope": "headless only; no visual certification",
+      "id": "W2",
+      "title": "Spreading fire (molotov, petrol, a burning car)",
+      "requires": "explicit trusted matching local VI:MP bot/server binaries; loopback actor and independent observer; no public server"
     }
   }
 }

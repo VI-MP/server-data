@@ -4,7 +4,7 @@ Standalone companion for `vimp-qa` and QA Inspector, not a new multiplayer servi
 
 ## Coverage
 
-The included immutable-by-convention JSON catalog defines **152 concrete headless recipes** from the local reference snapshot of VI:MP `8ad6933f62c604020bf4eb75e937ad7e924cb946`: 85 official cases (all 30 declared bot stimuli included), 20 NET-X cases, and 47 EXT.SRV / EXT.DIST cases. Primary lane recipes: 39; primary simulator recipes: 108; real server resource fixtures: 5. Some socket recipes also have optional exact simulator subtests. These are real invocations of VI:MP's existing test tools, **not 152 completed gameplay tests**, and not all 421 cases are here. `R5/R6/R7` are intentionally routed to actual join/range/drop simulation tests instead of pretending a turn lane measures scope.
+The included immutable-by-convention JSON catalog defines **170 concrete headless recipes** from the local reference snapshot of VI:MP `8ad6933f62c604020bf4eb75e937ad7e924cb946`: 93 official cases (all 30 declared bot stimuli included), 20 NET-X cases, and 48 EXT.SRV / EXT.DIST cases plus 9 extended gameplay/interaction/visual cases. Primary lane recipes: 39; primary simulator recipes: 108; real server resource fixtures: 5; bot scenario routes: 18. Some socket recipes also have optional exact simulator subtests. These are real invocations of VI:MP's existing test tools, **not 170 completed gameplay tests**, and not all 421 cases are here. `R5/R6/R7` are intentionally routed to actual join/range/drop simulation tests instead of pretending a turn lane measures scope.
 
 The package contains:
 - `headless_cases.json`: precise case IDs, lane names, exact upstream Rust test names, original stimulus scope or partial scope, and evidence boundary.
@@ -64,6 +64,24 @@ py -3 qa_host_runner.py run-all --kind real_fixture --out evidence/server-fixtur
 
 ### Real execution evidence
 Executed on the official Windows Stable 0.3.9 server binary (SHA-256 356d6a639c071fa8381d2cf28297e85488378c21b9b4a8d4fdaa1bf81f7af092). D04, D06, H03 and R09 passed their actual resource and independent host witnesses. D07 correctly FAILED the responsiveness criterion: a committed 100ms-target resource heartbeat showed a consecutive 5582ms scheduler gap (healthy baseline 154/139ms) during the held SQLite write lock, although rollback, retry and integrity passed. This is a real defect worth pursuing in the core server; no production instance was altered. These results do not certify a newer binary, a game client, or unrelated conditions.
+
+## Real multi-bot scenario judges
+18 additional catalogue routes execute nine fixed upstream scenarios against a newly owned IPv4 loopback server, using a matching trusted bot binary. Select them via --mode bot_scenario or --kind bot_scenario. Four rounds (0/40/100/200ms simulated ping) use actor(s) plus an independent protocol observer or late entrant. Each report must contain exactly four unique recognized metric or failure lines, a consistent terminal summary, matching exit status and a plausible minimum successful duration. Missing, truncated, duplicated or contradictory output is INCONCLUSIVE rather than success. The concrete scenario names are never user-supplied commands, server addresses or arbitrary bot arguments.
+
+- emote: finite and persistent animation metadata; observer shared-clock delta, late join and stop latency (O03 timing facet).
+- props: actual shared props creation/movement/held-state/deletion, old-client behavior and late join.
+- objects: shared displaced cone, final rest, conflicting sender ignored and late observer.
+- ride: actor position relative to moving vehicle, observer error and departure.
+- tow: trailer offset, ownership handover and detach.
+- indoors/fire: interior or player burning state propagation/clear and late join.
+- stun/blast: synthetic video-game reaction state and independent protocol observer latency; not native physics.
+
+The scope is protocol-only: the bot is not a rendered game, shared props are not native entity handles, and shared-clock node timestamps do not measure animation frame/application time. One scenario may be relevant to multiple catalogue routes; run each route separately for independent evidence, or explicitly run only one representative per scenario during a smoke test. The scope text identifies the untested remainder. Diagnostic consent submission (O02) still has no established integrated consent/receiver contract in the current server, so deliberately remains uncovered.
+
+```powershell
+py -3 qa_host_runner.py run EXT.SRV.O03 --out evidence/O03-new --server-bin C:\path\vimp-server.exe --bot-bin C:\path\vimp-bot.exe
+py -3 qa_host_runner.py run-all --kind bot_scenario --out evidence/scenarios --server-bin C:\path\vimp-server.exe --bot-bin C:\path\vimp-bot.exe
+```
 
 ## Output and result semantics
 

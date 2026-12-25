@@ -1,9 +1,10 @@
--- Private V07 own-resource runtime probes. No arbitrary NUI handles, game control mutation, audio or remote claims.
+-- Private own-resource runtime probes. No arbitrary NUI handles, audio capture or remote claims.
+-- Focus uses resource-local blockers; phone pose requires a disposable loopback profile.
 QARuntimeState={}
 local A=QARuntimeState
 local routes={['QA.CLIENT.ZONES']='zone',['QA.CLIENT.PROMPT.NATIVE']='prompt',['QA.CLIENT.PROMPT.OPTIONS']='prompt-options',
  ['QA.CLIENT.SETTINGS']='settings',['QA.CLIENT.VOICE']='voice',['QA.CLIENT.STATE.PLAYER']='player-bag',['QA.CLIENT.STATE.ENTITY']='entity-bag',
- ['QA.CLIENT.MAP.HUD']='map',['QA.CLIENT.WAYPOINT']='waypoint',['QA.CLIENT.CAMERA.IDLE']='idle-camera',['QA.CLIENT.CAMERA.SCRIPT']='camera',['QA.CLIENT.NUI.FOCUS']='focus',['W7']='door',['QA.EXTRA.WORLD.DOOR-STATE']='door',['QA.CLIENT.DOOR.FIXTURE']='door'}
+ ['QA.CLIENT.MAP.HUD']='map',['QA.CLIENT.WAYPOINT']='waypoint',['QA.CLIENT.PHONE.POSE']='phone-pose',['QA.CLIENT.CAMERA.IDLE']='idle-camera',['QA.CLIENT.CAMERA.SCRIPT']='camera',['QA.CLIENT.NUI.FOCUS']='focus',['W7']='door',['QA.EXTRA.WORLD.DOOR-STATE']='door',['QA.CLIENT.DOOR.FIXTURE']='door'}
 function A.supports(id)return routes[id]~=nil end
 local registries={door=nil,entity=nil};local active=nil;local settingRegistered=false
 local function requiref(e,n)if type(e[n])~='function' then error('Missing verified API: '..n,0) end;return e[n] end
@@ -298,6 +299,86 @@ local function waypoint(e,c,m,cleanup,alive)
  metric(m,'baselineRestored',true)
  return 'Initially no waypoint; exact native creation produced requested XY, and only the matching marker was cleared. Inactive baseline restored; GPS route rendering or remote sync not certified.'
 end
+-- This helper affects only PlayerPedId(), not inspector-owned local NPCs.
+-- Require the same explicit disposable/nonpersistent acknowledgement as the
+-- private appearance lab; ordinary public/remote or persistent saves cannot run.
+local function phonePose(e,c,m,cleanup,alive)
+ local required={'GetConvar','GetCurrentServerEndpoint','PlayerPedId','DoesEntityExist','IsEntityAPed','IsPedAPlayer',
+ 'GetEntityModel','IsEntityDead','IsPedInAnyVehicle','GetEntityCoords','IsNuiFocused',
+ 'IsPedRunningMobilePhoneTask','SetVimpPhonePose','Wait'}
+ for _,n in ipairs(required)do requiref(e,n)end
+ local endpoint=call(e,'GetCurrentServerEndpoint')
+ assertq(type(endpoint)=='string' and (endpoint:match('^127%.0%.0%.1:%d+$') or endpoint:match('^%[::1%]:%d+$')),'Phone pose is loopback-only')
+ assertq(call(e,'GetConvar','vimp_qa_disposable_nonpersistent_ack','0')=='1','Phone pose needs explicit disposable nonpersistent lab acknowledgement')
+ local ped=ownPlayer(e);local model=call(e,'GetEntityModel',ped);local origin=position(e,ped)
+ assertq(type(model)=='number' and math.type(model)=='integer' and model~=0,'Player model identity unavailable')
+ local function samePed()
+  return call(e,'PlayerPedId')==ped and call(e,'DoesEntityExist',ped)==true and call(e,'IsEntityAPed',ped)==true
+   and call(e,'IsPedAPlayer',ped)==true and call(e,'GetEntityModel',ped)==model
+ end
+ local function live()
+  assertq(alive() and safeCurrent(c) and samePed(),'Phone pose probe expired or local ped changed')
+  assertq(c.focusRequested==true and call(e,'IsNuiFocused')==true and call(e,'IsEntityDead',ped)==false and call(e,'IsPedInAnyVehicle',ped,false)==false,'Need a focused private on-foot session')
+  local p=position(e,ped);assertq((p.x-origin.x)^2+(p.y-origin.y)^2+(p.z-origin.z)^2<=.25,'Local player moved; phone pose cancelled')
+ end
+ local function mobileTask()
+  -- Native table confirms (entity,bool) ABI; no claim about what the boolean
+  -- distinguishes. Sample both documented typed variant values read-only.
+  local a=call(e,'IsPedRunningMobilePhoneTask',ped,false)
+  local b=call(e,'IsPedRunningMobilePhoneTask',ped,true)
+  assertq(type(a)=='boolean' and type(b)=='boolean','Mobile phone task readback unavailable')
+  return a or b
+ end
+ live()
+ assertq(mobileTask()==false,'A personal phone task already runs; no preexisting pose will be changed')
+ metric(m,'phoneBaselineClosed',true)
+ local asked,cleaned,clean=false,false,false
+ local function putAway()
+  if cleaned then return clean end;cleaned=true
+  if not asked then clean=true;return true end
+  if not samePed() then return false end
+  local ok,accepted=pcall(call,e,'SetVimpPhonePose',-1)
+  clean=ok and accepted==true
+  return clean
+ end
+ cleanup(putAway)
+ local function set(state)
+  asked=true
+  for i=1,30 do
+   live()
+   local good,why=call(e,'SetVimpPhonePose',state)
+   if good==true then return true end
+   if why~='loading' then return false end
+   if i<30 then call(e,'Wait',100)end
+  end
+  return false
+ end
+ local function expectTask(wanted)
+  for i=1,30 do
+   live()
+   if mobileTask()==wanted then return true end
+   if i<30 then call(e,'Wait',100)end
+  end
+  return false
+ end
+ assertq(set(0),'Documented pose 0 request refused or timed out')
+ assertq(expectTask(true),'Pose 0 accepted but mobile-task opening not observed')
+ metric(m,'openTaskObserved',true)
+ assertq(set(9),'Documented pose 9 request refused or timed out')
+ assertq(expectTask(true),'Mobile task not retained after pose 9 request')
+ metric(m,'pose9RequestAccepted',true);metric(m,'taskAfterPose9',true)
+ assertq(putAway(),'Own phone put-away request not accepted')
+ local closed=expectTask(false)
+ if not closed then
+  -- One retry of our own put-away before reporting a real restoration block.
+  cleaned=false;clean=false
+  if putAway() then closed=expectTask(false) end
+ end
+ clean=closed
+ metric(m,'phoneBaselineRestored',closed)
+ assertq(closed,'Phone task closure not verified; keep/discard the disposable profile as appropriate')
+ return 'Documented pose 0 and 9 accepted, mobile-task open/retained and put-away -1 with closed baseline observed on the same disposable local player. Exact pose 9 rendering, phone UI and remote appearance not certified.'
+end
 -- Known VI:MP camera signatures: client/natives_fivem.inc and the inspector's own
 -- cameraOpen/Close. No interpolation/idle toggle is guessed. Only this probe's
 -- allocated camera is mutated or destroyed; the player's ped is read-only.
@@ -407,11 +488,53 @@ local function camera(e,c,m,cleanup,alive)
  assertq(restored,'Gameplay camera not restored; no further global camera action attempted')
  return 'Own camera activated; two exact coordinate/FOV readbacks, five rendering samples, deletion and return to gameplay verified locally. Visual flicker and remote evidence not assessed.'
 end
-local function focus(e,c,m)
- local a=call(e,'IsNuiFocused');local b=call(e,'IsNuiFocusKeepingInput')
- assertq(c.focusRequested==true and type(a)=='boolean' and type(b)=='boolean' and a==true and b==false,'Inspector keyboard focus/keep-input readback mismatch')
- metric(m,'focused',a);metric(m,'keepInput',b)
- return 'Global focus readback while inspector session requested focus; no focus-owner getter or native keyboard/close certification.'
+local function focus(e,c,m,cleanup,alive)
+ for _,n in ipairs({'IsNuiFocused','IsNuiFocusKeepingInput','SetNuiFocus','SetNuiFocusKeepInput',
+  'SetGameKeyboardBlocked','SetGameMouseBlocked','Wait'})do requiref(e,n)end
+ local function live()assertq(alive() and safeCurrent(c),'NUI focus probe cancelled')end
+ live()
+ local a,b=call(e,'IsNuiFocused'),call(e,'IsNuiFocusKeepingInput')
+ assertq(c.focusRequested==true and a==true and b==false,'Inspector keyboard focus/keep-input baseline mismatch')
+ metric(m,'initialFocused',true);metric(m,'initialKeepInput',false)
+ -- These are documented resource-scoped input blockers, cleared on stop.
+ -- Protect raw game controls before briefly releasing this inspector page's
+ -- own focus. Do not inject any game key or collect a person's input.
+ local keyboard,mouse=false,false
+ local function unblock()
+  local ok=true
+  if mouse then local yes,v=pcall(call,e,'SetGameMouseBlocked',false);local released=yes and v~=false;if released then mouse=false end;ok=ok and released end
+  if keyboard then local yes,v=pcall(call,e,'SetGameKeyboardBlocked',false);local released=yes and v~=false;if released then keyboard=false end;ok=ok and released end
+  return ok
+ end
+ cleanup(unblock)
+ keyboard=true;assertq(call(e,'SetGameKeyboardBlocked',true)~=false,'Own keyboard blocker refused')
+ mouse=true;assertq(call(e,'SetGameMouseBlocked',true)~=false,'Own mouse blocker refused')
+ call(e,'Wait',50);live();call(e,'SetNuiFocusKeepInput',false);call(e,'SetNuiFocus',false,false)
+ local unfocused=false
+ for i=1,15 do
+  live()
+  if call(e,'IsNuiFocused')==false and call(e,'IsNuiFocusKeepingInput')==false then unfocused=true;break end
+  if i<15 then call(e,'Wait',50)end
+ end
+ assertq(unfocused,'NUI focus did not release or another page already holds it; no focus takeover attempted')
+ metric(m,'releasedFocus',true)
+ call(e,'Wait',50);live()
+ -- Never reacquire if another resource has obtained keyboard or mouse focus.
+ assertq(call(e,'IsNuiFocused')==false,'Another page gained focus; inspector did not steal it')
+ call(e,'SetNuiFocusKeepInput',false);call(e,'SetNuiFocus',true,true)
+ local restored=false
+ for i=1,15 do
+  live()
+  if call(e,'IsNuiFocused')==true and call(e,'IsNuiFocusKeepingInput')==false then restored=true;break end
+  if i<15 then call(e,'Wait',50)end
+ end
+ assertq(restored,'Inspector focus restoration not verified')
+ metric(m,'restoredFocus',true);metric(m,'restoredKeepInput',false)
+ -- Cleanup releases only this resource's raw-control blocking requests,
+ -- never forces focus on cancel. Main inspector's close releases its page.
+ assertq(unblock(),'Own input-block release calls failed')
+ metric(m,'inputBlockReleaseAccepted',true)
+ return 'Inspector requested and observed baseline focus, released it while issuing resource-local raw-control blockers, then reacquired only with no competing page. Focus and keep-input state restored; actual physical input routing, ESC/chat/F8 behavior and suppression pixels not certified.'
 end
 local function finish(s)
  if s.cleaned then return s.clean end;s.cleaned=true;local ok=true
@@ -433,10 +556,11 @@ function A.run(id,c)
    elseif route=='settings' then return settings(e,c,m) elseif route=='voice' then return voice(e,c,m)
    elseif route=='player-bag' or route=='entity-bag' then return statebag(e,c,m,cleanup,route=='entity-bag')
    elseif route=='map' then return map(e,c,m,cleanup) elseif route=='door' then return readDoor(e,c,m)
-   elseif route=='focus' then return focus(e,c,m)
+   elseif route=='focus' then return focus(e,c,m,cleanup,function()return active==s end)
    elseif route=='camera' then return camera(e,c,m,cleanup,function()return active==s end)
    elseif route=='idle-camera' then return idleCamera(e,c,m,cleanup,function()return active==s end)
-   elseif route=='waypoint' then return waypoint(e,c,m,cleanup,function()return active==s end) end
+   elseif route=='waypoint' then return waypoint(e,c,m,cleanup,function()return active==s end)
+   elseif route=='phone-pose' then return phonePose(e,c,m,cleanup,function()return active==s end) end
    error('Unknown probe',0)
   end)
   local clean=finish(s);if #s.cleanup>0 then metric(m,'cleanupVerified',clean)end

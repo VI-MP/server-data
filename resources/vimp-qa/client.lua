@@ -1,6 +1,9 @@
--- Pilot measures only a consented, server-bound remote lab actor. Never spawns or commands actors.
+-- Measures only a consented, server-bound remote lab actor. Never spawns or commands actors.
 local E='vimp-qa-inspector:'
-local supported={F1=true,F2=true}
+local flags={F1={},F2={walking='IsPedWalking',running='IsPedRunning',sprinting='IsPedSprinting'},F3={},
+    F5={duck='IsPedDucking'},F7={jump='IsPedJumping',air='IsEntityInAir'},F8={climb='IsPedClimbing'},
+    F9={fall='IsPedFalling',air='IsEntityInAir'},F10={ragdoll='IsPedRagdoll',getup='IsPedGettingUp'}}
+local function supported(id)return type(QAMotion)=='table' and flags[QAMotion.kind(id)] end
 local running,shown=nil,nil
 local seq=0
 local function api(name,...)
@@ -18,8 +21,10 @@ end
 local function report(id,rev,status,message,metrics,canRun,runId)
     api('SetCaseReport',id,rev,{status=status,message=message,metrics=metrics or {},canRun=canRun==true,runId=runId or ''})
 end
-local function capabilities()
+local function capabilities(id)
     for _,n in ipairs({'GetGameTimer','GetEntityCoords','GetEntityHeading','GetEntitySpeed'}) do if type(_ENV[n])~='function' then return false end end
+    local names=supported(id);if not names then return false end
+    for _,name in pairs(names) do if type(_ENV[name])~='function' then return false end end
     return true
 end
 local function refresh()
@@ -28,11 +33,11 @@ local function refresh()
     if running and (id~=running.id or rev~=running.rev) then running=nil end
     if running then return end
     local ped,sid=actor(id,rev)
-    local capable=capabilities()
+    local capable=capabilities(id)
     local key=tostring(id)..':'..tostring(rev)..':'..tostring(ped)..':'..tostring(sid)..':'..tostring(capable)
     if shown==key then return end
     shown=key
-    if not supported[id] then
+    if not supported(id) then
         local adapter=type(QAHeadlessCases)=='table' and QAHeadlessCases.describe(id)
         report(id,rev,'NOT_RUN',adapter and adapter.message or 'Use the case guide: visual or lab execution requires its specific fixture.',nil,false)
     elseif not capable then
@@ -46,7 +51,7 @@ end
 AddEventHandler(E..'selected',function() shown=nil;refresh() end)
 AddEventHandler(E..'runRequested',function(id,rev)
     local current,r=selection()
-    if running or id~=current or rev~=r or not supported[id] or not capabilities() then return end
+    if running or id~=current or rev~=r or not supported(id) or not capabilities(id) then return end
     local ped,sid=actor(id,rev)
     if not ped or not sid then shown=nil;refresh();return end
     seq=seq+1
@@ -69,7 +74,9 @@ CreateThread(function()
                     local ok,accepted=pcall(function()
                         local c=GetEntityCoords(ped,false)
                         if not c then return false end
-                        return QAMotion.sample(run.stats,elapsed,c.x,c.y,c.z,GetEntityHeading(ped),GetEntitySpeed(ped))
+                        local observed={}
+                        for label,name in pairs(supported(run.id)) do local value=_ENV[name](ped);if type(value)~='boolean' then return false end;observed[label]=value end
+                        return QAMotion.sample(run.stats,elapsed,c.x,c.y,c.z,GetEntityHeading(ped),GetEntitySpeed(ped),observed)
                     end)
                     if not ok or not accepted then
                         running=nil
@@ -82,7 +89,7 @@ CreateThread(function()
                 end
             end
         else refresh() end
-        Wait(100)
+        Wait(running and 50 or 100)
     end
 end)
 AddEventHandler('onClientResourceStop',function(r) if r==GetCurrentResourceName() or r=='vimp-qa-inspector' then running=nil;shown=nil end end)

@@ -7,7 +7,7 @@ function GetGameTimer()return time end
 function RegisterCommand(n,fn) C[n]=fn end
 function RegisterNetEvent(n,fn) E[n]=fn end
 function AddEventHandler(n,fn) H[n]=fn end
-function TriggerClientEvent(n,id,ok,ttl,mode,discoverProps)emitted[#emitted+1]={n=n,id=id,ok=ok,ttl=ttl,mode=mode,discoverProps=discoverProps}end
+function TriggerClientEvent(n,id,ok,ttl,mode,discoverProps,longSuite)emitted[#emitted+1]={n=n,id=id,ok=ok,ttl=ttl,mode=mode,discoverProps=discoverProps,longSuite=longSuite}end
 function CreateThread(fn) T[#T+1]=coroutine.create(fn) end
 function Wait(ms)coroutine.yield(ms)end
 function GetCurrentResourceName()return 'vimp-qa-inspector'end
@@ -110,3 +110,22 @@ discoveryGrant();grant(7);r=request(7);check(r.ok==true and r.discoverProps==fal
 convars.vimp_qa_profile='remote-visual';convars.vimp_qa_remote='1';convars.sv_master='0';convars.sv_password='private-test'
 discoveryGrant();grant(7);r=request(7);check(r.ok==true and r.discoverProps==false,'remote never receives discovery')
 print(('discovery server checks: %d PASS'):format(count-prior))
+
+-- Long grant is opt-in and strictly private. Ordinary/public grants are unchanged.
+local prior=count
+local function fullGrant(src) C.qa_inspector(src or 0,{'grant-suite','7'}) end
+convars={vimp_qa_inspector='1',vimp_qa_profile='local-visual',sv_master='0'}
+players={'7'}; endpoints[7]='127.0.0.1'; C.qa_inspector(0,{'revoke','7'})
+fullGrant();check(request(7).ok==false,'long suite requires explicit convar')
+convars.vimp_qa_automatic_suite='1';grant(7);local r=request(7);check(r.ok==true and r.ttl<=900000 and r.longSuite==false,'ordinary grant unchanged')
+fullGrant(7);check(request(7).longSuite==false,'client cannot extend grant')
+fullGrant();r=request(7);check(r.ok==true and r.ttl>14390000 and r.longSuite==true and r.discoverProps==false,'explicit private long grant')
+time=time+901000;check(request(7).ok==true,'survives ordinary expiry')
+players={'7','8'};tick();check(request(7).ok==false,'nonloopback entrant invalidates long grant')
+fullGrant();check(request(7).ok==false,'mixed lab refuses long grant')
+players={'7'};fullGrant();check(request(7).longSuite==true,'isolated lab can regrant')
+convars.vimp_qa_automatic_suite='0';tick();check(request(7).ok==false,'opt-in removal revokes')
+convars.vimp_qa_automatic_suite='1';fullGrant();time=time+14400001;tick();check(request(7).ok==false,'long grant has hard expiry')
+convars.vimp_qa_profile='public-observer';convars.vimp_qa_public_observer='1';convars.sv_master='1';fullGrant();check(request(7).ok==false,'public profile refuses long grant')
+grant(7);r=request(7);check(r.ok==true and r.ttl<=900000 and r.longSuite==false,'public ordinary grant unchanged')
+print(('suite long-grant checks: %d PASS'):format(count-prior))

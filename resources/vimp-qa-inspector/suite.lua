@@ -12,7 +12,7 @@ function QASuite.new(ids,t,opts)
     end
     opts=opts or {}
     return {ids=ordered,index=1,results={},started=t,caseStarted=t,
-        phase='SELECT',running=true,limit=math.max(1000,math.min(800000,opts.limit or 800000)),
+        phase='SELECT',running=true,limit=math.max(1000,math.min(14400000,opts.limit or 800000)),
         timeout=math.max(1000,math.min(60000,opts.timeout or 25000)),
         observation=math.max(1000,math.min(30000,opts.observation or 8000))}
 end

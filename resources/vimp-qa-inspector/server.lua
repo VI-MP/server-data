@@ -4,6 +4,7 @@ local catalogIds={}
 for _,c in ipairs(QAInspectorCatalog or {}) do catalogIds[c.id]=true end
 local event = 'vimp-qa-inspector:'
 local ttl = 15 * 60 * 1000
+local suiteTtl = 4 * 60 * 60 * 1000
 local offerSeq=0
 local function now() return GetGameTimer() end
 local function profile()
@@ -40,6 +41,11 @@ local function eligible(id)
 end
 -- Extra opt-in never follows an ordinary inspector grant. The whole lab must
 -- stay unlisted, loopback-only and explicitly configured for discovery.
+local function suitePolicy()
+    if profile()~='local-visual' or GetConvar('vimp_qa_automatic_suite','0')~='1' then return false end
+    for _,v in ipairs(GetPlayers()) do if not loopback(tonumber(v)) then return false end end
+    return true
+end
 local function discoveryPolicy()
     if profile()~='local-visual' or GetConvar('vimp_qa_ambient_prop_discovery','0')~='1' then return false end
     for _,v in ipairs(GetPlayers()) do if not loopback(tonumber(v)) then return false end end
@@ -54,7 +60,7 @@ end
 local function elapsed(t) return (now()-t)&0xffffffff end
 local function granted(id)
     local g=grants[id]
-    return eligible(id) and g and g.profile==profile() and elapsed(g.at)<ttl and (not g.discoverProps or discoveryPolicy())
+    return eligible(id) and g and g.profile==profile() and elapsed(g.at)<g.ttl and (not g.discoverProps or discoveryPolicy()) and (not g.suite or suitePolicy())
 end
 local function volunteerValid(id)
     local v=volunteers[id]
@@ -107,7 +113,7 @@ RegisterCommand('qa_inspector',function(src,args)
         if not granted(id) then print('[qa-inspector] offer denied: active console grant required');return end
         local g=grants[id]
         if g.offered and elapsed(g.offered)<120000 then print('[qa-inspector] offer rate limited');return end
-        local remaining=math.min(120000,ttl-elapsed(g.at))
+        local remaining=math.min(120000,g.ttl-elapsed(g.at))
         if remaining<1000 then return end
         g.offered=now();offerSeq=offerSeq+1
         TriggerClientEvent(event..'offer',id,offerSeq,remaining)
@@ -126,12 +132,16 @@ RegisterCommand('qa_inspector',function(src,args)
         else print('[qa-inspector] bind denied: recognized case, authorized viewer, consenting actor in same bucket. Remote requires both grants; bindbot is local-only.') end
         return
     end
-    if mode~='grant' or not eligible(id) then
+    if (mode~='grant' and mode~='grant-suite') or not eligible(id) then
         local current,why=profile()
         if not current then print('[qa-inspector] denied: '..why)
         elseif not livePlayer(id) then print('[qa-inspector] denied: player ID is not connected (numeric ID without #)')
         else print('[qa-inspector] denied: local-visual requires loopback; remote-visual requires explicit private opt-in') end
         return
+    end
+    local longSuite=mode=='grant-suite'
+    if longSuite and (args[3]~=nil or not suitePolicy()) then
+        print('[qa-inspector] suite grant denied: explicitly enabled, unlisted loopback-only lab required.');return
     end
     local discoverProps=args[3]=='discover-props'
     if args[3]~=nil and not discoverProps then print('[qa-inspector] unknown grant option');return end
@@ -139,9 +149,9 @@ RegisterCommand('qa_inspector',function(src,args)
         print('[qa-inspector] ambient prop discovery denied: private loopback-only lab and explicit convar required.');return
     end
     -- Regrant cannot leave broader previous consent alive.
-    if grants[id] and (grants[id].profile~=profile() or grants[id].discoverProps~=discoverProps) then revoke(id) end
-    grants[id]={at=now(),profile=profile(),discoverProps=discoverProps}; lastRequest[id]=nil
-    print(('[qa-inspector] player %d granted access for 15 minutes; they must type /qa_inspect to consent.'):format(id))
+    if grants[id] and (grants[id].profile~=profile() or grants[id].discoverProps~=discoverProps or grants[id].suite~=longSuite) then revoke(id) end
+    grants[id]={at=now(),profile=profile(),discoverProps=discoverProps,suite=longSuite,ttl=longSuite and suiteTtl or ttl}; lastRequest[id]=nil
+    print(('[qa-inspector] player %d granted access for %d minutes; they must type /qa_inspect to consent.'):format(id,grants[id].ttl/60000))
 end,false)
 RegisterNetEvent(event..'volunteer',function(on)
     local id=tonumber(source);if not id or not livePlayer(id) then return end
@@ -164,7 +174,7 @@ RegisterNetEvent(event..'request',function()
     lastRequest[id]=now()
     if not granted(id) then revoke(id);lastRequest[id]=now();return end
     print(('[qa-inspector] player %d requested inspector; access confirmed.'):format(id))
-    TriggerClientEvent(event..'permission',id,true,ttl-elapsed(grants[id].at),profile(),grants[id].discoverProps==true and discoveryPolicy())
+    TriggerClientEvent(event..'permission',id,true,grants[id].ttl-elapsed(grants[id].at),profile(),grants[id].discoverProps==true and discoveryPolicy(),grants[id].suite==true and suitePolicy())
 end)
 AddEventHandler('playerDropped',function() local id=tonumber(source); if id then grants[id]=nil;lastRequest[id]=nil;lastCase[id]=nil;bindings[id]=nil;removeActor(id) end end)
 AddEventHandler('onResourceStop',function(r) if r==GetCurrentResourceName() then for id in pairs(grants) do revoke(id) end end end)

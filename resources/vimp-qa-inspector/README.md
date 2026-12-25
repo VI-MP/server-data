@@ -25,8 +25,14 @@ choose all, current group, or from current selection and click **Iniciar suite**
 The controller advances after terminal results or a bounded 25-second timeout;
 it holds a looping playback for eight seconds to collect readbacks. It cleans
 up its own fixtures and never takes another resource's camera. Stop at any
-time; opening the pause menu or grant expiry cancels. A grant lasts at most
-15 minutes; save the local JSON and renew explicitly if more cases remain.
+time; opening the pause menu or grant expiry cancels. An ordinary grant lasts 15 minutes and covers smaller groups. To run all 421
+cases continuously, set `vimp_qa_automatic_suite 1` in the unlisted, strictly
+loopback-only lab and use `qa_inspector grant-suite <connected player ID>`.
+Then consent by opening `/qa_inspect` and select All. This separate console-only
+suite grant lasts four hours (enough for every 25-second deadline); it is revoked
+if the opt-in is removed, the profile changes, a non-loopback participant joins,
+or the operator revokes it. It does not include ambient-prop discovery. The
+ordinary 15-minute grant and public/remote observer grants are unchanged.
 The export is session-local; copy it before closing or refreshing. No telemetry
 or images are sent to a remote service.
 

@@ -21,3 +21,12 @@ local seen={};dofile('resources/vimp-qa-inspector/catalog.lua');local all={};for
 local a=QASuite.new(all,0);for i,id in ipairs(all)do local op,nextId=QASuite.next(a,i);assert(op=='select' and nextId==id);assert(QASuite.selected(a,id,i,i));assert(QASuite.record(a,i,id,i,'BLOCKED','NO_ADAPTER','deliberate fixture',{},'none'));assert(not seen[id]);seen[id]=true end
 assert(#a.results==421 and QASuite.summary(a).counts.BLOCKED==421 and not a.running)
 print('suite: bounded sequencing, stale revision, observation dwell, timeout, local result non-certification, cancellation, wrap, 421-ID traversal PASS')
+
+local full=QASuite.new(all,0,{limit=14399000})
+for i,id in ipairs(all) do
+    local at=(i-1)*26000
+    assert(QASuite.next(full,at)=='select');assert(QASuite.selected(full,id,i,at));
+    assert(QASuite.next(full,at+25000)=='timeout');assert(QASuite.timeout(full,at+25000))
+end
+assert(full.phase=='DONE' and #full.results==421 and QASuite.summary(full).counts.BLOCKED==421)
+print('suite full worst-case time budget: 421 deadline cases without renewal PASS')

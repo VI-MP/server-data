@@ -132,9 +132,10 @@ RegisterCommand('qa_inspect',function()
     if active then close('Inspector closed.');return end
     dismissOffer();awaiting=now();TriggerServerEvent(E..'request')
 end,false)
-RegisterNetEvent(E..'permission',function(ok,remaining,mode,discoverProps)
+RegisterNetEvent(E..'permission',function(ok,remaining,mode,discoverProps,longSuite)
     if ok~=true then dismissOffer();grantUntil=nil;if active then close('QA permission revoked.') else awaiting=nil;printReason('Not authorized. Ask the lab console to grant access.') end;return end
-    if not awaiting or elapsed(now(),awaiting)>5000 or type(remaining)~='number' or remaining<=0 or remaining>900000 then return end
+    local limit=mode=='local-visual' and longSuite==true and 14400000 or 900000
+    if not awaiting or elapsed(now(),awaiting)>5000 or type(remaining)~='number' or remaining~=remaining or remaining<=0 or remaining>limit then return end
     awaiting=nil;grantUntil={start=now(),duration=remaining,mode=mode,discoverProps=mode=='local-visual' and discoverProps==true};open()
 end)
 RegisterNetEvent(E..'offer',function(id,remaining)
@@ -208,6 +209,8 @@ register('qaSuiteStart',function(d)
     local from=d.scope=='remaining' and byId[s.id] or 1
     local group=catalogue[byId[s.id]].group
     for i=from,#catalogue do local c=catalogue[i];if d.scope~='group' or c.group==group then ids[#ids+1]=c.id end end
+    -- A full 421-case run must fit even if every case reaches its deadline.
+    if #ids*26000+1000>remaining then return false,'Not enough grant time for this scope. In a private lab, use qa_inspector grant-suite <id> and reopen.' end
     suite=QASuite.new(ids,now(),{limit=remaining-1000});suiteReport();return true
 end)
 register('qaSuiteStop',function(d)

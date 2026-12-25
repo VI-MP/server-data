@@ -17,6 +17,11 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y lua5.4
       - name: Test spawnmanager and basic-gamemode
         run: lua5.4 tests/spawn_spec.lua
+      - name: Test synctest
+        run: |
+          for file in resources/synctest/*.lua; do luac5.4 -p "$file" || exit 1; done
+          lua5.4 tests/synctest_orders_spec.lua
+          lua5.4 tests/synctest_panel_spec.lua
       - name: Check character studio
         working-directory: resources/vimp-appearance
         run: |
@@ -49,3 +54,18 @@ jobs:
           lua5.4 tests/showroom_bridge_spec.lua client.lua tests/client_harness.lua
           lua5.4 tests/showroom_world_spec.lua .
           lua5.4 tests/showroom_camera_spec.lua
+
+  synctest-page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install a browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/page" --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/page/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Test synctest's page
+        run: NODE_PATH="$RUNNER_TEMP/page/node_modules" node tests/synctest_panel_ui.cjs

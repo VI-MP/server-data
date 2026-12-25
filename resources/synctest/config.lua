@@ -24,6 +24,10 @@ Config.fallbackZ = 6.0
 Config.length = 25.0
 Config.gap = 3.0
 
+-- With more bots than this, only the first 15 lanes line up; the others wait out of sight until someone starts them
+-- (/bots, or /synctest start <lane>).
+Config.row = 20
+
 -- Cars within this many metres of the lanes' middle are hidden from everyone each time the bots line up (the ones an
 -- earlier run left, and anybody's parked there): /synctest clear does it at any time.
 Config.clearRadius = 40.0

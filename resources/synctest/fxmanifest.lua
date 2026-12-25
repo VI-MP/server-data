@@ -5,4 +5,8 @@ description 'Sync test: a row of bots (vimp-bot --synctest) each walk, run, jump
 
 shared_script 'config.lua'
 server_script 'server.lua'
-client_script 'client.lua'
+client_scripts { 'client.lua', 'panel.lua' }
+
+-- /bots, or the Home key: the camera and the buttons.
+ui_page 'html/index.html'
+files { 'html/index.html', 'html/panel.css', 'html/lanes.js', 'html/panel.js' }

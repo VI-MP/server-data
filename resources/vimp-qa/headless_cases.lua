@@ -148,6 +148,11 @@ local modes = {
   ["EXT.DIST.U03"] = "sim_tests",
   ["EXT.DIST.U04"] = "sim_tests",
   ["EXT.DIST.U05"] = "sim_tests",
+  ["EXT.SRV.D04"] = "real_fixture",
+  ["EXT.SRV.D06"] = "real_fixture",
+  ["EXT.SRV.D07"] = "real_fixture",
+  ["EXT.SRV.H03"] = "real_fixture",
+  ["EXT.SRV.R09"] = "real_fixture",
 }
 function QAHeadlessCases.describe(id)
   local mode=modes[id]

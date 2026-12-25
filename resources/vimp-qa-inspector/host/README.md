@@ -4,7 +4,7 @@ Standalone companion for `vimp-qa` and QA Inspector, not a new multiplayer servi
 
 ## Coverage
 
-The included immutable-by-convention JSON catalog defines **147 concrete headless recipes** from the local reference snapshot of VI:MP `8ad6933f62c604020bf4eb75e937ad7e924cb946`: 85 official cases (all 30 declared bot stimuli included), 20 NET-X cases, and 42 EXT.SRV / EXT.DIST cases. Primary lane recipes: 39; primary simulator recipes: 108. Some socket recipes also have optional exact simulator subtests. These are real invocations of VI:MP's existing test tools, **not 147 completed gameplay tests**, and not all 421 cases are here. `R5/R6/R7` are intentionally routed to actual join/range/drop simulation tests instead of pretending a turn lane measures scope.
+The included immutable-by-convention JSON catalog defines **152 concrete headless recipes** from the local reference snapshot of VI:MP `8ad6933f62c604020bf4eb75e937ad7e924cb946`: 85 official cases (all 30 declared bot stimuli included), 20 NET-X cases, and 47 EXT.SRV / EXT.DIST cases. Primary lane recipes: 39; primary simulator recipes: 108; real server resource fixtures: 5. Some socket recipes also have optional exact simulator subtests. These are real invocations of VI:MP's existing test tools, **not 152 completed gameplay tests**, and not all 421 cases are here. `R5/R6/R7` are intentionally routed to actual join/range/drop simulation tests instead of pretending a turn lane measures scope.
 
 The package contains:
 - `headless_cases.json`: precise case IDs, lane names, exact upstream Rust test names, original stimulus scope or partial scope, and evidence boundary.
@@ -48,7 +48,24 @@ py -3 qa_host_runner.py run NET-X05 --out evidence/NET-X05-001 --repo C:\Project
 
 The test runner uses `cargo test --locked --offline -p <fixed-package> --test <fixed-target> <exact-test> -- --exact` (or --lib). Only the exact case's known names are accepted; a zero-test result, missing test, compile error, ignored test, inconsistent summary, timeout, or unsupported dependency is **INCONCLUSIVE**, not success. Existing simulator tests can be rerun against a different checkout but require source review if behavior changed. Output includes the local checkout commit if Git metadata is available, dirty flag, exact target/test names and separate logs. Where both modes exist, use `--mode sim_tests` to select the established Rust subtests separately; a headless result is scoped to mode.
 
-### Output and result semantics
+### Real server resource fixtures
+Five cases exercise documented server natives directly in a real, disposable server process using the supplied compatible server binary. They do not require the game, Cargo, other players, or a bot binary:
+- D04: crash during own uncommitted SQLite transaction, reopen and independent integrity/readback.
+- D06: failed DDL rollback followed by successful migration and repeat no-op, witness table unaffected.
+- D07: transient write lock with independent SQLite connection, explicit lock error and retry, plus independently checked resource heartbeat (100ms target; 2s fixture stall threshold).
+- R09: restart, prior committed KVP/DB recovery, no previous generation fixture console handler.
+- H03: private loopback HTTP callback behavior and protocol redirect/redirect-loop bound.
+Each case generates its own fixed resource, config, owned fixture database, markers and logs in the new evidence folder. Only an explicitly supplied trusted vimp-server executable is run, with sv_master 0, loopback-only bind, strict database policy and no shared resources. Only the owned server instance is intentionally killed in the crash cases. No public host, arbitrary URL, arbitrary Lua, database path or console command can be supplied. This is scoped server evidence: real bugs may be reported FAIL; missing API/fixture/timeout or ambiguous heartbeat sampling is BLOCKED. A headless PASS still does not promote whole-case or visual status. Source compatibility must be checked on newer builds.
+
+```powershell
+py -3 qa_host_runner.py run EXT.SRV.D04 --out evidence/D04-new --server-bin C:\path\vimp-server.exe
+py -3 qa_host_runner.py run-all --kind real_fixture --out evidence/server-fixtures --server-bin C:\path\vimp-server.exe
+```
+
+### Real execution evidence
+Executed on the official Windows Stable 0.3.9 server binary (SHA-256 356d6a639c071fa8381d2cf28297e85488378c21b9b4a8d4fdaa1bf81f7af092). D04, D06, H03 and R09 passed their actual resource and independent host witnesses. D07 correctly FAILED the responsiveness criterion: a committed 100ms-target resource heartbeat showed a consecutive 5582ms scheduler gap (healthy baseline 154/139ms) during the held SQLite write lock, although rollback, retry and integrity passed. This is a real defect worth pursuing in the core server; no production instance was altered. These results do not certify a newer binary, a game client, or unrelated conditions.
+
+## Output and result semantics
 
 Each run must have a *new* output directory; duplicate run directories are refused without overwrite. The file `result.json` always separates:
 - `headless_status`: PASS only if complete, consistent actual judge or exact Rust assertion evidence exists; FAIL only if the judge or assertion really failed; BLOCKED, ABORTED, or INCONCLUSIVE otherwise.

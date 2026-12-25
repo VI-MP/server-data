@@ -3,7 +3,7 @@ QARuntimeState={}
 local A=QARuntimeState
 local routes={['QA.CLIENT.ZONES']='zone',['QA.CLIENT.PROMPT.NATIVE']='prompt',['QA.CLIENT.PROMPT.OPTIONS']='prompt-options',
  ['QA.CLIENT.SETTINGS']='settings',['QA.CLIENT.VOICE']='voice',['QA.CLIENT.STATE.PLAYER']='player-bag',['QA.CLIENT.STATE.ENTITY']='entity-bag',
- ['QA.CLIENT.MAP.HUD']='map',['QA.CLIENT.CAMERA.SCRIPT']='camera',['QA.CLIENT.NUI.FOCUS']='focus',['W7']='door',['QA.EXTRA.WORLD.DOOR-STATE']='door',['QA.CLIENT.DOOR.FIXTURE']='door'}
+ ['QA.CLIENT.MAP.HUD']='map',['QA.CLIENT.WAYPOINT']='waypoint',['QA.CLIENT.CAMERA.IDLE']='idle-camera',['QA.CLIENT.CAMERA.SCRIPT']='camera',['QA.CLIENT.NUI.FOCUS']='focus',['W7']='door',['QA.EXTRA.WORLD.DOOR-STATE']='door',['QA.CLIENT.DOOR.FIXTURE']='door'}
 function A.supports(id)return routes[id]~=nil end
 local registries={door=nil,entity=nil};local active=nil;local settingRegistered=false
 local function requiref(e,n)if type(e[n])~='function' then error('Missing verified API: '..n,0) end;return e[n] end
@@ -148,15 +148,155 @@ local function statebag(e,c,m,cleanup,entity)
  return 'Explicit own bag nonreplicated scratch readback, removal verified separately; server and receiver routing not tested.'
 end
 local function map(e,c,m,cleanup)
+ local required={'CreateMapCategory','RemoveMapCategory','CreateMapGroup','AddMapHeading',
+  'SetMapCategoryHighlighted','SetMapCategoryVisible','SetBlipMapGroup','BlipAddForCoords','DoesBlipExist',
+  'GetBlipCoords','SetBlipCustomName','ClearBlip','PlayerPedId','DoesEntityExist','IsEntityAPed','IsPedAPlayer','GetEntityCoords','vector3','Wait'}
+ for _,n in ipairs(required) do requiref(e,n)end
+ local p=position(e,ownPlayer(e))
  local id='qa-runtime-state-tab';local group='qa-runtime-state-group'
- -- Unique resource-scoped IDs, no built-in IDs or existing resource-owned categories touched.
+ -- Own registry IDs, no built-in tab or another resource's category touched.
  assertq(call(e,'CreateMapCategory',id,'QA private category')==true,'Own category creation refused (existing/capability)')
  cleanup(function()return call(e,'RemoveMapCategory',id)==true end)
  assertq(call(e,'CreateMapGroup',id,group,'QA group')==true,'Own group creation refused')
  assertq(call(e,'AddMapHeading',group,'QA heading')==true and call(e,'SetMapCategoryHighlighted',id,true)==true,'Own category heading/highlight refused')
- assertq(call(e,'SetMapCategoryVisible',id,false)==true and call(e,'SetMapCategoryVisible',id,true)==true,'Own category visibility rejected')
- metric(m,'categoryAccepted',true);metric(m,'groupAccepted',true);metric(m,'headingAccepted',true);metric(m,'hideShowAccepted',true)
- return 'Own map category/group registry lifecycle only; empty categories may not render; no blip/model hash guessed, minimap pixels unverified.'
+ current(c)
+ -- 0x811F9939 is used by this repository's vimp-derby/zones_client.lua;
+ -- no entity-blip arguments or unverified style hash guessed.
+ local q={x=p.x+4,y=p.y+2,z=p.z}
+ local blip=call(e,'BlipAddForCoords',0x811F9939,call(e,'vector3',q.x,q.y,q.z))
+ assertq(int(blip,1,0x7fffffff),'Own coordinate blip creation refused')
+ cleanup(function()
+  if call(e,'DoesBlipExist',blip)==true then call(e,'ClearBlip',blip)end
+  return call(e,'DoesBlipExist',blip)==false
+ end)
+ local exact=false
+ for i=1,20 do
+  current(c)
+  if call(e,'DoesBlipExist',blip)==true then
+   local at=call(e,'GetBlipCoords',blip)
+   if at and validN(at.x,q.x-.1,q.x+.1) and validN(at.y,q.y-.1,q.y+.1) and validN(at.z,q.z-.1,q.z+.1) then exact=true;break end
+  end
+  if i<20 then call(e,'Wait',50)end
+ end
+ assertq(exact,'Own blip coordinate readback unavailable')
+ assertq(call(e,'SetBlipCustomName',blip,'QA map marker')==true,'Own blip name refused')
+ assertq(call(e,'SetBlipMapGroup',blip,group)==true,'Blip group assignment refused')
+ assertq(call(e,'SetMapCategoryVisible',group,false)==true and call(e,'SetMapCategoryVisible',group,true)==true,'Own group hide/show rejected')
+ assertq(call(e,'SetBlipMapGroup',blip,id)==true and call(e,'SetBlipMapGroup',blip,nil)==true,'Own blip reassignment/unassignment rejected')
+ assertq(call(e,'RemoveMapCategory',group)==true,'Own group deletion refused')
+ -- Group deletion must not delete its blip; unassigned marker exists independently.
+ assertq(call(e,'DoesBlipExist',blip)==true,'Blip vanished during category lifecycle')
+ metric(m,'categoryAccepted',true);metric(m,'groupAccepted',true);metric(m,'headingAccepted',true)
+ metric(m,'blipCoordinatesMatched',true);metric(m,'assignReassignUnassign',true);metric(m,'groupHideShow',true)
+ metric(m,'groupRemovedBlipRetained',true)
+ return 'Own map tab/group, heading and real coordinate blip creation/readback, assignment, visibility, reassignment, unassignment and group removal observed. Cleanup of owned blip and tab separately verified; no minimap pixels or global visibility claim.'
+end
+-- CLIENT-API.md documents the resource-owned idle-camera enable request and
+-- its aggregate readback. Never disable a pre-existing (possibly foreign) request.
+local function idleCamera(e,c,m,cleanup,alive)
+ for _,n in ipairs({'SetIdleCamEnabled','IsIdleCamEnabled','IsGameplayCamRendering','Wait'})do requiref(e,n)end
+ current(c)
+ assertq(call(e,'IsGameplayCamRendering')==true,'Gameplay camera unavailable; no other camera will be overridden')
+ local before=call(e,'IsIdleCamEnabled')
+ assertq(type(before)=='boolean','Idle camera state unavailable')
+ assertq(before==false,'Idle camera was already enabled; cannot attribute request ownership')
+ metric(m,'idleBaseline',false)
+ local asked,finished,clean=false,false,false
+ local function restore()
+  if finished then return clean end
+  finished=true
+  if not asked then clean=true;return true end
+  -- This API releases the calling resource's own enable request. Do not
+  -- touch global RenderScriptCams or another resource's view.
+  local ok,v=pcall(call,e,'SetIdleCamEnabled',false)
+  clean=ok and v~=false and call(e,'IsIdleCamEnabled')==false
+  return clean
+ end
+ cleanup(restore)
+ local function live()assertq(alive() and safeCurrent(c),'Idle camera probe cancelled')end
+ asked=true
+ local accepted=call(e,'SetIdleCamEnabled',true)
+ assertq(accepted~=false,'Own idle camera enable refused')
+ local enabled=false
+ for i=1,20 do
+  live()
+  if call(e,'IsIdleCamEnabled')==true then enabled=true;break end
+  if i<20 then call(e,'Wait',50)end
+ end
+ if not enabled then
+  if restore() then return 'Idle enable state never became true although request returned','FAIL' end
+  return 'Idle enable readback failed and restoration not verified','BLOCKED'
+ end
+ metric(m,'idleEnabled',true)
+ -- Sample state over real scheduler intervals; never wait for an idle cutaway
+ -- or claim the cinematic camera actually rendered from this policy readback.
+ local samples=0
+ for _=1,5 do
+  live()
+  assertq(call(e,'IsIdleCamEnabled')==true,'Idle enable state changed during observation')
+  samples=samples+1;call(e,'Wait',100)
+ end
+ live();metric(m,'enabledSamples',samples)
+ assertq(restore(),'Resource idle-camera request restoration unverified')
+ metric(m,'idleRestored',true)
+ return 'Idle camera enable request became active and remained enabled for five samples; own request removed and baseline false restored. Cinematic rendering, visual timing and gameplay camera pixels not certified.'
+end
+-- Exact waypoint creation arguments were supplied by the VI:MP owner and
+-- corroborated by native table entry N_0x43d5f41aed047ff0 (fffi). A waypoint is
+-- personal; never replace an existing one or clear an unrelated later waypoint.
+local function waypoint(e,c,m,cleanup,alive)
+ local required={'PlayerPedId','DoesEntityExist','IsEntityAPed','IsPedAPlayer','GetEntityCoords',
+  'GetGroundZFor_3dCoord','IsWaypointActive','GetWaypointCoords','N_0x43d5f41aed047ff0','SetWaypointOff','Wait'}
+ for _,n in ipairs(required) do requiref(e,n)end
+ local function live()assertq(alive() and safeCurrent(c),'Waypoint probe cancelled')end
+ live()
+ local before=call(e,'IsWaypointActive')
+ assertq(before==false,'Existing or unknown personal waypoint; did not overwrite')
+ local p=position(e,ownPlayer(e))
+ local x,y=p.x+8,p.y+5
+ local found,z=call(e,'GetGroundZFor_3dCoord',x,y,p.z+2.0)
+ assertq(found==true and validN(z,p.z-2,p.z+2),'Nearby waypoint ground unavailable')
+ local asked,cleaned,clean=false,false,false
+ local function ours()
+  if call(e,'IsWaypointActive')~=true then return false end
+  local at=call(e,'GetWaypointCoords')
+  return at and validN(at.x,x-.25,x+.25) and validN(at.y,y-.25,y+.25)
+ end
+ local function release()
+  if cleaned then return clean end;cleaned=true
+  if not asked then clean=true;return true end
+  local activeNow=call(e,'IsWaypointActive')
+  if activeNow==false then clean=true;return true end
+  -- Only remove a still-active marker whose coordinates match our exact
+  -- request. No GPS path/global waypoint clear and no unknown marker touched.
+  if activeNow~=true or not ours() then return false end
+  local ok,v=pcall(call,e,'SetWaypointOff')
+  clean=ok and v~=false and call(e,'IsWaypointActive')==false
+  return clean
+ end
+ cleanup(release)
+ live();assertq(call(e,'IsWaypointActive')==false,'Personal waypoint appeared before creation')
+ asked=true
+ local accepted=call(e,'N_0x43d5f41aed047ff0',x+0.0,y+0.0,z+0.0,0)
+ assertq(accepted~=false,'Waypoint creation refused')
+ local matched=false
+ for i=1,20 do
+  live()
+  if ours() then matched=true;break end
+  if i<20 then call(e,'Wait',50)end
+ end
+ if not matched then
+  if release() then return 'Waypoint creation never produced requested coordinates','FAIL' end
+  return 'Requested waypoint could not be identified; existing or changed waypoint left untouched','BLOCKED'
+ end
+ metric(m,'createdWaypointActive',true);metric(m,'waypointXYMatched',true)
+ for _=1,3 do
+  live();assertq(ours(),'Personal waypoint changed; no unrelated waypoint removed')
+  call(e,'Wait',100)
+ end
+ live();assertq(release(),'Own waypoint removal not verified; unrelated waypoint left untouched')
+ metric(m,'baselineRestored',true)
+ return 'Initially no waypoint; exact native creation produced requested XY, and only the matching marker was cleared. Inactive baseline restored; GPS route rendering or remote sync not certified.'
 end
 -- Known VI:MP camera signatures: client/natives_fivem.inc and the inspector's own
 -- cameraOpen/Close. No interpolation/idle toggle is guessed. Only this probe's
@@ -294,7 +434,9 @@ function A.run(id,c)
    elseif route=='player-bag' or route=='entity-bag' then return statebag(e,c,m,cleanup,route=='entity-bag')
    elseif route=='map' then return map(e,c,m,cleanup) elseif route=='door' then return readDoor(e,c,m)
    elseif route=='focus' then return focus(e,c,m)
-   elseif route=='camera' then return camera(e,c,m,cleanup,function()return active==s end) end
+   elseif route=='camera' then return camera(e,c,m,cleanup,function()return active==s end)
+   elseif route=='idle-camera' then return idleCamera(e,c,m,cleanup,function()return active==s end)
+   elseif route=='waypoint' then return waypoint(e,c,m,cleanup,function()return active==s end) end
    error('Unknown probe',0)
   end)
   local clean=finish(s);if #s.cleanup>0 then metric(m,'cleanupVerified',clean)end

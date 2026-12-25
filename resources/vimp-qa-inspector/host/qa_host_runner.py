@@ -14,6 +14,7 @@ import socket
 import stat
 import subprocess
 import sys
+import qa_real_fixtures
 import time
 from datetime import datetime, timezone
 
@@ -250,7 +251,7 @@ def dispatch(args):
     case=CASES[args.case]
     if args.cmd=="plan":
         a=dict(case)
-        a["command_example"]=f"python qa_host_runner.py run {args.case} --out evidence/{args.case}-NEW"+(" --bot-bin /path/to/vimp-bot --server-bin /path/to/vimp-server" if case["mode"]=="bot_socket" else " --repo /path/to/local/VI-MP")
+        a["command_example"]=f"python qa_host_runner.py run {args.case} --out evidence/{args.case}-NEW"+(" --bot-bin /path/to/vimp-bot --server-bin /path/to/vimp-server" if case["mode"]=="bot_socket" else " --server-bin /path/to/vimp-server" if case["mode"]=="real_fixture" else " --repo /path/to/local/VI-MP")
         print(json.dumps(a,ensure_ascii=False,indent=2));return 0
     out=Path(args.out).resolve()
     out.mkdir(parents=True,exist_ok=False)
@@ -266,6 +267,9 @@ def dispatch(args):
             checks=case["checks"] if case["mode"]=="sim_tests" else case.get("sim_checks")
             if not checks:raise Blocked("no matching exact Rust checks established")
             result["subchecks"].append(simulator_case(checks,out,args.repo))
+        elif mode=="real_fixture":
+            if case["mode"]!="real_fixture":raise Blocked("this case has no real server fixture")
+            result["subchecks"].append(qa_real_fixtures.fixture_case(case["id"],out,args.server_bin,sys.modules[__name__]))
         else:raise Blocked("invalid mode")
     except (Blocked,OSError,subprocess.SubprocessError) as e:
         result["subchecks"].append({"status":"BLOCKED","reason":str(e)})
@@ -407,8 +411,8 @@ def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__); sub=p.add_subparsers(dest="cmd",required=True)
     q=sub.add_parser("list");q.add_argument("--json",action="store_true")
     q=sub.add_parser("plan");q.add_argument("case",choices=CASES)
-    q=sub.add_parser("run");q.add_argument("case",choices=CASES);q.add_argument("--mode",choices=["auto","bot_socket","sim_tests"],default="auto");q.add_argument("--out",required=True);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin")
-    q=sub.add_parser("run-all");q.add_argument("--out",required=True);q.add_argument("--kind",choices=["all","bot_socket","sim_tests"],default="all");q.add_argument("--start-at",choices=CASES);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin")
+    q=sub.add_parser("run");q.add_argument("case",choices=CASES);q.add_argument("--mode",choices=["auto","bot_socket","sim_tests","real_fixture"],default="auto");q.add_argument("--out",required=True);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin")
+    q=sub.add_parser("run-all");q.add_argument("--out",required=True);q.add_argument("--kind",choices=["all","bot_socket","sim_tests","real_fixture"],default="all");q.add_argument("--start-at",choices=CASES);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin")
     q=sub.add_parser("watch");q.add_argument("--queue",required=True);q.add_argument("--results",required=True);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin");q.add_argument("--once",action="store_true")
     args=p.parse_args(argv)
     if args.cmd=="list":

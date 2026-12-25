@@ -219,7 +219,7 @@ register('qaSuiteStart',function(d)
     for i=from,#catalogue do local c=catalogue[i];if d.scope~='group' or c.group==group then ids[#ids+1]=c.id end end
     -- A full 421-case run must fit even if every case reaches its deadline.
     if #ids*26000+1000>remaining then return false,'Not enough grant time for this scope. In a private lab, use qa_inspector grant-suite <id> and reopen.' end
-    suite=QASuite.new(ids,now(),{limit=remaining-1000});suiteReport();return true
+    suite=QASuite.new(ids,now(),{limit=remaining-1000});suite.captureConsent=d.captureConsent==true;suiteReport();return true
 end)
 register('qaSuiteStop',function(d)
     local s=active
@@ -467,18 +467,26 @@ AddEventHandler(E..'selected',function(id,rev)
     if not s or not currentAllowed(s) or s.id~=id or s.rev~=rev or sceneRevision==rev then return end
     sceneRevision=rev;releaseFixture()
     s.appearanceObject=nil
-    if suite and suite.running and (id=='QA.CLIENT.CAPTURE.NATIVE' or id=='QA.CLIENT.CAPTURE.OVERHEAD') then
-        fixtureReport(s,'Capture needs separate per-attempt consent; unattended case was not executed.','BLOCKED','BLOCKED');return
+    local captureCase=id=='QA.CLIENT.CAPTURE.NATIVE' or id=='QA.CLIENT.CAPTURE.OVERHEAD'
+    local captureSuite=suite and suite.running and captureCase and suite or nil
+    if captureSuite and captureSuite.captureConsent~=true then
+        fixtureReport(s,'Game-only capture not authorized for this run; unattended case not executed.','BLOCKED','BLOCKED');return
     end
     if type(QAMedia)=='table' and QAMedia.supports(id) then
         s.localAdapter=grantUntil and grantUntil.mode=='local-visual'
         cameraClose(s);s.target=nil;s.targetMode='awaiting'
         if not s.localAdapter then fixtureReport(s,'UI/capture probe requires private loopback grant.','BLOCKED','BLOCKED');return end
-        stage(s,'PREPARING','Preparing private UI probe; capture always requires separate confirmation.')
+        stage(s,'PREPARING','Preparing private UI probe; game capture requires explicit per-run or per-case consent.')
         local epoch=previewEpoch
         local ctx={mode='local-visual',authorized=true,token=s.token,rev=rev,
             current=function()return grantUntil and grantUntil.mode=='local-visual' and fixtureCurrent(s,id,rev,epoch)==true end,
             report=function(phase,status,message,metrics)if grantUntil and grantUntil.mode=='local-visual' and fixtureCurrent(s,id,rev,epoch) then fixtureReport(s,message,phase,status,metrics)end end}
+        if captureSuite then
+            ctx.suiteCaptureAllowed=function()
+                return suite==captureSuite and suite.running and suite.captureConsent==true
+                    and suite.ids[suite.index]==id and ctx.current()==true
+            end
+        end
         local ok,accepted,why=pcall(QAMedia.run,id,ctx)
         if fixtureCurrent(s,id,rev,epoch) and (not ok or accepted~=true) then fixtureReport(s,'UI probe blocked: '..(type(why)=='string' and why or 'adapter unavailable.'),'BLOCKED','BLOCKED')end
         return
@@ -705,7 +713,11 @@ AddEventHandler(E..'selected',function(id,rev)
             return out
         end
         while fixtureCurrent(s,id,rev,epoch) and s.targetMode=='fixture' and ownFixture(f) and previewActor==f do
-            Wait(250)
+            -- Fast native flags (jump/fall/get-up) may last less than 250 ms.
+            -- Static private adapter interval only, no event/NUI control.
+            local period=finiteSequence and not sequenceDone and adapter.tickMs or 250
+            if type(period)~='number' or period%1~=0 or period<50 or period>250 then period=250 end
+            Wait(period)
             if not fixtureCurrent(s,id,rev,epoch) or s.targetMode~='fixture' or previewActor~=f then break end
             if not surveyed and elapsed(now(),f.at)>500 then
                 surveyed=true

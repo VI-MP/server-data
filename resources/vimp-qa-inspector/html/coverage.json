@@ -1475,6 +1475,11 @@
   ],
   "F8": [
     {
+      "mode": "local",
+      "runner": "inspector low-step climb fixture (private loopback only)",
+      "partial": true
+    },
+    {
       "mode": "headless",
       "runner": "qa_host_runner.py",
       "partial": true
@@ -1486,6 +1491,11 @@
     }
   ],
   "F10": [
+    {
+      "mode": "local",
+      "runner": "inspector knockout recovery fixture (private loopback only)",
+      "partial": true
+    },
     {
       "mode": "headless",
       "runner": "qa_host_runner.py",
@@ -3240,6 +3250,11 @@
   ],
   "QA.EXTRA.PROP.DYNAMIC": [
     {
+      "mode": "local",
+      "runner": "inspector local prop mechanics",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
@@ -3247,12 +3262,22 @@
   ],
   "QA.EXTRA.PROP.COMPOUND": [
     {
+      "mode": "local",
+      "runner": "inspector local prop mechanics",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
     }
   ],
   "QA.EXTRA.PROP.LIFECYCLE": [
+    {
+      "mode": "local",
+      "runner": "inspector local prop mechanics",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",
@@ -3374,6 +3399,11 @@
     }
   ],
   "QA.CLIENT.WAYPOINT": [
+    {
+      "mode": "local",
+      "runner": "inspector runtime state",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",
@@ -3497,6 +3527,11 @@
   ],
   "QA.CLIENT.CAMERA.IDLE": [
     {
+      "mode": "local",
+      "runner": "inspector runtime state",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
@@ -3541,6 +3576,11 @@
     }
   ],
   "QA.CLIENT.COLLISION.DYNAMIC": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",
@@ -3682,6 +3722,11 @@
     }
   ],
   "QA.CLIENT.MAP.PLACEMENT": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",
@@ -3985,6 +4030,11 @@
   ],
   "EXT.SRV.R09": [
     {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
@@ -4052,6 +4102,11 @@
   ],
   "EXT.SRV.D04": [
     {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
@@ -4071,12 +4126,22 @@
   ],
   "EXT.SRV.D06": [
     {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
     }
   ],
   "EXT.SRV.D07": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",
@@ -4108,6 +4173,11 @@
     }
   ],
   "EXT.SRV.H03": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",

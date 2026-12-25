@@ -284,3 +284,18 @@ check(cb('qaSelect',body({id='F2'})).ok,'select private F2');selectFixture()
 check(state().status=='RUNNING' and state().fixtureStage=='PLAYBACK' and ratio==.8,'private F2 selects finite gait sequence, not old loop')
 cb('qaClose',body({}))
 print('finite sequence client integration: 9 PASS')
+-- NUI consent is local, per-run only, and cannot authorize a future case/run.
+local captureCase='QA.CLIENT.CAPTURE.NATIVE';local captureContext;local captureCalls=0
+QAMedia={supports=function(id)return id==captureCase end,run=function(id,ctx)captureCalls=captureCalls+1;captureContext=ctx;return true end,cancel=function()end}
+local function captureRun(consent)
+ C.qa_inspect();E['vimp-qa-inspector:permission'](true,14400000,'local-visual',false,true);tick()
+ check(cb('qaSelect',body({id=captureCase})).ok,'select capture case without implicit consent')
+ check(cb('qaSuiteStart',body({scope='remaining',captureConsent=consent})).ok,'start capture scope')
+ tick();local current=state();check(current.caseId==captureCase and current.suite.running,'first capture selected automatically')
+ H['vimp-qa-inspector:selected'](current.caseId,current.rev);tick()
+end
+captureRun(false);check(captureCalls==0 and state().suite.counts.BLOCKED>=1,'unconsented automatic capture blocked');cb('qaSuiteStop',body({}));cb('qaClose',body({}))
+captureRun(true);check(captureCalls==1 and captureContext.suiteCaptureAllowed()==true,'trusted local run grants scoped capture');local priorCapture=captureContext
+check(cb('qaSuiteStop',body({})).ok and not priorCapture.suiteCaptureAllowed(),'cancel revokes capture permission');cb('qaClose',body({}))
+captureRun('true');check(captureCalls==1 and not priorCapture.suiteCaptureAllowed(),'string or previous consent cannot start capture');cb('qaSuiteStop',body({}));cb('qaClose',body({}))
+print('suite capture client integration PASS')

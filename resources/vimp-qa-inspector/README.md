@@ -33,6 +33,12 @@ suite grant lasts four hours (enough for every 25-second deadline); it is revoke
 if the opt-in is removed, the profile changes, a non-loopback participant joins,
 or the operator revokes it. It does not include ambient-prop discovery. The
 ordinary 15-minute grant and public/remote observer grants are unchanged.
+Before starting an automatic run, optionally check the game-only capture consent
+box to include the two native capture/overhead tests without prompts. It applies
+only to this run; unselected or revoked consent blocks both capture cases. The
+probe reads JPEG dimensions/timing and immediately discards the image bytes.
+No recording, desktop/audio capture, image persistence, or image upload occurs.
+Single-case runs still require their own consent.
 The inspector checkpoints the most recent run locally in its NUI storage after
 results arrive, and restores it for export if that storage is available. A UI
 reload during a run requests the full in-memory evidence snapshot. Recovered
@@ -52,10 +58,10 @@ python host/qa_host_runner.py list
 python host/qa_host_runner.py run F2 --out evidence/f2 --server-bin /path/to/vimp-server --bot-bin /path/to/vimp-bot
 python host/qa_host_runner.py run-all --out evidence/headless --repo /path/to/VI-MP --server-bin /path/to/vimp-server --bot-bin /path/to/vimp-bot
 ```
-`run-all` runs all 147 registered headless recipes serially, snapshots a summary
+`run-all` runs all 152 registered headless recipes serially, snapshots a summary
 after each case, and can resume in a new output directory using `--start-at`.
 It starts only owned disposable IPv4 loopback servers, never a public server.
-Use `--kind bot_socket` or `--kind sim_tests` to restrict the run.
+Use `--kind bot_socket`, `--kind sim_tests` or `--kind real_fixture` to restrict the run.
 The game client is not opened by the host runner. Headless PASS is not visual PASS.
 
 ## Acceptance and outstanding work

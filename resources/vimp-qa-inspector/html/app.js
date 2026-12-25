@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id); const app=$('app');
 let catalog=[],index=new Map(),current=null,filtered=[],pendingSelection=false,closedToken=-1,drag=null,delta={dx:0,dy:0,dz:0},scheduled=false,orbitBusy=false;
 let offerId=null,offerBusy=false;
-let suiteRows=new Map();
+let suiteRows=new Map(),captureChosen=false;
 // Local evidence checkpoint: not a certification and never transmitted.
 const checkpointKey='vimp-qa-inspector:last-local-suite:v1',checkpointMax=1024*1024;
 let checkpointText='';
@@ -77,7 +77,8 @@ function renderState(s){
   const hasGuide=guides.has(s.caseId);$('guide').disabled=!hasGuide;$('guide').classList.toggle('hidden',!hasGuide);
   const running=s.suite?.running===true;
   $('suiteControls').classList.toggle('hidden',s.suiteAllowed!==true);
-  $('suiteStart').disabled=running;$('suiteScope').disabled=running;$('suiteStop').disabled=!running;
+  $('suiteStart').disabled=running;$('suiteScope').disabled=running;$('suiteStop').disabled=!running;$('suiteCaptureConsent').disabled=running;
+  if(running){$('suiteCaptureConsent').checked=false;captureChosen=false;}
   if(s.suite){const z=s.suite.counts||{};text('suiteStatus',`${s.suite.done}/${s.suite.total} · bloqueados ${z.BLOCKED||0} · no concluyentes ${z.INCONCLUSIVE||0} · fallos ${z.FAIL||0}${s.suite.nextId?' · siguiente '+s.suite.nextId:''}`)}
   if(running){$('run').disabled=true;$('replay').disabled=true;$('guide').disabled=true;$('preview').disabled=true}else $('preview').disabled=false;
   navState();
@@ -101,14 +102,15 @@ window.addEventListener('message',e=>{
   if(current&&(d.token<current.token||(d.token===current.token&&d.rev<current.rev)))return;
   const first=!current||current.token!==d.token, changed=first||current.rev!==d.rev;
   current=d;
-  if(first)guideObservations.clear();if(changed){closeGuide();drag=null;delta={dx:0,dy:0,dz:0};$('viewport').classList.remove('dragging')}
+  if(first){guideObservations.clear();$('suiteCaptureConsent').checked=false;captureChosen=false;}if(changed){closeGuide();drag=null;delta={dx:0,dy:0,dz:0};$('viewport').classList.remove('dragging')}
   app.classList.remove('hidden');app.setAttribute('aria-hidden','false');renderState(d);if(first){$('search').value='';$('group').value='';$('executionFilter').value='';buildList(true);$('viewport').focus({preventScroll:true})}else if(changed)setSelected();
 });
 async function replyOffer(accept){if(!offerId||offerBusy)return;offerBusy=true;const id=offerId;await post('qaOffer',{id,accept});if(offerId===id)offerBusy=false}
 $('offerAccept').addEventListener('click',()=>replyOffer(true));$('offerDecline').addEventListener('click',()=>replyOffer(false));
 $('search').addEventListener('input',()=>buildList());$('group').addEventListener('change',()=>buildList());$('executionFilter').addEventListener('change',()=>buildList());$('previous').addEventListener('click',()=>step(-1));$('next').addEventListener('click',()=>step(1));$('close').addEventListener('click',()=>send('qaClose'));$('resetCam').addEventListener('click',()=>send('qaReset'));$('preview').addEventListener('click',()=>send('qaPreview'));$('run').addEventListener('click',()=>{if(current?.canRun)send('qaRun')});$('replay').addEventListener('click',()=>{if(current?.canReplay)send('qaReplay')});
 window.addEventListener('keydown',e=>{if(!current)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(!$('guidePanel').classList.contains('hidden'))closeGuide();else send('qaClose');return}if(['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();if(!e.repeat)step(e.key==='ArrowLeft'?-1:1)}});
-$('suiteStart').addEventListener('click',async()=>{if(current?.suiteAllowed&&!current.suite?.running){const r=await send('qaSuiteStart',{scope:$('suiteScope').value});if(!r.ok)text('suiteStatus',truncate(r.reason,160));}});
+$('suiteCaptureConsent').addEventListener('change',e=>{captureChosen=e.isTrusted&&$('suiteCaptureConsent').checked===true;});
+$('suiteStart').addEventListener('click',async()=>{if(current?.suiteAllowed&&!current.suite?.running){const captureConsent=captureChosen&&$('suiteCaptureConsent').checked===true;captureChosen=false;$('suiteCaptureConsent').checked=false;const r=await send('qaSuiteStart',{scope:$('suiteScope').value,captureConsent});if(!r.ok)text('suiteStatus',truncate(r.reason,160));}});
 $('suiteStop').addEventListener('click',async()=>{if(current?.suite?.running){const r=await send('qaSuiteStop');if(!r.ok)text('suiteStatus',truncate(r.reason,160));}});
 function guideLive(){return guideSession&&current&&guideSession.token===current.token&&guideSession.rev===current.rev}
 function rememberGuide(){const r=guidedRuntime?.snapshot();if(r){guideObservations.set(r.id,r);$('guideExport').value=JSON.stringify([...guideObservations.values()],null,2)}return r}

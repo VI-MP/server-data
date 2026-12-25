@@ -1,1 +1,39 @@
-<!doctype html><html lang="es"><meta charset="utf-8"><title>Private QA DUI</title><body style="margin:0;background:#151c2a;color:white;font:20px sans-serif"><main id="probe" style="padding:20px">Private QA DUI</main><script>window.addEventListener('message',e=>{const d=e.data;if(d&&d.type==='qa:dui'&&d.text==='Private QA')document.getElementById('probe').textContent='Private QA ready';});</script></body></html>
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>Private QA DUI</title>
+<body style="margin:0;background:#151c2a;color:white;font:20px sans-serif">
+<main id="probe" style="position:absolute;left:24px;top:20px">Private QA DUI</main>
+<button id="click" type="button" style="position:absolute;left:24px;top:80px;width:120px;height:40px;display:none">Private QA</button>
+<script>
+'use strict';
+(() => {
+ const label=document.getElementById('probe'), button=document.getElementById('click');
+ let run=null,step=0,clicked=false;
+ function same(d){return run&&d.token===run.token&&d.rev===run.rev&&d.nonce===run.nonce&&d.caseId===run.caseId}
+ function ack(n,observed){
+   if(!run||observed!==true||typeof GetParentResourceName!=='function')return;
+   // This local resource callback carries only case IDs and bounded boolean evidence.
+   fetch(`https://${GetParentResourceName()}/qaMediaAck`,{method:'POST',headers:{'Content-Type':'application/json; charset=UTF-8'},body:JSON.stringify({...run,action:'dui_observe',step:n,observed:true})}).catch(()=>{});
+ }
+ window.addEventListener('message', e => {
+  const d=e.data;
+  if(!d||d.type!=='qa:dui'||d.caseId!=='QA.CLIENT.NUI.DUI'||!Number.isInteger(d.token)||d.token<=0||!Number.isInteger(d.rev)||d.rev<=0||!Number.isInteger(d.nonce)||d.nonce<=0)return;
+  if(d.step===1&&step===0){
+   run={token:d.token,rev:d.rev,caseId:d.caseId,nonce:d.nonce};
+   label.textContent='QA DUI state A';step=1;
+   requestAnimationFrame(()=>{if(step===1){const r=label.getBoundingClientRect();ack(1,label.textContent==='QA DUI state A'&&r.width>0&&r.height>0)}});
+  }else if(d.step===2&&step===1&&same(d)){
+   label.textContent='QA DUI state B';button.style.display='block';step=2;
+   requestAnimationFrame(()=>{if(step===2){const r=button.getBoundingClientRect();ack(2,label.textContent==='QA DUI state B'&&r.left===24&&r.top===80&&r.width===120&&r.height===40&&getComputedStyle(button).display!=='none')}});
+  }
+ });
+ button.addEventListener('click', e=>{
+  if(step!==2||clicked||e.isTrusted!==true)return;
+  clicked=true;step=3;label.textContent='QA DUI click observed';button.disabled=true;
+  ack(3,label.textContent==='QA DUI click observed'&&button.disabled);
+ });
+})();
+</script>
+</body>
+</html>

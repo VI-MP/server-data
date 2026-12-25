@@ -1,4 +1,4 @@
--- Private inspector UI/media QA. Capture must be explicitly accepted in this case's own page. No data URI retained or transmitted.
+-- Private inspector UI/media QA. Capture requires explicit per-case consent or fresh consent for this private automatic run. No data URI retained or transmitted.
 QAMedia={}
 local A=QAMedia
 local routes={['QA.CLIENT.NUI.READY']='ready',['QA.CLIENT.OVERLAY']='overlay',['QA.CLIENT.NUI.DUI']='dui',
@@ -40,7 +40,12 @@ local function send(s,typ)
 end
 local function cleanup(s)
  if s.cleaned then return s.clean end;s.cleaned=true;local clean=true
- if s.dui then local ok=pcall(call,s.e,'DestroyDui',s.dui);s.dui=nil;clean=ok end
+ if s.dui then
+  local h=s.dui;s.dui=nil
+  local ok,result=pcall(call,s.e,'DestroyDui',h)
+  local checked,available=pcall(call,s.e,'IsDuiAvailable',h)
+  clean=ok and result~=false and checked and available==false
+ end
  if s.sent then send(s,'qa:media-close')end;s.clean=clean;return clean
 end
 function A.cancel()local s=active;active=nil;if s then cleanup(s)end end
@@ -58,6 +63,9 @@ function A.ack(d)
   a.alpha=d.alpha;a.visible=true;a.width=d.width;a.height=d.height
  elseif route=='input' then
   if d.action~='voluntary_button' or d.clickCount~=1 then return false,'One voluntary QA button action required' end;a.clickCount=1
+ elseif route=='dui' then
+  if d.action~='dui_observe' or d.step~=s.duiAwait or d.observed~=true then return false,'Unexpected DUI stage or missing DOM evidence' end
+  a.observed=true;a.step=d.step
  elseif route=='phone' then
   if d.action~='observe' or d.languageChanged~=true or d.layoutChanged~=true or d.navigationRestored~=true then return false,'Synthetic phone readback invalid' end
   a.languageChanged=true;a.layoutChanged=true;a.navigationRestored=true
@@ -115,16 +123,25 @@ end
 local function screenshot(s,m)
  local e=s.e;need(e,{'TakeVimpScreenshot','GetGameTimer','Wait'})
  if s.route=='overhead'then need(e,{'GetFrameCount','GetFrameTime'}) end
- s.sent=true;ensure(send(s,'qa:media-probe'),'Could not show explicit game capture prompt')
- ensure(waitFor(s,15000,50,function()return s.ack and s.ack.confirmed end),'No explicit game-only capture confirmation; no capture requested')
+ local automatic=type(s.c.suiteCaptureAllowed)=='function'
+ local function permitted()
+  if not still(s) then return false end
+  if automatic then local ok,allowed=pcall(s.c.suiteCaptureAllowed);return ok and allowed==true end
+  return s.ack~=nil and s.ack.confirmed==true
+ end
+ if automatic then ensure(permitted(),'Suite game-only capture consent expired; no capture requested')
+ else
+  s.sent=true;ensure(send(s,'qa:media-probe'),'Could not show explicit game capture prompt')
+  ensure(waitFor(s,15000,50,permitted),'No explicit game-only capture confirmation; no capture requested')
+ end
  local pre,preMax,preFrames;if s.route=='overhead' then pre,preMax,preFrames=frameSamples(s)end
- ensure(still(s),'Case cancelled before capture');local t=now(e);local done=false;local meta
+ ensure(permitted(),'Case cancelled or consent expired before capture');local t=now(e);local done=false;local meta
  local id=call(e,'TakeVimpScreenshot',{width=320,quality=.75},function(data,err)
   -- A late/duplicate callback discards bytes without examining them; no logs, storage, NUI or remote payload.
-  if done or not still(s)then return end;done=true;if err==nil and data then local ok,v=pcall(jpegMetadata,data);if ok then meta=v end end
+  if done or not permitted()then return end;done=true;if err==nil and data then local ok,v=pcall(jpegMetadata,data);if ok then meta=v end end
  end)
  ensure(integer(id,1,0xffffffff),'Screenshot request rejected')
- ensure(waitFor(s,10000,50,function()return done end),'Screenshot callback timeout; any late image discarded')
+ ensure(waitFor(s,10000,50,function()return done or not permitted() end) and done and permitted(),'Screenshot callback timeout or consent expired; any late image discarded')
  ensure(meta,'Invalid/unsupported JPEG metadata or screenshot failure')
  add(m,'jpegWidth',meta.width,'px');add(m,'jpegHeight',meta.height,'px');add(m,'encodedBytes',meta.encodedBytes,'B');add(m,'requestLatency',elapsed(e,t),'ms')
  if s.route=='overhead'then local post,postMax,postFrames=frameSamples(s);add(m,'preFrameMedian',pre,'ms');add(m,'postFrameMedian',post,'ms');add(m,'frameMedianDelta',post-pre,'ms');add(m,'sampleFrames',preFrames+postFrames,'frames')end
@@ -140,13 +157,41 @@ local function browser(s,m)
  elseif s.route=='phone'then add(m,'languageChanged',a.languageChanged);add(m,'layoutChanged',a.layoutChanged);add(m,'navigationRestored',a.navigationRestored);return 'Synthetic own phone UI language/layout/navigation readback; no actual game phone or replicated animation.' end
 end
 local function dui(s,m)
- local e=s.e;need(e,{'CreateDui','DestroyDui','IsDuiAvailable','SendDuiMessage'})
- s.dui=call(e,'CreateDui','nui://vimp-qa-inspector/html/media_dui.html',320,180)
- if not integer(s.dui,1,0x7fffffff) then s.dui=nil;error('Own DUI creation refused',0)end
- call(e,'SendDuiMessage',s.dui,'{"type":"qa:dui","text":"Private QA"}')
- ensure(waitFor(s,5000,50,function()return call(e,'IsDuiAvailable',s.dui)==true end),'Own DUI page did not become available')
- add(m,'duiAvailable',true);add(m,'declaredWidth',320,'px');add(m,'declaredHeight',180,'px')
- return 'Own local DUI page became available; no world texture/model assigned, no in-game pixels certified.'
+ local e=s.e
+ need(e,{'CreateDui','DestroyDui','IsDuiAvailable','SendDuiMessage','SendDuiMouseMove','SendDuiMouseDown','SendDuiMouseUp','GetDuiHandle'})
+ local h=call(e,'CreateDui','nui://vimp-qa-inspector/html/media_dui.html',320,180)
+ if not integer(h,1,0x7fffffff) then error('Own DUI creation refused',0)end
+ -- A native constructor may yield. A cancelled selection cannot leak a completed handle.
+ if not still(s) then pcall(call,e,'DestroyDui',h);error('DUI creation cancelled',0)end
+ s.dui=h
+ ensure(waitFor(s,5000,50,function()return call(e,'IsDuiAvailable',h)==true end),'Own DUI page did not become available')
+ local picture=call(e,'GetDuiHandle',h)
+ ensure(type(picture)=='string' and #picture>0 and #picture<=512,'DUI picture name unavailable')
+ add(m,'duiAvailable',true)
+ local function phase(step)
+  ensure(still(s),'DUI cancelled');s.ack=nil;s.duiAwait=step
+ end
+ local function waitAck()
+  ensure(waitFor(s,3000,50,function()return s.ack and s.ack.step==s.duiAwait end),'Own DUI DOM acknowledgement timed out')
+ end
+ local function message(step)
+  phase(step)
+  local payload=('{"type":"qa:dui","token":%d,"rev":%d,"caseId":"QA.CLIENT.NUI.DUI","nonce":%d,"step":%d}'):format(s.c.token,s.c.rev,s.nonce,step)
+  ensure(call(e,'SendDuiMessage',h,payload)~=false,'Own DUI message refused')
+  waitAck()
+ end
+ message(1);add(m,'firstMessageReadback',true)
+ message(2);add(m,'secondMessageReadback',true)
+ -- This is the DUI's own browser pointer, not the player's cursor or game
+ -- controls. Page fixture is fixed 320x180, button at (24,80), size 120x40.
+ phase(3)
+ call(e,'SendDuiMouseMove',h,84,100)
+ call(e,'SendDuiMouseDown',h,'left')
+ ensure(still(s),'DUI cancelled between pointer actions')
+ call(e,'SendDuiMouseUp',h,'left')
+ waitAck();add(m,'ownDuiPointerClick',true)
+ add(m,'declaredWidth',320,'px');add(m,'declaredHeight',180,'px')
+ return 'Own DUI page became available, acknowledged two distinct DOM state updates and received one native DUI mouse click. Picture capture/world texture assignment and actual rendered pixels not certified.'
 end
 function A.run(id,c)
  if not routes[id] or not current(c) or active then return false,'Private local grant required or previous probe active' end
@@ -159,7 +204,7 @@ function A.run(id,c)
    if s.route=='capture' or s.route=='overhead'then return screenshot(s,m)end
    return browser(s,m)
   end)
-  local clean=cleanup(s);if s.route=='dui'then add(m,'destroyCallAccepted',clean)end
+  local clean=cleanup(s);if s.route=='dui'then add(m,'destroyAndUnavailable',clean)end
   if active==s then active=nil;if current(c) and type(c.report)=='function' then c.report('READBACK',ok and clean and 'INCONCLUSIVE' or 'BLOCKED',ok and clean and msg or 'Media probe blocked: '..(ok and 'cleanup not accepted' or tostring(msg)),m)end end
  end)
  if not started then if active==s then active=nil end;cleanup(s);return false,tostring(why)end

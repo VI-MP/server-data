@@ -522,6 +522,434 @@ local function jumpTick(c)
 end
 A.F7={required=jumpReq,description='Standing jump and landing readback, repeated on safe ground; running jump not implemented.',coverage='partial',action=jumpAction,tick=jumpTick}
 A.F9={required=jumpReq,description='Small standing jump descent and landing only; no ledge fall or roll.',coverage='partial',action=jumpAction,tick=jumpTick}
+-- Native task recipes cross-checked with the owner's VI:MP tree at
+-- 257a4ba072325926a879fb3428bf8506d2ef80c0:
+-- vimp.cpp:4631 (moving TaskJump true); 4813,4851 (TaskGoToCoordAnyMeans
+-- with a null vehicle, false, zero flags, range default zero); animsync.h:
+-- 436-461 (knockout duration reset/ragdoll and TaskClimb false).
+-- All scenarios mutate only the disposable local non-player ped. Every
+-- positive observation requires actual native readbacks, never just a task.
+local function horiz(a,b)return math.sqrt((a.x-b.x)^2+(a.y-b.y)^2)end
+local function floorAt(c,p,z)
+    if not owned(c) then return nil end
+    local ok,found,h=pcall(GetGroundZFor_3dCoord,p.x,p.y,z+1.5)
+    if ok and found==true and finite(h) then return h end
+end
+local function airFlags(c)
+    local a,j,f=read(c,'IsEntityInAir'),read(c,'IsPedJumping'),read(c,'IsPedFalling')
+    if type(a)~='boolean' or type(j)~='boolean' or type(f)~='boolean' then return nil end
+    return {air=a,jump=j,fall=f}
+end
+local function standing(c)
+    local f=airFlags(c);local speed=read(c,'GetEntitySpeed')
+    return f and not f.air and not f.jump and not f.fall and read(c,'IsPedStopped')==true and finite(speed) and speed<.15
+end
+local function flatFootprint(c,p)
+    if not ground(c,p) or not clearNear(c,p) then return false end
+    for _,v in ipairs({{.35,0},{-.35,0},{0,.35},{0,-.35}}) do
+        local q={x=p.x+v[1],y=p.y+v[2],z=p.z}
+        local g=floorAt(c,q,p.z)
+        if not finite(g) or math.abs(g-p.z)>.3 or not clearNear(c,q) then return false end
+    end
+    return true
+end
+local function flatAirScope(c,s,p,limits)
+    if p.z<s.origin.z-.45 or p.z>s.origin.z+limits.height or horiz(p,s.origin)>limits.horizontal then return false end
+    local g=floorAt(c,p,s.origin.z)
+    if not finite(g) or math.abs(g-s.origin.z)>.5 then return false end
+    if not s.lastClear or elapsed(c.now(),s.lastClear)>=200 then
+        if not clearNear(c,{x=p.x,y=p.y,z=g}) then return false end
+        s.lastClear=c.now()
+    end
+    return true
+end
+local function airReadback(c,s,p)
+    local f=airFlags(c);if not f then return nil end
+    local rec=s.airRec
+    rec.jump=rec.jump or f.jump;rec.air=rec.air or f.air;rec.fall=rec.fall or f.fall
+    rec.rise=math.max(rec.rise,p.z-rec.z0);rec.travel=math.max(rec.travel,horiz(p,rec.p0))
+    return f
+end
+local function jumpObsMetrics(s)
+    local out={}
+    for _,k in ipairs({'standing','running'}) do
+        local v=s.observations[k]
+        local msg='not attempted'
+        if v then msg=('jump=%s air=%s rise=%.2fm travel=%.2fm land=%s'):format(tostring(v.jump),tostring(v.air),v.rise,v.travel,tostring(v.land==true)) end
+        out[#out+1]=metric(k..' jump',msg)
+    end
+    out[#out+1]=metric('Runup',s.runObserved and 'running flag + movement observed' or 'not observed')
+    out[#out+1]=metric('Stationary recoveries',s.recoveries or 0)
+    return out
+end
+local function startFiniteJump(c,s,p,moving)
+    local kind=moving and 'running' or 'standing'
+    local rec={p0=p,z0=p.z,rise=0,travel=0,jump=false,air=false,fall=false}
+    s.observations[kind]=rec;s.airRec=rec;s.jumpKind=kind
+    local ok,why=mutate(c,'TaskJump',moving);if not ok then return false,why end
+    s.phase='jump';s.at=c.now()
+    return true,'Requested '..kind..' jump; waiting for actual airborne/height/landing readbacks.',jumpObsMetrics(s)
+end
+local function jumpSequenceAction(c)
+    if c.mode~='local-visual' then return false,'Jump sequence needs private loopback QA' end
+    local s,why=scene(c);if not s then return false,why end
+    if distance(s.origin,s.viewer)>3.5 or not flatFootprint(c,s.origin) then return false,'No clear level standing jump fixture' end
+    local dx,dy=s.origin.x-s.viewer.x,s.origin.y-s.viewer.y
+    local len=math.sqrt(dx*dx+dy*dy)
+    if len<1.5 then return false,'No safe running jump corridor' end
+    -- Tangential path, away from the observer (not through them); preflight
+    -- the whole short runup and likely landing track before any stimulus.
+    s.ux=-dy/len;s.uy=dx/len
+    for _,d in ipairs({.6,1.2,1.8,2.4,3,3.6}) do
+        local q={x=s.origin.x+s.ux*d,y=s.origin.y+s.uy*d,z=s.origin.z}
+        if not ground(c,q) or not clearNear(c,q) then return false,'Running jump corridor not clear and level' end
+    end
+    s.runGoal={x=s.origin.x+s.ux*3,y=s.origin.y+s.uy*3,z=s.origin.z}
+    s.observations={};s.recoveries=0;s.runObserved=false
+    local ok,err=stop(c);if not ok then return false,err end
+    s.phase='wait-standing';s.at=c.now()
+    return true,'Waiting for verified stationary takeoff.',jumpObsMetrics(s)
+end
+local function jumpSequenceTick(c)
+    local s=c.state;local p,v=scope(c);if not p then return false,v end
+    if not flatAirScope(c,s,p,{height=2.0,horizontal=4.0}) then return false,'Jump trajectory left clear bounded scene',jumpObsMetrics(s) end
+    local t=elapsed(c.now(),s.at)
+    if s.phase=='wait-standing' then
+        if t>=300 and standing(c) then
+            local ok,why=mutate(c,'ClearPedTasks',false,false);if not ok then return false,why end
+            s.phase='standing-prepared';s.at=c.now()
+        elseif t>=1000 then return false,'Standing takeoff not observed',jumpObsMetrics(s) end
+    elseif s.phase=='standing-prepared' and t>=100 then
+        if not standing(c) then return false,'Standing takeoff lost after clearing tasks',jumpObsMetrics(s) end
+        return startFiniteJump(c,s,p,false)
+    elseif s.phase=='jump' then
+        local f=airReadback(c,s,p);if not f then return false,'Airborne readback unavailable',jumpObsMetrics(s) end
+        local rec=s.airRec
+        if t>=350 and rec.air and not f.air and not f.jump and not f.fall and math.abs(p.z-s.origin.z)<=.4 then
+            rec.land=true
+            local ok,why=stop(c);if not ok then return false,why end
+            s.phase='jump-recover';s.at=c.now()
+            return true,'Actual air-to-ground transition observed; confirming rest.',jumpObsMetrics(s)
+        elseif t>=2400 then
+            -- A missing air flag must remain missing, but a safely grounded
+            -- standing attempt should not prevent the distinct running attempt.
+            if s.jumpKind=='standing' and not f.air and not f.jump and not f.fall and math.abs(p.z-s.origin.z)<=.4 then
+                local ok,why=stop(c);if not ok then return false,why end
+                s.phase='jump-recover';s.at=c.now()
+                return true,'Standing jump/landing unobserved; safe recovery before distinct running stimulus.',jumpObsMetrics(s)
+            end
+            return false,'Jump did not produce a confirmed landing within deadline',jumpObsMetrics(s)
+        end
+    elseif s.phase=='jump-recover' then
+        if t>=300 and standing(c) then
+            s.recoveries=s.recoveries+1
+            local rec=s.airRec
+            local credible=rec.jump and rec.air and rec.land and rec.rise>=.15 and (s.jumpKind~='running' or rec.travel>=.25)
+            rec.credible=credible
+            if s.jumpKind=='running' then
+                s.phase='done'
+                if not credible or not s.observations.standing.credible then return false,'Both jumps attempted, but an expected jump flag/height/movement was not observed.',jumpObsMetrics(s),true end
+                return true,'Standing and running takeoffs, native jump flags, rise and landings observed; only local fixture readbacks, not animation quality or sync.',jumpObsMetrics(s),true
+            end
+            local ok,why=resetPosition(c,s.origin);if not ok then return false,why end
+            s.phase='run-reset';s.at=c.now()
+            return true,'Resetting owned fixture before running takeoff; not movement evidence.',jumpObsMetrics(s)
+        elseif t>=1200 then return false,'Post-jump stationary recovery not observed',jumpObsMetrics(s) end
+    elseif s.phase=='run-reset' then
+        if distance(p,s.origin)<=.4 and standing(c) then
+            local ok,why=mutate(c,'ClearPedTasks',false,false);if not ok then return false,why end
+            s.phase='run-start';s.at=c.now()
+        elseif t>=650 then return false,'Runup reset not confirmed',jumpObsMetrics(s) end
+    elseif s.phase=='run-start' and t>=100 then
+        local goal=s.runGoal
+        local ok,why=mutate(c,'TaskGoToCoordAnyMeans',vector3(goal.x,goal.y,goal.z),2.0,0,false,0,0.0)
+        if not ok then return false,why end
+        s.phase='runup';s.at=c.now()
+        return true,'Running task issued; jump only after actual running flag and displacement.',jumpObsMetrics(s)
+    elseif s.phase=='runup' then
+        local dx,dy=p.x-s.origin.x,p.y-s.origin.y;local along=dx*s.ux+dy*s.uy
+        local lateral=math.abs(dx*s.uy-dy*s.ux)
+        local speed=read(c,'GetEntitySpeed');local run=read(c,'IsPedRunning')
+        if not finite(speed) or type(run)~='boolean' then return false,'Runup readback unavailable',jumpObsMetrics(s) end
+        if along>1.4 or lateral>.75 or t>=1800 then return false,'No verified running takeoff before safe corridor limit',jumpObsMetrics(s) end
+        if run and speed>.6 and along>=.25 and lateral<=.45 then
+            s.runObserved=true
+            -- Do not clear a running ped before TaskJump(ped,true).
+            return startFiniteJump(c,s,p,true)
+        end
+    elseif s.phase=='done' then return true,'Local jump observations complete.',jumpObsMetrics(s),true end
+    return true,nil,jumpObsMetrics(s)
+end
+A.F7.privateSequence={required=req(jumpReq,'TaskGoToCoordAnyMeans','IsPedRunning','ClearPedTasks','TaskStandStill','GetGroundZFor_3dCoord','GetGamePool','SetEntityCoordsNoOffset','vector3'),description='Finite standing and genuinely observed running takeoffs, native jump and landing readbacks.',coverage='partial',sequence=true,tickMs=50,action=jumpSequenceAction,tick=jumpSequenceTick}
+
+-- F9 uses a one-shot placement of ONLY the disposable fixture a short distance
+-- above verified level ground. Does not continually place it or fake fall flags:
+-- actual falling, descent, landing and stationary recovery must be read back.
+local function dropMetrics(s)
+    return {metric('Fall flag',s.fell and 'observed' or 'not observed'),metric('Air flag',s.air and 'observed' or 'not observed'),
+        metric('Measured initial elevation',rounded(s.top or 0),'m'),metric('Measured descent',rounded(s.descent or 0),'m'),metric('Landing recovery',s.recovered and 'observed' or 'not observed')}
+end
+local function dropAction(c)
+    if c.mode~='local-visual' then return false,'Drop fixture requires private loopback QA' end
+    local s,why=scene(c);if not s then return false,why end
+    if not flatFootprint(c,s.origin) then return false,'Drop needs an unobstructed level ground footprint' end
+    local ok,err=stop(c);if not ok then return false,err end
+    s.phase='drop-prepare';s.at=c.now();s.top=0;s.descent=0
+    return true,'Preparing short local fall and readback.',dropMetrics(s)
+end
+local function dropTick(c)
+    local s=c.state;local p,v=scope(c);if not p then return false,v end
+    if not flatAirScope(c,s,p,{height=1.65,horizontal=.8}) then return false,'Drop fixture left the checked footprint',dropMetrics(s) end
+    local t=elapsed(c.now(),s.at);local f=airFlags(c);if not f then return false,'Fall flags unavailable',dropMetrics(s) end
+    if s.phase=='drop-prepare' then
+        if t>=300 and standing(c) then
+            local ok,why=mutate(c,'ClearPedTasks',false,false);if not ok then return false,why end
+            s.phase='drop-clear';s.at=c.now()
+        elseif t>=1000 then return false,'Drop fixture did not stand still',dropMetrics(s) end
+    elseif s.phase=='drop-clear' and t>=100 then
+        if not flatFootprint(c,s.origin) or not standing(c) then return false,'Drop origin no longer safe',dropMetrics(s) end
+        -- Same typed EVBBBF call used in VI:MP sync; one controlled placement
+        -- at 1.1 m, then allow only engine gravity to demonstrate descent.
+        local q=s.origin
+        local ok,why=mutate(c,'SetEntityCoordsNoOffset',vector3(q.x,q.y,q.z+1.1),false,false,false,-1.0)
+        if not ok then return false,why end
+        s.phase='falling';s.at=c.now()
+        return true,'Short local elevation requested once; waiting for actual descent and fall flags.',dropMetrics(s)
+    elseif s.phase=='falling' then
+        local h=p.z-s.origin.z
+        s.top=math.max(s.top,h);s.descent=math.max(s.descent,s.top-h)
+        s.air=s.air or f.air;s.fell=s.fell or f.fall
+        if t>=200 and s.air and not f.air and not f.jump and not f.fall and math.abs(h)<=.3 then
+            local ok,why=stop(c);if not ok then return false,why end
+            s.phase='drop-recover';s.at=c.now()
+            return true,'Engine descent returned to ground; checking stationary recovery.',dropMetrics(s)
+        elseif t>=2400 then return false,'No verified air-to-ground transition after short placement',dropMetrics(s) end
+    elseif s.phase=='drop-recover' then
+        if t>=350 and standing(c) then
+            s.recovered=true;s.phase='done'
+            if not s.fell or s.top<.45 or s.descent<.4 then return false,'Expected falling flag or actual descent not observed.',dropMetrics(s),true end
+            return true,'Observed airborne fall, actual downward travel and stationary landing; rolling not tested.',dropMetrics(s),true
+        elseif t>=1200 then return false,'Drop recovery did not settle',dropMetrics(s) end
+    elseif s.phase=='done' then return true,'Local fall observation complete.',dropMetrics(s),true end
+    return true,nil,dropMetrics(s)
+end
+A.F9.privateSequence={required=req(jumpReq,'ClearPedTasks','TaskStandStill','GetGroundZFor_3dCoord','GetGamePool','SetEntityCoordsNoOffset','vector3'),description='Finite short controlled drop, engine falling flag, descent and stationary landing.',coverage='partial',sequence=true,tickMs=50,action=dropAction,tick=dropTick}
+
+-- F10: reproduce own client's TASK_KNOCKED_OUT recipe on the disposable
+-- local actor, no impact/explosion/weapon stimulus, release it via the
+-- verified duration setter before requiring actual ragdoll recovery.
+local function knockoutMetrics(s)
+    return {metric('Ragdoll flag',s.ragdoll and 'observed' or 'not observed'),metric('Falling-over flag',s.fell and 'observed' or 'not observed'),
+        metric('Getting-up flag',s.getup and 'observed' or 'not observed'),metric('Stationary recovery',s.recovered and 'observed' or 'not observed'),
+        metric('Health',s.hp or 'unread')}
+end
+A.F10={required={'TaskKnockedOut','TaskKnockedOutSetDuration','SetPedCanRagdoll','IsPedRagdoll','IsPedFallingOver','IsPedGettingUp','IsEntityDead','GetEntityHealth','ClearPedTasks','TaskStandStill','GetEntitySpeed','IsPedStopped','GetGroundZFor_3dCoord','GetGamePool'},description='Finite knockout/ragdoll and recovery using VI:MP own native task; no collision/explosion claims.',coverage='partial',privateOnly=true,sequence=true,tickMs=100,
+    action=function(c)
+        if c.mode~='local-visual' then return false,'Knockout fixture requires private loopback QA' end
+        local s,why=scene(c);if not s then return false,why end
+        if not flatFootprint(c,s.origin) or read(c,'IsEntityDead')~=false or read(c,'IsPedRagdoll')~=false then return false,'Knockout needs a live standing disposable fixture on clear ground' end
+        local ok,err=stop(c);if not ok then return false,err end
+        s.phase='ko-prepare';s.at=c.now()
+        return true,'Preparing bounded local knockout.',knockoutMetrics(s)
+    end,
+    tick=function(c)
+        local s=c.state;local p,why=scope(c);if not p then return false,why end
+        if distance(p,s.origin)>1.6 or read(c,'IsEntityDead')~=false or not ground(c,{x=p.x,y=p.y,z=s.origin.z}) or not clearNear(c,p) then return false,'Knockout fixture left safe living local footprint',knockoutMetrics(s) end
+        local t=elapsed(c.now(),s.at)
+        local rag,fall,up=read(c,'IsPedRagdoll'),read(c,'IsPedFallingOver'),read(c,'IsPedGettingUp')
+        local hp,speed=read(c,'GetEntityHealth'),read(c,'GetEntitySpeed')
+        if type(rag)~='boolean' or type(fall)~='boolean' or type(up)~='boolean' or not finite(hp) or hp<=0 or not finite(speed) or speed<0 then return false,'Knockout readback unavailable',knockoutMetrics(s) end
+        s.hp=hp
+        if s.phase=='ko-prepare' then
+            if t>=300 and read(c,'IsPedStopped')==true and not rag and not fall and not up and speed<.15 then
+                local ok,err=mutate(c,'ClearPedTasks',false,false);if not ok then return false,err end
+                s.phase='ko-cleared';s.at=c.now()
+            elseif t>=1000 then return false,'Knockout actor failed to stand still',knockoutMetrics(s) end
+        elseif s.phase=='ko-cleared' and t>=100 then
+            local ok,err=mutate(c,'SetPedCanRagdoll',true);if not ok then return false,err end
+            ok,err=mutate(c,'TaskKnockedOut',-1,true);if not ok then return false,err end
+            s.phase='ko-down';s.at=c.now()
+            return true,'Own native knockout requested; waiting for actual ragdoll/down flags.',knockoutMetrics(s)
+        elseif s.phase=='ko-down' then
+            s.ragdoll=s.ragdoll or rag;s.fell=s.fell or fall
+            if t>=1800 or (s.ragdoll and t>=800) then
+                local ok,err=mutate(c,'TaskKnockedOutSetDuration',0);if not ok then return false,err end
+                ok,err=mutate(c,'ClearPedTasks',false,false);if not ok then return false,err end
+                s.phase='ko-recovery';s.at=c.now()
+                return true,'Knockout duration reset and task cleared; observing recovery.',knockoutMetrics(s)
+            end
+        elseif s.phase=='ko-recovery' then
+            s.getup=s.getup or up
+            if t>=400 and not rag and not fall and not up and read(c,'IsPedStopped')==true and speed<.15 then
+                local ok,err=mutate(c,'TaskStandStill',-1);if not ok then return false,err end
+                s.recovered=true;s.phase='done'
+                if not s.ragdoll then return false,'Knockout task executed but native ragdoll flag was never observed.',knockoutMetrics(s),true end
+                return true,'Observed actual ragdoll and stationary recovery. Get-up flag reported separately; impacts and explosions not exercised.',knockoutMetrics(s),true
+            elseif t>=4000 then return false,'Knockout did not recover before deadline',knockoutMetrics(s) end
+        elseif s.phase=='done' then return true,'Local knockout observation complete.',knockoutMetrics(s),true end
+        return true,nil,knockoutMetrics(s)
+    end}
+
+-- F8: discover a nearby conservative low step from actual ground samples,
+-- then face it and request the verified TaskClimb(ped,false). A ground step
+-- is only a candidate, not proof of climbable geometry: require climbing
+-- flag, measured ascent, supported top landing and rest. No prop/model or
+-- absolute world coordinates assumed, and no ladder/fence claim.
+local function climbMetrics(s)
+    return {metric('Candidate step',rounded(s.step or 0),'m'),metric('Climbing flag',s.climbed and 'observed' or 'not observed'),
+        metric('Actual ascent',rounded(s.ascent or 0),'m'),metric('Along candidate',rounded(s.along or 0),'m'),
+        metric('Top recovery',s.recovered and 'observed' or 'not observed')}
+end
+A.F8={required={'TaskClimb','IsPedClimbing','TaskTurnPedToFaceCoord','GetEntityHeading','ClearPedTasks','TaskStandStill','GetEntitySpeed','IsPedStopped','GetGroundZFor_3dCoord','GetGamePool','vector3'},description='Finite low-step candidate discovery, native climb request and actual ascent/top recovery; ladders, fences and descent pending.',coverage='partial',privateOnly=true,sequence=true,tickMs=100,
+    action=function(c)
+        if c.mode~='local-visual' then return false,'Climb requires private loopback QA' end
+        local s,why=scene(c);if not s then return false,why end
+        if distance(s.origin,s.viewer)>3.5 or not ground(c,s.origin) or not clearNear(c,s.origin) then return false,'No safe base for low climb scan' end
+        local dx,dy=s.origin.x-s.viewer.x,s.origin.y-s.viewer.y;local facing=math.atan(dy,dx)
+        -- Deterministically scan only the half-circle away from the observer.
+        for _,angle in ipairs({0,math.pi/4,-math.pi/4,math.pi/2,-math.pi/2}) do
+            local a=facing+angle;local ux,uy=math.cos(a),math.sin(a)
+            local function probe(d)
+                local q={x=s.origin.x+ux*d,y=s.origin.y+uy*d,z=s.origin.z}
+                local h=floorAt(c,q,s.origin.z);if not finite(h) then return nil end
+                q.z=h;if not clearNear(c,q) then return nil end
+                return h
+            end
+            local near,top,far,far2=probe(.35),probe(.8),probe(1.2),probe(1.6)
+            if finite(near) and finite(top) and finite(far) and finite(far2) and math.abs(near-s.origin.z)<=.25
+                and top-s.origin.z>=.45 and top-s.origin.z<=1.15 and math.abs(far-top)<=.2 and math.abs(far2-top)<=.2 then
+                s.ux=ux;s.uy=uy;s.step=top-s.origin.z;s.topZ=top;s.heading=math.atan(-ux,uy);break
+            end
+        end
+        if not s.step then return false,'No bounded low-step candidate near the actor; verified obstacle/ladder fixture needed.' end
+        local ok,err=mutate(c,'ClearPedTasks',false,false);if not ok then return false,err end
+        s.phase='climb-face-prepare';s.at=c.now();s.ascent=0;s.along=0
+        return true,'Measured low-step candidate; checking actual heading before climb.',climbMetrics(s)
+    end,
+    tick=function(c)
+        local s=c.state;local p,why=scope(c);if not p then return false,why end
+        local dx,dy=p.x-s.origin.x,p.y-s.origin.y
+        local along=dx*s.ux+dy*s.uy;local side=math.abs(dx*s.uy-dy*s.ux)
+        if horiz(p,s.origin)>2.4 or p.z<s.origin.z-.3 or p.z>s.topZ+.8 or side>.9 or not clearNear(c,p) then return false,'Climb left bounded candidate footprint',climbMetrics(s) end
+        local t=elapsed(c.now(),s.at);local h=read(c,'GetEntityHeading')
+        local speed=read(c,'GetEntitySpeed');local climbing=read(c,'IsPedClimbing')
+        if not finite(h) or not finite(speed) or type(climbing)~='boolean' then return false,'Climb readback unavailable',climbMetrics(s) end
+        if s.phase=='climb-face-prepare' and t>=100 then
+            local ok,err=mutate(c,'TaskTurnPedToFaceCoord',vector3(p.x+s.ux*2,p.y+s.uy*2,p.z),1500);if not ok then return false,err end
+            s.phase='climb-face';s.at=c.now()
+        elseif s.phase=='climb-face' then
+            if t>=400 and headingDeltaDegrees(h,s.heading)<=25 and horiz(p,s.origin)<=.4 then
+                local ok,err=mutate(c,'TaskClimb',false);if not ok then return false,err end
+                s.phase='climb';s.at=c.now()
+                return true,'Native climb requested toward candidate; actual climb flag and top ascent required.',climbMetrics(s)
+            elseif t>=1800 then return false,'Unable to face low-step candidate',climbMetrics(s) end
+        elseif s.phase=='climb' then
+            s.climbed=s.climbed or climbing;s.ascent=math.max(s.ascent,p.z-s.origin.z);s.along=math.max(s.along,along)
+            local g=floorAt(c,p,s.origin.z)
+            if t>=350 and s.climbed and not climbing and s.ascent>=.35 and along>=.35 and math.abs(p.z-s.topZ)<=.35 and finite(g) and math.abs(g-s.topZ)<=.25 then
+                local ok,err=stop(c);if not ok then return false,err end
+                s.phase='climb-rest';s.at=c.now()
+                return true,'Observed climbing and elevated supported endpoint; confirming rest.',climbMetrics(s)
+            elseif t>=3200 then return false,'Low-step candidate did not produce verified climb/ascent/landing.',climbMetrics(s) end
+        elseif s.phase=='climb-rest' then
+            if t>=350 and not climbing and read(c,'IsPedStopped')==true and speed<.15 and math.abs(p.z-s.topZ)<=.35 then
+                s.recovered=true;s.phase='done'
+                return true,'Native climbing flag, measured ascent and supported top rest observed locally. Fence, ladder and descent still untested.',climbMetrics(s),true
+            elseif t>=1200 then return false,'Climb top recovery not observed',climbMetrics(s) end
+        elseif s.phase=='done' then return true,'Local climb observation complete.',climbMetrics(s),true end
+        return true,nil,climbMetrics(s)
+    end}
+
+-- Own polishsync.h defines injured movement source as living HP below 60.
+-- Compare the same requested local native walking route at original HP and
+-- at an observed 50 HP, then restore the exact original health. This tests
+-- the real threshold and movement only, not the visual limp animation.
+local function injuryMetrics(s)
+    return {metric('Original HP',s.hp0 or 'unread'),metric('Low HP',s.low or 'unobserved'),
+        metric('Baseline walking',s.baseline and (rounded(s.baseline.speed)..'m/s / '..(s.baseline.move and 'observed' or 'unobserved')) or 'unobserved'),
+        metric('Low-HP walking',s.injured and (rounded(s.injured.speed)..'m/s / '..(s.injured.move and 'observed' or 'unobserved')) or 'unobserved'),
+        metric('HP restored',s.restored and 'observed' or 'not observed')}
+end
+local function injuryLeg(c,s)
+    local q=s.target
+    local current=read(c,'GetEntityHealth')
+    if current~=(s.kind=='baseline' and s.hp0 or s.low) or read(c,'IsEntityDead')~=false then return false,'Expected living health state changed',injuryMetrics(s) end
+    local rec={speed=0,move=false};s[s.kind]=rec
+    local ok,why=mutate(c,'TaskGoToCoordAnyMeans',vector3(q.x,q.y,q.z),1.0,0,false,0,0.0)
+    if not ok then return false,why end
+    s.phase='injury-walk';s.at=c.now()
+    return true,'Walking same local route at verified '..s.kind..' health.',injuryMetrics(s)
+end
+A.F14.privateSequence={required={'GetEntityHealth','IsEntityDead','SetEntityHealth','TaskGoToCoordAnyMeans','GetEntitySpeed','IsPedWalking','IsPedStopped','ClearPedTasks','TaskStandStill','GetGroundZFor_3dCoord','GetGamePool','SetEntityCoordsNoOffset','vector3'},description='Finite baseline and living low-HP native walks with exact health readback/restoration; visual limp and network sync pending.',coverage='partial',sequence=true,
+    action=function(c)
+        if c.mode~='local-visual' then return false,'Low-health fixture requires private loopback QA' end
+        local s,why=scene(c);if not s then return false,why end
+        local hp=read(c,'GetEntityHealth')
+        if not finite(hp) or hp%1~=0 or hp<100 or read(c,'IsEntityDead')~=false or distance(s.origin,s.viewer)>3.5 or not flatFootprint(c,s.origin) then return false,'No safe live baseline fixture' end
+        s.hp0=hp;s.kind='baseline'
+        local dx,dy=s.origin.x-s.viewer.x,s.origin.y-s.viewer.y;local len=math.sqrt(dx*dx+dy*dy)
+        if len<1.5 then return false,'No safe walking corridor' end
+        s.ux=-dy/len;s.uy=dx/len
+        for _,d in ipairs({.5,1,1.5,2}) do
+            local q={x=s.origin.x+s.ux*d,y=s.origin.y+s.uy*d,z=s.origin.z}
+            if not ground(c,q) or not clearNear(c,q) then return false,'Health comparison route not clear/level' end
+            s.target=q
+        end
+        local ok,err=stop(c);if not ok then return false,err end
+        s.phase='injury-ready';s.at=c.now()
+        return true,'Preparing intact-health baseline before low-health movement.',injuryMetrics(s)
+    end,
+    tick=function(c)
+        local s=c.state;local p,why=scope(c);if not p then return false,why end
+        local dx,dy=p.x-s.origin.x,p.y-s.origin.y
+        local along=dx*s.ux+dy*s.uy;local side=math.abs(dx*s.uy-dy*s.ux)
+        if along<-.4 or along>2.5 or side>.75 or not ground(c,p) or not clearNear(c,p) or read(c,'IsEntityDead')~=false then return false,'Health fixture left clear living movement corridor',injuryMetrics(s) end
+        local speed=read(c,'GetEntitySpeed');local hp=read(c,'GetEntityHealth');local t=elapsed(c.now(),s.at)
+        if not finite(speed) or speed<0 or not finite(hp) or hp<=0 then return false,'Health/movement readback unavailable',injuryMetrics(s) end
+        if s.phase=='injury-ready' then
+            if t>=300 and read(c,'IsPedStopped')==true and speed<.15 then
+                local ok,err=mutate(c,'ClearPedTasks',false,false);if not ok then return false,err end
+                s.phase='injury-start';s.at=c.now()
+            elseif t>=1200 then return false,'Health fixture baseline/low-HP start did not settle',injuryMetrics(s) end
+        elseif s.phase=='injury-start' and t>=100 then return injuryLeg(c,s)
+        elseif s.phase=='injury-walk' then
+            if hp~=(s.kind=='baseline' and s.hp0 or s.low) then return false,'Expected health changed during movement',injuryMetrics(s) end
+            local rec=s[s.kind];rec.speed=math.max(rec.speed,speed)
+            rec.move=rec.move or (read(c,'IsPedWalking')==true and speed>.15 and along>.15)
+            if distance(p,s.target)<=.5 and rec.move then
+                local ok,err=stop(c);if not ok then return false,err end
+                s.phase='injury-rest';s.at=c.now()
+                return true,'Observed same-route actual walking; checking rest.',injuryMetrics(s)
+            elseif t>=4200 then return false,'Health movement endpoint or walking flag not observed',injuryMetrics(s) end
+        elseif s.phase=='injury-rest' then
+            if t>=350 and read(c,'IsPedStopped')==true and speed<.15 then
+                if s.kind=='baseline' then
+                    local ok,err=resetPosition(c,s.origin);if not ok then return false,err end
+                    s.phase='injury-reset';s.at=c.now()
+                    return true,'Healthy baseline observed; resetting owned fixture for controlled low HP.',injuryMetrics(s)
+                end
+                local ok,err=mutate(c,'SetEntityHealth',s.hp0,0,false,false);if not ok then return false,err end
+                s.phase='injury-restore';s.at=c.now()
+            elseif t>=1200 then return false,'Health movement recovery not observed',injuryMetrics(s) end
+        elseif s.phase=='injury-reset' then
+            if distance(p,s.origin)<=.4 and read(c,'IsPedStopped')==true and speed<.15 then
+                -- 50 is below the verified own source threshold of 60.
+                -- Read exact live HP before requesting any movement.
+                local ok,err=mutate(c,'SetEntityHealth',50,0,false,false);if not ok then return false,err end
+                s.phase='injury-low';s.at=c.now()
+            elseif t>=650 then return false,'Baseline reset not confirmed',injuryMetrics(s) end
+        elseif s.phase=='injury-low' then
+            if hp==50 and read(c,'IsEntityDead')==false then
+                s.low=hp;s.kind='injured';s.phase='injury-ready';s.at=c.now()
+            elseif t>=650 then return false,'Living health below 60 not verified',injuryMetrics(s) end
+        elseif s.phase=='injury-restore' then
+            if hp==s.hp0 and read(c,'IsEntityDead')==false then
+                s.restored=true;s.phase='done'
+                return true,'Measured baseline and living HP 50 walks on matching route and exact restored HP; visual injury gait and sync unverified.',injuryMetrics(s),true
+            elseif t>=650 then return false,'Original fixture health not restored',injuryMetrics(s) end
+        elseif s.phase=='done' then return true,'Local low-health observation complete.',injuryMetrics(s),true end
+        return true,nil,injuryMetrics(s)
+    end}
 A.F15={required={'SetEntityCoordsNoOffset','GetGroundZFor_3dCoord','GetGamePool','TaskStandStill','ClearPedTasks','vector3'},description='Local script teleport between verified nearby points; no respawn or remote player teleport.',coverage='partial',
     action=function(c)
         local s,why=scene(c);if not s then return false,why end

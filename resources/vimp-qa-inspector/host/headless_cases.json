@@ -2602,6 +2602,61 @@
       "id": "EXT.DIST.U05",
       "title": "EXT / DIST / U05",
       "requires": "verified local checkout/build; existing Rust tests with disposable fixtures or loopback; no public server"
+    },
+    "EXT.SRV.D04": {
+      "mode": "real_fixture",
+      "checks": [
+        "EXT.SRV.D04"
+      ],
+      "scope": "Actual VI:MP server writes two committed rows, opens a second transaction and modifies both without committing; host observes prior snapshot, force-kills owned server, relaunches same DB, verifies rollback, commits a new transaction and independently checks integrity. Only disposable SQLite; not arbitrary host/power failure.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.D04",
+      "title": "EXT / SRV / D04",
+      "requires": "explicit trusted local vimp-server binary; disposable IPv4 loopback resources and database. No public server."
+    },
+    "EXT.SRV.D06": {
+      "mode": "real_fixture",
+      "checks": [
+        "EXT.SRV.D06"
+      ],
+      "scope": "Real server resource executes failed schema migration in VimpDbTransaction, verifies DDL/data/version rollback, applies migration once and runs same migration idempotently. Host independently verifies account rows, one migration and unrelated witness table. Fixture migration policy only.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.D06",
+      "title": "EXT / SRV / D06",
+      "requires": "explicit trusted local vimp-server binary; disposable IPv4 loopback resources and database. No public server."
+    },
+    "EXT.SRV.D07": {
+      "mode": "real_fixture",
+      "checks": [
+        "EXT.SRV.D07"
+      ],
+      "scope": "Real private SQLite write lock held by independent host connection; server VimpDbTransaction must return specific locked/busy error without partial updates, then retry after release and verify persisted rows/integrity. Disk-full/quota and startup corruption remain untested. A resource-generated 100ms heartbeat is checked with a generous 2s maximum consecutive tick gap under contention; successful rollback/retry alone is insufficient.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.D07",
+      "title": "EXT / SRV / D07",
+      "requires": "explicit trusted local vimp-server binary; disposable IPv4 loopback resources and database. No public server."
+    },
+    "EXT.SRV.H03": {
+      "mode": "real_fixture",
+      "checks": [
+        "EXT.SRV.H03"
+      ],
+      "scope": "Real server PerformHttpRequestAwait against owned IPv4 loopback HTTP fixture: no-follow vs explicit redirect, refused file redirect to benign owned sentinel and redirect loop cap; independent request counts. Does not establish destination-host ACL or broad outbound policy.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.H03",
+      "title": "EXT / SRV / H03",
+      "requires": "explicit trusted local vimp-server binary; disposable IPv4 loopback resources and database. No public server."
+    },
+    "EXT.SRV.R09": {
+      "mode": "real_fixture",
+      "checks": [
+        "EXT.SRV.R09"
+      ],
+      "scope": "Real owned server process forced to exit and restarted on new loopback port with same private database. Prior committed KVP/DB restored; old fixture console command had previously run but is not re-registered; new generation command updates own state. Does not establish rejection of stale multiplayer network packets.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.R09",
+      "title": "EXT / SRV / R09",
+      "requires": "explicit trusted local vimp-server binary; disposable IPv4 loopback resources and database. No public server."
     }
   }
 }

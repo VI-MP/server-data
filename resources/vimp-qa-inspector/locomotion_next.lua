@@ -162,6 +162,133 @@ end
 A.F4={required=routeReq,description='Walk measured gentle slope, no teleport; stairs/rough-ground variants remain visual/manual.',coverage='partial',action=function(c)return routeAction(c,'slope') end,tick=routeTick}
 A['QA.EXTRA.MOVE.SURFACES']={required=routeReq,description='Short slope route, actual ground range and stopping readback; no stair claim.',coverage='partial',action=function(c)return routeAction(c,'slope') end,tick=routeTick}
 A.F16={required=req(routeReq,'GetInteriorAtCoords','GetInteriorFromEntity'),description='Nearby open doorway walk with measured interior transition; reverse direction requires repositioning viewer.',coverage='partial',action=function(c)return routeAction(c,'door') end,tick=routeTick}
+-- Private finite out-and-back native route. VI:MP vimp.cpp:4813/4851
+-- at 257a4ba verifies TaskGoToCoordAnyMeans with null vehicle, false,
+-- zero flags and range zero. Geometry is sampled locally before use.
+-- A slope candidate is not a proof of stairs; interior ID is not proof
+-- of synced dimensions. Both legs must be actually observed.
+local function finiteRouteMetrics(s)
+    local out={m('Route legs',s.legs or 0),m('Movement flags',s.moves or 0),m('Peak speed',r(s.peak or 0),'m/s')}
+    if s.kind=='door' then
+        out[#out+1]=m('Interior IDs',('%s→%s→%s'):format(tostring(s.initialInterior),tostring(s.goalInterior),tostring(s.currentInterior)))
+        out[#out+1]=m('Interior changes',s.changes or 0)
+    else
+        out[#out+1]=m('Actual ground range',r((s.maxGround or 0)-(s.minGround or 0)),'m')
+        out[#out+1]=m('Planned ground range',r(s.range or 0),'m')
+    end
+    return out
+end
+local function scanRoute(c,kind,s)
+    local origin=s.origin;local base=ground(c,origin)
+    if base==nil or distance(s.origin,s.viewer)>3.7 or not clear(c,origin) then return false,'Route base is not safely walkable nearby' end
+    local dx,dy=origin.x-s.viewer.x,origin.y-s.viewer.y
+    local angle=math.atan(dy,dx)
+    if kind=='door' then
+        s.initialInterior=read(c,'GetInteriorFromEntity')
+        if not fin(s.initialInterior) or s.initialInterior<0 or s.initialInterior%1~=0 then return false,'Initial interior ID unavailable' end
+        s.currentInterior=s.initialInterior
+    end
+    for _,offset in ipairs({0,math.pi/4,-math.pi/4,math.pi/2,-math.pi/2}) do
+        local ux,uy=math.cos(angle+offset),math.sin(angle+offset)
+        local lo,hi,last=base,base,base;local valid=true
+        local goal,goalInterior,previousInterior
+        for _,d in ipairs({.6,1.2,1.8,2.4}) do
+            local q={x=origin.x+ux*d,y=origin.y+uy*d,z=last}
+            local z=ground(c,q)
+            if not z or math.abs(z-last)>.5 then valid=false;break end
+            q.z=z
+            if not clear(c,q) or distance(q,s.viewer)>6.0 then valid=false;break end
+            lo=math.min(lo,z);hi=math.max(hi,z);last=z;goal=q
+            if kind=='door' then
+                local id=interiorAt(c,q)
+                if id==nil then valid=false;break end
+                previousInterior=goalInterior;goalInterior=id
+            end
+        end
+        if valid and goal and ((kind=='door' and goalInterior~=s.initialInterior and previousInterior==goalInterior)
+            or (kind~='door' and hi-lo>=.20 and hi-lo<=1.25)) then
+            s.ux=ux;s.uy=uy;s.routeEnd=goal;s.goalInterior=goalInterior;s.range=hi-lo
+            s.plannedLo=lo;s.plannedHi=hi;s.minGround=base;s.maxGround=base
+            return true
+        end
+    end
+    return false,kind=='door' and 'No verified nearby interior boundary with a stable destination.' or 'No verified nearby non-flat route with safe step heights.'
+end
+local function finiteRouteAction(c,kind)
+    if c.mode~='local-visual' then return false,'Finite route requires private loopback QA' end
+    local s,why=init(c);if not s then return false,why end
+    s.kind=kind;s.legs=0;s.moves=0;s.changes=0;s.peak=0;s.leg=1
+    local ok,err=scanRoute(c,kind,s);if not ok then return false,err end
+    ok,err=stop(c);if not ok then return false,err end
+    s.phase='route-ready';s.at=c.now()
+    return true,'Preflight selected measured local route. Waiting for stationary start.',finiteRouteMetrics(s)
+end
+local function issueRouteLeg(c,s,p)
+    local dest=s.leg==1 and s.routeEnd or s.origin
+    local ok,why=mutate(c,'TaskGoToCoordAnyMeans',vector3(dest.x,dest.y,dest.z),1.0,0,false,0,0.0)
+    if not ok then return false,why end
+    s.legStart=p;s.legGroundStart=ground(c,p);s.legRange=0;s.walked=false;s.phase='route-moving';s.at=c.now()
+    return true,s.leg==1 and 'Outbound walking task requested.' or 'Return walking task requested.',finiteRouteMetrics(s)
+end
+local function finiteRouteTick(c)
+    local s=c.state;local p,why=safe(c);if not p then return false,why end
+    local dx,dy=p.x-s.origin.x,p.y-s.origin.y
+    local along=dx*s.ux+dy*s.uy;local side=math.abs(dx*s.uy-dy*s.ux)
+    local g=ground(c,p);local speed=read(c,'GetEntitySpeed');local walking=read(c,'IsPedWalking')
+    if along<-.5 or along>2.9 or side>.85 or not g or g<s.plannedLo-.45 or g>s.plannedHi+.45 or not clear(c,p) or not fin(speed) or speed<0 or type(walking)~='boolean' then
+        return false,'Actual local route exceeded its preflight corridor or lost readback.',finiteRouteMetrics(s)
+    end
+    s.peak=math.max(s.peak,speed);s.minGround=math.min(s.minGround,g);s.maxGround=math.max(s.maxGround,g)
+    if s.kind=='door' then
+        local id=read(c,'GetInteriorFromEntity')
+        if not fin(id) or id%1~=0 or id<0 then return false,'Actual interior readback unavailable',finiteRouteMetrics(s) end
+        if id~=s.currentInterior then s.currentInterior=id;s.changes=s.changes+1 end
+        if id~=s.initialInterior and id~=s.goalInterior then return false,'Unexpected third interior on route',finiteRouteMetrics(s) end
+    end
+    local t=elapsed(c.now(),s.at)
+    if s.phase=='route-ready' then
+        if t>=300 and read(c,'IsPedStopped')==true and speed<.15 then
+            local ok,err=mutate(c,'ClearPedTasks',false,false);if not ok then return false,err end
+            s.phase='route-issue';s.at=c.now()
+        elseif t>=1200 then return false,'Route start failed to settle',finiteRouteMetrics(s) end
+    elseif s.phase=='route-issue' and t>=100 then return issueRouteLeg(c,s,p)
+    elseif s.phase=='route-moving' then
+        s.walked=s.walked or (walking and speed>.15 and distance(p,s.legStart)>.15)
+        if s.legGroundStart then s.legRange=math.max(s.legRange,math.abs(g-s.legGroundStart)) end
+        local dest=s.leg==1 and s.routeEnd or s.origin
+        local targetInterior=s.leg==1 and s.goalInterior or s.initialInterior
+        if distance(p,dest)<=.5 and s.walked and ((s.kind=='door' and s.currentInterior==targetInterior) or (s.kind~='door' and s.legRange>=.15)) then
+            s.moves=s.moves+1
+            local ok,err=stop(c);if not ok then return false,err end
+            s.phase='route-settle';s.at=c.now()
+            return true,'Measured route endpoint and movement; confirming rest.',finiteRouteMetrics(s)
+        elseif t>=4500 then return false,'Actual movement/terrain or interior endpoint not observed before route deadline.',finiteRouteMetrics(s) end
+    elseif s.phase=='route-settle' then
+        if t>=400 and read(c,'IsPedStopped')==true and speed<.15 then
+            local dest=s.leg==1 and s.routeEnd or s.origin
+            if distance(p,dest)>.65 then return false,'Route endpoint drifted before stationary confirmation.',finiteRouteMetrics(s) end
+            s.legs=s.legs+1
+            if s.leg==1 then
+                s.leg=2;s.phase='route-ready';s.at=c.now()
+                return true,'Outbound leg observed; automatically returning to original anchor.',finiteRouteMetrics(s)
+            end
+            s.phase='done'
+            if s.kind=='door' and (s.changes<2 or s.currentInterior~=s.initialInterior) then return false,'Interior return transition not observed',finiteRouteMetrics(s),true end
+            return true,s.kind=='door' and 'Local outbound and return interior ID changes and actual walking/rest observed. Network interior sync unverified.' or 'Local two-way walking on measured non-flat surface observed. Stair/rough-ground variants and network sync unverified.',finiteRouteMetrics(s),true
+        elseif t>=1200 then return false,'Route stop not observed',finiteRouteMetrics(s) end
+    elseif s.phase=='done' then return true,'Local out-and-back route complete.',finiteRouteMetrics(s),true end
+    return true,nil,finiteRouteMetrics(s)
+end
+local function privateRoute(id,kind)
+    local need=req(routeReq,'TaskGoToCoordAnyMeans')
+    if kind=='door' then need=req(need,'GetInteriorAtCoords','GetInteriorFromEntity') end
+    A[id].privateSequence={required=need,description=kind=='door' and 'Finite actual interior boundary out-and-back walking.' or 'Finite measured non-flat walking route out and back.',coverage='partial',sequence=true,
+        action=function(c)return finiteRouteAction(c,kind) end,tick=finiteRouteTick}
+end
+privateRoute('F4','slope')
+privateRoute('QA.EXTRA.MOVE.SURFACES','slope')
+privateRoute('F16','door')
+
 -- Minimal scenario-identifier facts from user's existing trainer data/scenarios.lua,
 -- independently cross-checked against local Kerosene MIT src/animations_data.inc.
 -- No external scenario list or gameplay code copied; no unknown hashes accepted from NUI.
@@ -253,6 +380,14 @@ local function registerScenario(id,items,hold,loop,description)
     local need=scenarioReq
     for _,it in ipairs(a) do if it.male then need=req(need,'IsPedMale');break end end
     A[id]={required=need,description=description,coverage='partial',action=function(c)return scenarioAction(c,a,hold,loop) end,tick=scenarioTick}
+    -- Private automatic suite must observe every declared scenario and
+    -- its exit before advancing. The old manual/public preview loop stays.
+    A[id].privateSequence={required=need,description=description,coverage='partial',sequence=true,
+        action=function(c)return scenarioAction(c,a,hold,false) end,
+        tick=function(c)
+            local ok,why,metrics=scenarioTick(c)
+            return ok,why,metrics,ok==true and c.state.phase=='done'
+        end}
 end
 registerScenario('F6',{'prone'},2400,true,'Ground prone scenario with exit to stand; crawling locomotion not implemented.')
 registerScenario('QA.EXTRA.MOVE.POSTURES',{'prone','sit'},2200,true,'Prone and seated scenarios with confirmed exit to stationary state; crouch/stealth/crawl not claimed.')
@@ -269,6 +404,7 @@ registerScenario('VIS.ANIM.INTERRUPT',{'cheer','sit'},800,false,'Observe first s
 local function reuse(id,base,description)
     assert(A[base] and A[base].action and A[base].tick)
     A[id]={required=A[base].required,description=description,coverage='partial',action=A[base].action,tick=A[base].tick}
+    if A[base].privateSequence then A[id].privateSequence=A[base].privateSequence end
 end
 reuse('VIS.ANIM.LOCOMOTION','F2','Native walk/stop transition and speed/flags; local reset between repetitions, run/sprint/strafe absent.')
 reuse('VIS.ANIM.TURN','F1','Alternate in-place turns; measured root heading delta, no head/eyes inference.')

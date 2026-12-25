@@ -6,6 +6,7 @@ QAAppearanceAdapters = {}
 local A=QAAppearance
 local PED={kind='ped', model='0x09F52475B7518AE5', key=0x09F52475B7518AE5}
 local PROP={kind='prop', model='prop_bench_01a'} -- documented SDK example; resolved/validated at runtime.
+local PROP_SMALL={kind='prop',model='prop_barrier_windsock_01a'} -- owned mapdemo default; strict runtime dimensions below.
 local routes={
  ['QA.MODEL.PED.LOAD']={'load',PED},
  ['QA.MODEL.PROP.LOAD']={'load',PROP},
@@ -15,6 +16,8 @@ local routes={
  ['QA.PED.LOCAL.SPAWN']={'spawn',PED},
  ['QA.PED.LOCAL.DELETE']={'delete',PED},
  ['QA.PROP.LOCAL.SPAWN']={'spawn',PROP},
+ ['QA.CLIENT.MAP.PLACEMENT']={'map-placement',PROP},
+ ['QA.CLIENT.COLLISION.DYNAMIC']={'dynamic-drop',PROP},
  ['QA.PERF.PED.BATCH']={'batch',PED},
  ['QA.PERF.PROP.BATCH']={'batch',PROP},
  ['QA.CLIENT.MODEL64']={'model64',PED},
@@ -24,6 +27,9 @@ local routes={
  ['QA.EXT.TRAINER.SCENE.INVALID']={'scene-invalid',PROP},
  ['QA.EXT.TRAINER.SCENE.REPLAY']={'scene-replay',PROP},
  ['QA.EXT.VISE.PROP.SET']={'scene-set',PROP},
+ ['QA.EXTRA.PROP.COMPOUND']={'prop-compound',PROP_SMALL},
+ ['QA.EXTRA.PROP.DYNAMIC']={'prop-dynamic',PROP_SMALL},
+ ['QA.EXTRA.PROP.LIFECYCLE']={'prop-lifecycle',PROP_SMALL},
 }
 local epoch, active=0,nil
 local function elapsed(a,b) return (a-b)&0xffffffff end
@@ -126,7 +132,7 @@ end
 -- For explicitly enabled *private* QA only, find one actual nearby, harmless
 -- static object by read-only inspection of the engine's local object pool.
 -- The source entity is never moved, deleted, attached, or owned by this worker.
-local function discoverProp(s,excluded,quiet)
+local function discoverProp(s,excluded,quiet,maxDimension)
  if s.ctx.mode~='local-visual' or s.ctx.allowAmbientPropDiscovery~=true then
    return nil,'Ambient model discovery not explicitly enabled for private QA.'
  end
@@ -162,7 +168,8 @@ local function discoverProp(s,excluded,quiet)
    if not vec(lo) or not vec(hi) then return nil end
    local x,y,z=hi.x-lo.x,hi.y-lo.y,hi.z-lo.z
    -- Strict small geometry only, no unknown bounds/oversize map pieces.
-   if x<0.05 or y<0.05 or z<0.05 or x>2 or y>2 or z>2 then return nil end
+   local upper=maxDimension or 2
+   if x<0.05 or y<0.05 or z<0.05 or x>upper or y>upper or z>upper then return nil end
    if not DoesEntityExist(h) or GetEntityModel(h)~=k then return nil end
    return {kind='prop',model=k,key=k},d
  end
@@ -218,7 +225,7 @@ local function createAt(s,spec,key,origin,offset)
  local started=GetGameTimer()
  local ok,h
  if spec.kind=='ped' then ok,h=pcall(CreatePed,4,spec.model,x,y,z,0.0,false,false)
- else ok,h=pcall(CreateObject,spec.model,x,y,z,false,false,false) end
+ else ok,h=pcall(CreateObject,spec.model,x,y,z,false,false,spec.dynamic==true) end
  if not ok or math.type(h)~='integer' or h<=0 then return nil,'Entity creation failed.' end
  local e={handle=h,key=key,kind=spec.kind}
  -- A native can yield across navigation. Never leak its completed old-generation result.
@@ -366,7 +373,7 @@ local function runScene(s,mode)
  end
  local desc,reason=build(template)
  if not desc then if current(s) then fail(s,reason) end;return end
- trackFirst();report(s,'PLAYBACK','INCONCLUSIVE','Local scene created; capturing exact model/position/rotation descriptor in memory. No file or remote transfer.')
+ trackFirst();report(s,'PLAYBACK','RUNNING','Local scene created; capturing exact model/position/rotation descriptor in memory. No file or remote transfer.')
  Wait(900);if not sceneScope(s,p) then if current(s) then fail(s,'Scene scope changed') end;return end
  if not clear() then fail(s,'Scene cleanup before replay not verified.');return end
  if mode=='scene-set' then
@@ -390,8 +397,322 @@ local function runScene(s,mode)
  end
  if current(s) then fail(s,'Scene scope expired.') else cleanup(s) end
 end
+-- Script-created prop mechanics, not natural pickup/equip/hand or bag animation.
+-- Local only, no world collision, verified identity, bounded extent/time and own cleanup.
+local function runPropMechanics(s,mode,spec)
+ local required={'GetCurrentServerEndpoint','GetGameTimer','Wait','GetGamePool','PlayerPedId','IsPedInAnyVehicle','GetEntityCoords','GetGroundZFor_3dCoord',
+  'GetModelKey','IsModelValid','IsModelAPed','IsModelAnObject','GetModelDimensions','HasModelLoaded','RequestModel','SetModelAsNoLongerNeeded',
+  'DoesEntityExist','GetEntityModel','NetworkGetEntityIsNetworked','NetworkGetNetworkIdFromEntity','IsEntityAnObject','CreateObject','DeleteObject',
+  'FreezeEntityPosition','SetEntityCollision','GetEntityCollisionDisabled','IsEntityAttached','GetEntitySpeed','GetEntityRotation'}
+ if mode=='prop-compound' then required=names(required,{'CreatePed','DeletePed','IsEntityAPed','IsPedAPlayer','SetBlockingOfNonTemporaryEvents','SetEntityInvincible',
+  'AttachEntityToEntity','DetachEntity','GetEntityAttachedTo','IsEntityAttachedToEntity','SetEntityCoordsNoOffset','vector3'}) end
+ if mode=='prop-dynamic' then required=names(required,{'SetEntityVelocity','vector3','IsEntityStatic'}) end
+ local ok,why=check(required);if not ok then fail(s,why);return end
+ if s.ctx.mode~='local-visual' or type(Citizen)~='table' or type(Citizen.PointerValueVector)~='function' then
+  fail(s,'Prop mechanics requires private loopback local-visual and model bounds.');return end
+ local p,why=origin();if not p or not sceneScope(s,p) then fail(s,why or 'Private prop scene scope unavailable.');return end
+ local k=resolve(s,spec)
+ local function small(model)
+  if not model then return false end
+  local good,lo,hi=pcall(GetModelDimensions,model,Citizen.PointerValueVector(),Citizen.PointerValueVector())
+  if not good or not lo or not hi then return false end
+  for _,axis in ipairs({'x','y','z'}) do
+   if not finite(lo[axis]) or not finite(hi[axis]) or hi[axis]-lo[axis]<0.05 or hi[axis]-lo[axis]>2.0 then return false end
+  end
+  return true
+ end
+ if not small(k) then
+  local found,why=discoverProp(s,nil,true)
+  if not found or not small(found.key) then fail(s,'No verified bounded prop model for local mechanics. '..(why or ''));return end
+  spec,k=found,found.key
+ end
+ local points={{x=3,y=-1.5},{x=3,y=1.5}}
+ if mode=='prop-compound' then points[#points+1]={x=4.3,y=-1.5};points[#points+1]={x=5.3,y=-1.5} end
+ if mode=='prop-dynamic' then points[#points+1]={x=4.5,y=-1.5} end
+ local function pointClear(v)
+  local x,y=p.x+v.x,p.y+v.y
+  local yes,z=GetGroundZFor_3dCoord(x,y,p.z+1.5)
+  if yes~=true or not finite(z) or math.abs(z-p.z)>1.5 then return false end
+  for _,class in ipairs({'CPed','CVehicle','CObject'}) do
+   local pool=GetGamePool(class)
+   if type(pool)~='table' or #pool>512 then return false end
+   for _,h in ipairs(pool)do
+    if DoesEntityExist(h) then
+     local ours=false
+     for _,e in ipairs(s.entities)do if e.handle==h and own(e) then ours=true;break end end
+     if not ours then
+      local at=GetEntityCoords(h,false)
+      if not at or not finite(at.x) or not finite(at.y) or not finite(at.z) then return false end
+      local radius=class=='CVehicle' and 3 or 1.5
+      if (at.x-x)^2+(at.y-y)^2+(at.z-z)^2<radius*radius then return false end
+     end
+    end
+   end
+  end
+  return true,z
+ end
+ for _,v in ipairs(points) do if not pointClear(v) then fail(s,'Private prop mechanics needs clear, flat scene and readable bounded entity pools.');return end end
+ local function new(model,key,where,dynamic)
+  if not sceneScope(s,p) or not pointClear(where) then return nil,'Scene scope or clearance changed' end
+  local loaded,why=load(s,key,'scene');if not loaded then return nil,why end
+  if not sceneScope(s,p) or not pointClear(where) then return nil,'Scene scope changed during model load' end
+  local clone={kind=model.kind,model=model.model,key=key,dynamic=dynamic==true}
+  local e,why=createAt(s,clone,key,p,where);if not e then return nil,why end
+  if not releaseClaim(s) then return nil,'Model release unverified' end
+  if not sceneScope(s,p) or not own(e) or NetworkGetNetworkIdFromEntity(e.handle)~=0 or GetEntityCollisionDisabled(e.handle)~=true then return nil,'Local identity/collision-disabled control unverified' end
+  return e
+ end
+ local function scope()
+  if not sceneScope(s,p) then return false end
+  for _,e in ipairs(s.entities)do
+   if not own(e) or NetworkGetNetworkIdFromEntity(e.handle)~=0 or GetEntityCollisionDisabled(e.handle)~=true then return false end
+   local q=GetEntityCoords(e.handle,false);if not nearVec(q,p,8) then return false end
+  end
+  return true
+ end
+ local function waitFor(pred,ms)
+  local t=GetGameTimer()
+  repeat
+   if not scope() then return false,'Fixture identity or private scope changed' end
+   if pred() then return true end
+   Wait(50)
+  until elapsed(GetGameTimer(),t)>=ms
+  return false,'Native readback not confirmed within deadline'
+ end
+ local function stopWhy(why)
+  if current(s) then fail(s,why) elseif active==s then cleanup(s);active=nil end
+ end
+ local function finish(msg)
+  if not current(s) then return end
+  local clean=cleanup(s)
+  if clean then
+   addmetrics(s,'Owned cleanup','verified');report(s,'LOCAL_DONE','INCONCLUSIVE',msg..' All own local fixtures removed. No visual or network synchronization claim.')
+  else report(s,'BLOCKED','BLOCKED','Own fixture cleanup not fully verified.') end
+  if active==s then active=nil end
+ end
+ local function track(e)
+  if type(s.ctx.track)=='function' then local good,res=pcall(s.ctx.track,e.handle,e.kind);if good and res==true then s.tracked=e end end
+ end
+ report(s,'PREPARING','RUNNING','Creating verified bounded local prop fixtures with collision disabled.')
+ if mode=='prop-lifecycle' then
+  for i=1,2 do
+   local e,why=new(spec,k,points[1],false);if not e then stopWhy(why);return end
+   if not scope() or IsEntityAttached(e.handle)~=false then stopWhy('Local lifecycle initial state unavailable');return end
+   track(e);Wait(200);if not scope() then stopWhy('Local lifecycle scope expired');return end
+   untrack(s,e)
+   if not release(e) then stopWhy('Local lifecycle removal not confirmed');return end
+   s.entities[#s.entities]=nil
+  end
+  addmetrics(s,'Local generations',2);addmetrics(s,'Network IDs','0 (both)');finish('Local-only control created/deleted twice; no proof that another client did not see it or shared/late-join lifecycle.')
+  return
+ end
+ if mode=='prop-compound' then
+  local pedKey=resolve(s,PED);if not pedKey then stopWhy('Known QA ped model unavailable');return end
+  local carrier,why=new(PED,pedKey,points[1],false);if not carrier then stopWhy(why);return end
+  local independent,why=new(spec,k,points[2],false);if not independent then stopWhy(why);return end
+  local child,why=new(spec,k,points[3],false);if not child then stopWhy(why);return end
+  local a,b,c=carrier.handle,independent.handle,child.handle
+  if not scope() or IsEntityAttached(c)~=false or IsEntityAttached(b)~=false then stopWhy('Initial unattached control failed');return end
+  track(carrier)
+  local independentAt=GetEntityCoords(b,false)
+  local function attached()return IsEntityAttached(c)==true and IsEntityAttachedToEntity(c,a)==true and GetEntityAttachedTo(c)==a end
+  local function detachOwned()
+   if not scope() or not attached() then return false end
+   DetachEntity(c,true,true);FreezeEntityPosition(c,true)
+   return waitFor(function()return IsEntityAttached(c)==false and GetEntityAttachedTo(c)==0 end,1200)
+  end
+  local function attachOwned()
+   if not scope() or IsEntityAttached(c)~=false then return false end
+   FreezeEntityPosition(c,false)
+   -- Ped root bone = 0, exact own carry.h flags and typed two-vector ABI from scripts_test.cpp.
+   AttachEntityToEntity(c,a,0,vector3(0.7,0,0.1),vector3(0,0,0),false,false,false,true,2)
+   return waitFor(attached,1200)
+  end
+  if not attachOwned() then stopWhy('Owned root attachment readback failed');return end
+  local beforeA,beforeC=GetEntityCoords(a,false),GetEntityCoords(c,false)
+  local r=GetEntityRotation(a,2)
+  if not nearVec(beforeC,beforeA,2) or not r or not finite(r.x) or not finite(r.y) or not finite(r.z) then stopWhy('Root-relative initial transform unavailable');return end
+  local dest=points[4];local clear,z=pointClear(dest)
+  if not scope() or not clear then stopWhy('Carrier destination no longer safe');return end
+  report(s,'PLAYBACK','RUNNING','Script-owned root attached; apply one bounded parent translation and compare independent child control.')
+  SetEntityCoordsNoOffset(a,vector3(p.x+dest.x,p.y+dest.y,z),false,false,false,-1.0)
+  local followed=waitFor(function()
+   local ca,cc,cb=GetEntityCoords(a,false),GetEntityCoords(c,false),GetEntityCoords(b,false)
+   local rr=GetEntityRotation(a,2)
+   if not ca or not cc or not rr or not nearVec(ca,{x=p.x+dest.x,y=p.y+dest.y,z=z},.35) or nearVec(ca,beforeA,.8) then return false end
+   if not attached() or not nearVec(cb,independentAt,.15) or IsEntityAttached(b)~=false or not sameAngle(r.x,rr.x) or not sameAngle(r.y,rr.y) or not sameAngle(r.z,rr.z) then return false end
+   return nearVec({x=cc.x-ca.x,y=cc.y-ca.y,z=cc.z-ca.z},{x=beforeC.x-beforeA.x,y=beforeC.y-beforeA.y,z=beforeC.z-beforeA.z},.3)
+  end,1500)
+  if not followed then stopWhy('Actual child-relative movement or independent control not observed');return end
+  if not detachOwned() then stopWhy('Owned detach not observed');return end
+  if not attachOwned() or not detachOwned() then stopWhy('Owned reattach/final detach not observed');return end
+  addmetrics(s,'Root attach/detach cycles',2);addmetrics(s,'Parent translation','child followed');addmetrics(s,'Independent prop','unchanged')
+  finish('Scripted ped-root attachment, bounded parent translation, detach/reattach; no hand bone, natural pickup, locomotion, or remote observation.')
+  return
+ end
+ -- Dynamic vs frozen local object, low-speed horizontal stimulus in a clear area.
+ -- Collision is disabled throughout intentionally: physical contact remains a separate game test.
+ local dyn,why=new(spec,k,points[1],true);if not dyn then stopWhy(why);return end
+ local still,why=new(spec,k,points[2],false);if not still then stopWhy(why);return end
+ local a,b=dyn.handle,still.handle
+ if not scope() or IsEntityAttached(a)~=false or IsEntityAttached(b)~=false then stopWhy('Dynamic prop initial state unavailable');return end
+ local posA,posB=GetEntityCoords(a,false),GetEntityCoords(b,false)
+ track(dyn)
+ if not pointClear(points[3]) then stopWhy('Dynamic travel area not clear');return end
+ report(s,'PLAYBACK','RUNNING','Collision-disabled dynamic and frozen controls; bounded low-speed velocity stimulus.')
+ FreezeEntityPosition(a,false);SetEntityVelocity(a,vector3(.8,0,0))
+ local t=GetGameTimer();local samples,seen,maxDist=0,false,0
+ repeat
+  if not scope() then stopWhy('Dynamic fixture identity or scope changed');return end
+  local cur,other=GetEntityCoords(a,false),GetEntityCoords(b,false)
+  if not nearVec(cur,posA,1.5) or not nearVec(other,posB,.15) then stopWhy('Dynamic scene exceeded travel or frozen-control bound');return end
+  local speed=GetEntitySpeed(a)
+  if not finite(speed) or speed>2.5 then stopWhy('Dynamic speed exceeded local bound');return end
+  local dx=cur.x-posA.x;maxDist=math.max(maxDist,dx);samples=samples+1
+  if dx>=.10 and speed>.10 and IsEntityStatic(a)==false then seen=true end
+  if seen then break end
+  Wait(50)
+ until elapsed(GetGameTimer(),t)>=500
+ if not scope() then stopWhy('Dynamic scope expired before freeze');return end
+ SetEntityVelocity(a,vector3(0,0,0));FreezeEntityPosition(a,true)
+ local settled=GetEntityCoords(a,false)
+ local stableSamples=0
+ local stable=waitFor(function()
+  local speed=GetEntitySpeed(a)
+  if nearVec(GetEntityCoords(a,false),settled,.15) and nearVec(GetEntityCoords(b,false),posB,.15) and finite(speed) and speed<=.10 then
+   stableSamples=stableSamples+1
+  else stableSamples=0 end
+  return stableSamples>=4
+ end,1000)
+ if not seen or not stable then stopWhy('Dynamic movement or final local freeze was not observed');return end
+ addmetrics(s,'Motion samples',samples);addmetrics(s,'Observed x travel',math.floor(maxDist*1000)/1000,'m');addmetrics(s,'Frozen control','unchanged')
+ finish('Dynamic vs frozen local prop, bounded observed translation and final freeze. Collision disabled: contact, natural interaction, ground settling and remote physics not tested.')
+end
+
+-- Scoped fixture placement and a small physical drop. No world/ambient object
+-- moves, shared entity mutation, player warp, arbitrary model hash or force ABI.
+local function clearPoint(p,radius,except)
+ for _,kind in ipairs({'CPed','CVehicle','CObject'}) do
+   local pool=GetGamePool(kind)
+   if type(pool)~='table' or #pool>1024 then return false end
+   for _,h in ipairs(pool)do
+     if h~=except and math.type(h)=='integer' and h>0 and DoesEntityExist(h)==true then
+       local q=GetEntityCoords(h,false)
+       if not q or not finite(q.x) or not finite(q.y) or not finite(q.z) then return false end
+       if (q.x-p.x)^2+(q.y-p.y)^2+(q.z-p.z)^2<radius*radius then return false end
+     end
+   end
+ end
+ return true
+end
+local function flatPoint(p,x,y)
+ local good,z=GetGroundZFor_3dCoord(x,y,p.z+1.5)
+ if not good or not finite(z) or math.abs(z-p.z)>1.5 then return nil end
+ return {x=x,y=y,z=z}
+end
+local function smallBounds(key)
+ if type(Citizen)~='table' or type(Citizen.PointerValueVector)~='function' then return nil end
+ local lo,hi=GetModelDimensions(key,Citizen.PointerValueVector(),Citizen.PointerValueVector())
+ if not lo or not hi then return nil end
+ if not finite(lo.x) or not finite(lo.y) or not finite(lo.z) or not finite(hi.x) or not finite(hi.y) or not finite(hi.z) then return nil end
+ local dx,dy,dz=hi.x-lo.x,hi.y-lo.y,hi.z-lo.z
+ if dx<.05 or dy<.05 or dz<.05 or dx>.8 or dy>.8 or dz>.8 or math.abs(lo.z)>.8 or math.abs(hi.z)>.8 then return nil end
+ return {bottom=lo.z,top=hi.z}
+end
+local function runPlacement(s,spec,k)
+ local p,why=origin();if not p then fail(s,why);return end
+ if not sceneScope(s,p) then fail(s,'Private local placement scope unavailable');return end
+ local offsets={{x=3,y=0},{x=5.5,y=1.5},{x=3,y=0}}
+ local confirmed=0
+ for _,offset in ipairs(offsets)do
+   local point=flatPoint(p,p.x+offset.x,p.y+offset.y)
+   if not sceneScope(s,p) or not point or not clearPoint(point,1.5) then fail(s,'Clear flat placement point unavailable');return end
+   local e,why=createAt(s,spec,k,p,offset)
+   if not e then if current(s) then fail(s,why)end;return end
+   if not own(e) or NetworkGetNetworkIdFromEntity(e.handle)~=0 or GetEntityCollisionDisabled(e.handle)~=true then fail(s,'Local prop identity/collision guard unavailable');return end
+   local q=GetEntityCoords(e.handle,false)
+   if not q or not finite(q.x) or not finite(q.y) or not finite(q.z) or math.abs(q.x-point.x)>.5 or math.abs(q.y-point.y)>.5 or math.abs(q.z-point.z)>1.0 then fail(s,'Local placement coordinate readback differs');return end
+   confirmed=confirmed+1
+   if type(s.ctx.track)=='function' then local ok,v=pcall(s.ctx.track,e.handle,e.kind);if ok and v==true then s.tracked=e end end
+   report(s,'WAITING_RENDER','RUNNING','Local placement generation '..confirmed..' created; waiting for native visibility flags...')
+   local seen=visible(s,e);if not current(s) then return end
+   if not seen then fail(s,'Prop visibility flags unverified');return end
+   untrack(s,e)
+   if not release(e) then fail(s,'Own placement generation deletion unverified');return end
+   s.entities={}
+ end
+ addmetrics(s,'Placement generations',confirmed);addmetrics(s,'Local net-id zero',confirmed);addmetrics(s,'Reentry recreation',1);addmetrics(s,'Cleanup verified',confirmed)
+ if not releaseClaim(s) then fail(s,'Model release call failed');return end
+ report(s,'LOCAL_DONE','INCONCLUSIVE','Three native local prop placement generations (near, alternate, recreated near), exact model, bounded position, visibility flags, net-id zero and deletion observed. No maps-file streaming boundary or second-client proof.')
+ if active==s then active=nil end
+end
+local function runDynamicDrop(s,spec,k,bounds)
+ local p,why=origin();if not p then fail(s,why);return end
+ local point=flatPoint(p,p.x+4,p.y)
+ if not sceneScope(s,p) or not point or not clearPoint(point,2.5) then fail(s,'Clear private physical fixture area unavailable');return end
+ -- Dynamic flag is documented by CLIENT-API.md; this is an owned, local,
+ -- measured small prop. Gravity is the stimulus, not an unverified force.
+ local h=CreateObjectNoOffset(spec.model,point.x,point.y,point.z-bounds.bottom+.1,false,false,true)
+ if math.type(h)~='integer' or h<=0 then fail(s,'Dynamic local prop creation refused');return end
+ local e={handle=h,key=k,kind='prop'}
+ if not own(e) or NetworkGetNetworkIdFromEntity(h)~=0 then fail(s,'New dynamic prop identity/locality not verified');return end
+ if not current(s) then release(e);return end
+ s.entities[#s.entities+1]=e
+ FreezeEntityPosition(h,true)
+ local function safe()
+   if not sceneScope(s,p) or not own(e) then return false end
+   local q=GetEntityCoords(h,false)
+   return q and finite(q.x) and finite(q.y) and finite(q.z) and math.abs(q.x-point.x)<1.2 and math.abs(q.y-point.y)<1.2
+      and math.abs(q.z-point.z)<2.5 and clearPoint(point,2.5,h)
+ end
+ if not safe() or GetEntityCollisionDisabled(h)~=false then fail(s,'Dynamic prop collision or isolated scene unavailable');return end
+ if HasCollisionLoadedAroundEntity(h)~=true then fail(s,'Collision not loaded around own prop');return end
+ local startZ=point.z-bounds.bottom+.65
+ -- Same exact SetEntityCoordsNoOffset signature already exercised by the
+ -- inspector locomotion adapter on owned entities; move only this frozen prop.
+ SetEntityCoordsNoOffset(h,vector3(point.x,point.y,startZ),false,false,false,-1.0)
+ local ready=false
+ for _=1,10 do
+   if not safe() then fail(s,'Physical scene changed before drop');return end
+   local q=GetEntityCoords(h,false)
+   if math.abs(q.z-startZ)<.12 and math.abs(q.x-point.x)<.12 and math.abs(q.y-point.y)<.12 then ready=true;break end
+   Wait(50)
+ end
+ if not ready then fail(s,'Elevated start position not verified');return end
+ if GetEntityCollisionDisabled(h)~=false or HasCollisionLoadedAroundEntity(h)~=true then fail(s,'Collision flags changed before drop');return end
+ if type(s.ctx.track)=='function' then local ok,v=pcall(s.ctx.track,h,'prop');if ok and v==true then s.tracked=e end end
+ report(s,'PLAYBACK','RUNNING','Releasing our small elevated dynamic prop; observing gravity, collision flags and settling...')
+ FreezeEntityPosition(h,false)
+ local minZ,peak,settled=startZ,0,0
+ local terminal=false
+ for _=1,80 do
+   if not safe() then if own(e) then FreezeEntityPosition(h,true)end;fail(s,'Drop area changed; reclaimed owned prop');return end
+   local q=GetEntityCoords(h,false);local speed=GetEntitySpeed(h)
+   if not finite(speed) or speed<0 or GetEntityCollisionDisabled(h)~=false or HasCollisionLoadedAroundEntity(h)~=true then
+     FreezeEntityPosition(h,true);fail(s,'Dynamic collision/speed observation unavailable');return
+   end
+   minZ=math.min(minZ,q.z);peak=math.max(peak,speed)
+   if startZ-minZ>.2 and peak>.1 and speed<.12 then settled=settled+1 else settled=0 end
+   if settled>=5 then terminal=true;break end
+   Wait(50)
+ end
+ if not current(s) then return end
+ if own(e) then FreezeEntityPosition(h,true)end
+ addmetrics(s,'Drop displacement',startZ-minZ,'m');addmetrics(s,'Peak speed',peak,'m/s');addmetrics(s,'Collision enabled','observed');addmetrics(s,'Settled samples',settled)
+ untrack(s,e)
+ if not release(e) then fail(s,'Dynamic prop cleanup unverified');return end
+ s.entities={}
+ if not releaseClaim(s) then fail(s,'Model release call failed');return end
+ if not terminal then
+   report(s,'LOCAL_DONE','FAIL','Collision-enabled dynamic prop did not show the required downward motion, velocity and settled samples within four seconds. Own fixture removed.')
+ else
+   report(s,'LOCAL_DONE','INCONCLUSIVE','Real dynamic prop dropped under gravity, with collision flags, vertical displacement, peak speed and five settled samples. Own fixture removed; no remote physics or physical contact/support proof.')
+ end
+ if active==s then active=nil end
+end
 local function run(s)
  local mode,spec=s.route[1],s.route[2]
+ if mode:match('^prop%-') then runPropMechanics(s,mode,spec);return end
  if mode:match('^scene%-') then
    local ok,why=check({'GetGameTimer','Wait','IsModelValid','IsModelAnObject','HasModelLoaded','RequestModel','SetModelAsNoLongerNeeded'})
    if not ok then fail(s,why);return end
@@ -400,10 +721,16 @@ local function run(s)
  local required={'GetGameTimer','Wait','IsModelValid','IsModelAPed','HasModelLoaded','RequestModel','SetModelAsNoLongerNeeded'}
  if spec.kind=='prop' then required=names(required,'GetModelKey','IsModelAnObject') end
  if mode=='wrong-type' then required=names(required,'IsModelAnObject') end
- local entityMode=mode=='spawn' or mode=='delete' or mode=='batch' or mode=='model64' or mode=='inspect-prop' or mode=='presentation'
+ local entityMode=mode=='spawn' or mode=='delete' or mode=='batch' or mode=='model64' or mode=='inspect-prop' or mode=='presentation' or mode=='map-placement' or mode=='dynamic-drop'
  if mode=='model64' then required=names(required,'GetEntityModelNameHash') end
  if mode=='inspect-prop' then required=names(required,{'GetEntityCollisionDisabled','IsEntityStatic','IsEntityAttached','NetworkGetNetworkIdFromEntity'}) end
  if mode=='presentation' then required=names(required,{'SetEntityAlpha','ResetEntityAlpha','GetEntityCollisionDisabled','GetCurrentServerEndpoint'}) end
+ if mode=='map-placement' or mode=='dynamic-drop' then
+   required=names(required,{'GetCurrentServerEndpoint','GetGamePool','NetworkGetNetworkIdFromEntity','GetEntityCollisionDisabled'})
+ end
+ if mode=='dynamic-drop' then
+   required=names(required,{'GetModelDimensions','CreateObjectNoOffset','HasCollisionLoadedAroundEntity','SetEntityCoordsNoOffset','vector3','GetEntitySpeed'})
+ end
  if entityMode then
    required=names(required,{'PlayerPedId','IsPedInAnyVehicle','GetEntityCoords','GetGroundZFor_3dCoord','DoesEntityExist','GetEntityModel',
      'NetworkGetEntityIsNetworked','FreezeEntityPosition','SetEntityCollision','IsEntityVisible','IsEntityOnScreen','GetEntityAlpha'})
@@ -411,7 +738,7 @@ local function run(s)
    else required=names(required,{'CreateObject','DeleteObject','IsEntityAnObject'}) end
  end
  local available,why=check(required);if not available then fail(s,why);return end
- if (mode=='batch' or mode=='presentation') and s.ctx.mode~='local-visual' then fail(s,'This fixture requires the private loopback local-visual profile.');return end
+ if (mode=='batch' or mode=='presentation' or mode=='map-placement' or mode=='dynamic-drop') and s.ctx.mode~='local-visual' then fail(s,'This fixture requires the private loopback local-visual profile.');return end
  if mode=='presentation' then
    local ep=GetCurrentServerEndpoint()
    if type(ep)~='string' or not (ep:match('^127%.0%.0%.1:%d+$') or ep:match('^%[::1%]:%d+$')) then fail(s,'Presentation fixture requires literal loopback endpoint.');return end
@@ -419,11 +746,20 @@ local function run(s)
  report(s,'PREPARING','NOT_RUN','Checking documented model and capabilities...')
  local k,err=resolve(s,spec)
  if not k and spec.kind=='prop' then
-   local replacement,why=discoverProp(s)
+   local replacement,why=discoverProp(s,nil,false,mode=='dynamic-drop' and .8 or nil)
    if not replacement then fail(s,err..' '..why);return end
    spec=replacement;k=spec.key
  end
  if not k then fail(s,err);return end
+ local bounds
+ if mode=='dynamic-drop' then
+   bounds=smallBounds(k)
+   if not bounds then
+     local replacement,why=discoverProp(s,k,false,.8)
+     if replacement then spec=replacement;k=spec.key;bounds=smallBounds(k)end
+     if not bounds then fail(s,'No reviewed small dynamic fixture with valid model bounds. '..tostring(why or 'Model too large or geometry unavailable.'));return end
+   end
+ end
  if mode=='wrong-type' then
    if IsModelAnObject(k)~=false then fail(s,'Wrong-type probe did not reject known ped as a prop.');return end
    addmetrics(s,'Known ped as prop','rejected')
@@ -433,6 +769,8 @@ local function run(s)
  report(s,'LOADING_MODEL','NOT_RUN','Requesting documented model (bounded timeout)...')
  local loaded,reason=load(s,k,mode)
  if not loaded then if current(s) then fail(s,reason) end; return end
+ if mode=='map-placement' then runPlacement(s,spec,k);return end
+ if mode=='dynamic-drop' then runDynamicDrop(s,spec,k,bounds);return end
  if not entityMode then
    if not releaseClaim(s) then fail(s,'Model release call failed.');return end
    report(s,'LOCAL_DONE','INCONCLUSIVE','Local residency and request-release calls verified. No visual or network assertion.')
@@ -499,7 +837,7 @@ local function run(s)
      fail(s,'Owned prop visibility/collision-disabled baseline not confirmed.');return
    end
    local function valid() return current(s) and own(e) end
-   report(s,'PLAYBACK','INCONCLUSIVE','Partial local presentation test: changing alpha only; collider stays disabled. Not a contact or sync test.')
+   report(s,'PLAYBACK','RUNNING','Partial local presentation test: changing alpha only; collider stays disabled. Not a contact or sync test.')
    SetEntityAlpha(e.handle,128,false)
    local t=GetGameTimer();local observed=false
    while valid() and elapsed(GetGameTimer(),t)<1500 do

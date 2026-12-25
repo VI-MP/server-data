@@ -33,6 +33,11 @@ const types={'.html':'text/html','.js':'application/javascript','.css':'text/css
  // Automated suite private controls, callback payload and incremental evidence.
  status={...status,suiteAllowed:false,publicObserver:true};await push();await page.waitForFunction(()=>document.getElementById('suiteControls').classList.contains('hidden'));check(await page.locator('#suiteControls').isHidden(),'public suite hidden');
  status={...status,suiteAllowed:true,publicObserver:false};await push();await page.locator('#suiteScope').selectOption('group');await page.locator('#suiteStart').click();await page.waitForFunction(()=>true);await page.waitForTimeout(50);check(calls.some(c=>c.name==='qaSuiteStart'&&c.body.scope==='group'),'suite starts through actual NUI callback');
+ check(calls.filter(c=>c.name==='qaSuiteStart').at(-1).body.captureConsent===false,'capture off by default');
+ await page.locator('#suiteCaptureConsent').check();await page.locator('#suiteStart').click();await page.waitForTimeout(50);
+ check(calls.filter(c=>c.name==='qaSuiteStart').at(-1).body.captureConsent===true,'fresh trusted game-only suite consent');
+ check(!(await page.locator('#suiteCaptureConsent').isChecked()),'consent not remembered for next run');
+
  status={...status,suite:{running:true,done:0,total:421,counts:{}}};await push();await page.waitForFunction(()=>!document.getElementById('suiteStop').disabled);check(await page.locator('#next').isDisabled(),'navigation locked while running');
  await page.evaluate(t=>window.postMessage({type:'qa:suite-result',token:t,summary:{done:1,total:421},result:{id:'F1',status:'INCONCLUSIVE',scope:'local'}},'*'),status.token);
  await page.waitForFunction(()=>document.getElementById('suiteExport').value.includes('INCONCLUSIVE'));check(JSON.parse(await page.locator('#suiteExport').inputValue()).results.length===1,'incremental result exported');

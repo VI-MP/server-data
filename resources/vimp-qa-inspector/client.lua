@@ -136,7 +136,7 @@ RegisterNetEvent(E..'permission',function(ok,remaining,mode,discoverProps,longSu
     if ok~=true then dismissOffer();grantUntil=nil;if active then close('QA permission revoked.') else awaiting=nil;printReason('Not authorized. Ask the lab console to grant access.') end;return end
     local limit=mode=='local-visual' and longSuite==true and 14400000 or 900000
     if not awaiting or elapsed(now(),awaiting)>5000 or type(remaining)~='number' or remaining~=remaining or remaining<=0 or remaining>limit then return end
-    awaiting=nil;grantUntil={start=now(),duration=remaining,mode=mode,discoverProps=mode=='local-visual' and discoverProps==true};open()
+    awaiting=nil;grantUntil={start=now(),duration=remaining,mode=mode,discoverProps=mode=='local-visual' and discoverProps==true,longSuite=mode=='local-visual' and longSuite==true};open()
 end)
 RegisterNetEvent(E..'offer',function(id,remaining)
     if active or awaiting or invitation or type(id)~='number' or id%1~=0 or id<=lastOffer or
@@ -542,7 +542,7 @@ AddEventHandler(E..'selected',function(id,rev)
                 return ok and result==true
             end,
             report=function(message,phase,status,metrics)if fixtureCurrent(s,id,rev,epoch) then fixtureReport(s,message,phase,status,metrics)end end,
-            config={}
+            config={allowDriving=grantUntil.longSuite==true}
         }
         CreateThread(function()
             local ok,accepted,why=pcall(QAVehicleAdapters.run,id,ctx)
@@ -585,6 +585,10 @@ AddEventHandler(E..'selected',function(id,rev)
     end
     local kind=fixtures[id]
     local adapter=(type(QAPlaybackAdapters)=='table' and QAPlaybackAdapters[id]) or (type(QAAppearanceAdapters)=='table' and QAAppearanceAdapters[id])
+    if adapter and adapter.privateSequence and grantUntil and grantUntil.mode=='local-visual' then adapter=adapter.privateSequence end
+    if adapter and adapter.privateOnly and (not grantUntil or grantUntil.mode~='local-visual') then
+        s.localAdapter=false;fixtureReport(s,'This fixture requires a private loopback lab.','BLOCKED','BLOCKED');return
+    end
     if adapter then kind=adapter.description or 'local action' end
     if not kind then
         s.localAdapter=false
@@ -687,7 +691,9 @@ AddEventHandler(E..'selected',function(id,rev)
         if not issued or not accepted then
             cameraClose(s);s.target=nil;s.targetMode='awaiting';releaseFixture();fixtureReport(s,'LOCAL FIXTURE BLOCKED: '..(type(why)=='string' and why or 'action call failed.'),'BLOCKED','BLOCKED',measurements);return
         end
-        fixtureReport(s,'LOCAL PED PLAYBACK · '..kind..(kind=='walk-away' and ' (partial locomotion only)' or '')..' · Awaiting human visual review.','PLAYBACK','INCONCLUSIVE',measurements)
+        local finiteSequence=adapter and adapter.sequence==true
+        local sequenceDone=false
+        fixtureReport(s,'LOCAL PED PLAYBACK · '..kind..(kind=='walk-away' and ' (partial locomotion only)' or '')..' · Awaiting human visual review.','PLAYBACK',finiteSequence and 'RUNNING' or 'INCONCLUSIVE',measurements)
         local surveyed=false
         local lastReport=0
         local function merge(extra)
@@ -705,20 +711,24 @@ AddEventHandler(E..'selected',function(id,rev)
                 surveyed=true
                 local v,a,o=fixtureRenderProbe(f,'settled')
                 if v==false or (type(a)=='number' and a<255) then
-                    fixtureReport(s,'LOCAL FIXTURE: ped visibility lost after spawn; inspect F8. No sync result.','BLOCKED','BLOCKED',measurements)
-                elseif o==false then fixtureReport(s,'LOCAL FIXTURE: ped left screen; rotate camera or change case.','PLAYBACK','INCONCLUSIVE',measurements) end
+                    cameraClose(s);s.target=nil;s.targetMode='awaiting'
+                    fixtureReport(s,'LOCAL FIXTURE: ped visibility lost after spawn; inspect F8. No sync result.','BLOCKED','BLOCKED',measurements);break
+                elseif o==false then fixtureReport(s,'LOCAL FIXTURE: ped left screen; rotate camera or change case.','PLAYBACK',finiteSequence and 'RUNNING' or 'INCONCLUSIVE',measurements) end
             end
             local a,b=GetEntityCoords(PlayerPedId(),false),GetEntityCoords(f.handle,false)
             if not a or not b or (a.x-b.x)^2+(a.y-b.y)^2+(a.z-b.z)^2>100 then
                 cameraClose(s);s.target=nil;s.targetMode='awaiting';fixtureReport(s,'Local ped left 10 m range. Select again.');break
             end
-            if adapter and type(adapter.tick)=='function' then
-                local checked,accepted,reason,values=pcall(adapter.tick,ctx)
+            if adapter and type(adapter.tick)=='function' and not sequenceDone then
+                local checked,accepted,reason,values,complete=pcall(adapter.tick,ctx)
                 if not checked or accepted==false then
                     cameraClose(s);s.target=nil;s.targetMode='awaiting';fixtureReport(s,'LOCAL FIXTURE BLOCKED: '..(type(reason)=='string' and reason or 'adapter tick failed.'),'BLOCKED','BLOCKED',merge(values));break
+                elseif finiteSequence and complete==true then
+                    sequenceDone=true
+                    fixtureReport(s,'LOCAL · '..(type(reason)=='string' and reason or kind)..' | Sin certificación de red.','READBACK','INCONCLUSIVE',merge(values))
                 elseif (type(reason)=='string' or type(values)=='table') and elapsed(now(),lastReport)>=400 then
                     lastReport=now()
-                    fixtureReport(s,'LOCAL · '..(type(reason)=='string' and reason or kind)..' | Sin certificación de red.','PLAYBACK','INCONCLUSIVE',merge(values))
+                    fixtureReport(s,'LOCAL · '..(type(reason)=='string' and reason or kind)..' | Sin certificación de red.','PLAYBACK',finiteSequence and 'RUNNING' or 'INCONCLUSIVE',merge(values))
                 end
             elseif (kind=='turn' or kind=='jump') and elapsed(now(),f.at)>2500 then f.at=now();pcall(action,f,s,kind) end
         end

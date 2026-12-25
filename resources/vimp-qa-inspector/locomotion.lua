@@ -189,6 +189,132 @@ local function boundedWalkTick(c)
 end
 A.F2={required=walkReq,description='Bounded walk / stop / explicit local reset, repeating; run and sprint still pending.',coverage='partial',
     action=function(c) return boundedWalkAction(c,false,false) end,tick=boundedWalkTick}
+-- Private finite gait probe. The native catalog exposes both ratio accessors
+-- and all three gait flags with typed signatures. VI:MP's own mbrForSpeed
+-- maps walk=0..1, run=1..2, sprint=2..3. Ratio is only a stimulus/readback:
+-- a requested ratio NEVER substitutes for actual engine motion/gait flags.
+local gaitSteps={
+    {name='Walk',ratio=.8,flag='IsPedWalking'},
+    {name='Jog',ratio=1.35,flag='IsPedRunning'},
+    {name='Run',ratio=1.85,flag='IsPedRunning'},
+    {name='Sprint',ratio=2.75,flag='IsPedSprinting'}
+}
+local function gaitMetrics(s)
+    local out={}
+    for i,g in ipairs(gaitSteps) do
+        local v=s.gaits[i]
+        local msg='not attempted'
+        if v then
+            msg=(v.observed and 'flag+movement observed' or 'not observed')
+                ..'; '..rounded(v.speed)..'m/s; ratio '..(v.ratio and tostring(rounded(v.ratio)) or 'unread')
+        end
+        out[#out+1]=metric(g.name,msg)
+    end
+    out[#out+1]=metric('Stops observed',s.stops or 0)
+    return out
+end
+local function beginGait(c)
+    local s=c.state;local g=gaitSteps[s.i]
+    -- Preflight a short outbound corridor; inspect actual trajectory at every tick too.
+    local dx,dy=s.origin.x-s.viewer.x,s.origin.y-s.viewer.y
+    local len=math.sqrt(dx*dx+dy*dy)
+    if len<1.5 then return false,'No room for gait fixture' end
+    for _,d in ipairs({0,1,2}) do
+        local p={x=s.origin.x+dx/len*d,y=s.origin.y+dy/len*d,z=s.origin.z}
+        if not ground(c,p) or not clearNear(c,p) then return false,'Gait corridor not clear/level' end
+    end
+    s.gaits[s.i]={speed=0,observed=false,travel=0}
+    local ok,why=walk(c);if not ok then return false,why end
+    ok,why=mutate(c,'SetPedDesiredMoveBlendRatio',g.ratio)
+    if not ok then return false,why end
+    return true,'Requested '..g.name..'; waiting for actual gait and displacement.',gaitMetrics(s)
+end
+local function gaitAction(c)
+    if c.mode~='local-visual' then return false,'Gait sequence requires private loopback QA' end
+    local s,why=scene(c);if not s then return false,why end
+    if distance(s.origin,s.viewer)>3.5 then return false,'Gait sequence requires a clear nearby scene' end
+    s.i=1;s.gaits={};s.stops=0
+    return beginGait(c)
+end
+local function gaitTick(c)
+    local s=c.state;local p,v=scope(c);if not p then return false,v end
+    local t=elapsed(c.now(),s.at);local g=gaitSteps[s.i];local obs=s.gaits[s.i]
+    if s.phase=='walk' then
+        if not ground(c,p) or not clearNear(c,p) then return false,'Actual gait left a clear level scene',gaitMetrics(s) end
+        local speed,ratio,flag=read(c,'GetEntitySpeed'),read(c,'GetPedDesiredMoveBlendRatio'),read(c,g.flag)
+        if not finite(speed) or speed<0 or not finite(ratio) or type(flag)~='boolean' then return false,'Gait readback unavailable',gaitMetrics(s) end
+        obs.travel=math.max(obs.travel,distance(p,s.origin));obs.speed=math.max(obs.speed,speed);obs.ratio=ratio
+        -- Require motion and matching gait flag, not merely a successful setter.
+        if flag and speed>.15 and obs.travel>.15 and math.abs(ratio-g.ratio)<=.35 then obs.observed=true end
+        if t>=1400 or distance(v,p)>=5.3 or obs.travel>=2.2 then
+            local ok,why=stop(c);if not ok then return false,why,gaitMetrics(s) end
+            s.phase='stop';s.at=c.now()
+            return true,'Stopped '..g.name..'; confirming rest before next ratio.',gaitMetrics(s)
+        end
+    elseif s.phase=='stop' then
+        local speed=read(c,'GetEntitySpeed');local stopped=read(c,'IsPedStopped')
+        if t>=400 and stopped==true and finite(speed) and speed<.15 then
+            s.stops=s.stops+1
+            if s.i==#gaitSteps then
+                s.phase='done'
+                for _,x in ipairs(s.gaits) do if not x.observed then return false,'All four gait stimuli executed; one or more expected movement flags not observed.',gaitMetrics(s),true end end
+                return true,'All four local gait stimuli and stops observed; jog/run share a native running flag. Direct gait transitions and network animation remain unverified.',gaitMetrics(s),true
+            end
+            local ok,why=resetPosition(c,s.origin);if not ok then return false,why,gaitMetrics(s) end
+            s.phase='reset';s.at=c.now()
+            return true,'Resetting owned fixture between gait variants (not motion evidence).',gaitMetrics(s)
+        elseif t>=1200 then return false,'Native stop not observed',gaitMetrics(s) end
+    elseif s.phase=='reset' then
+        if distance(p,s.origin)<=.5 then s.i=s.i+1;return beginGait(c)
+        elseif t>=600 then return false,'Reset not observed',gaitMetrics(s) end
+    elseif s.phase=='done' then return true,'Local gait observations complete.',gaitMetrics(s),true
+    else return false,'Unknown local gait phase' end
+    return true,nil,gaitMetrics(s)
+end
+A.F2.privateSequence={required={'TaskWalkAway','ClearPedTasks','TaskStandStill','GetEntitySpeed','IsPedStopped','IsPedWalking','IsPedRunning','IsPedSprinting','SetPedDesiredMoveBlendRatio','GetPedDesiredMoveBlendRatio','GetGroundZFor_3dCoord','GetGamePool','SetEntityCoordsNoOffset','vector3'},description='Finite walk/jog/run/sprint locomotion probe; confirms actual motion and gait, resets between variants.',coverage='partial',sequence=true,action=gaitAction,tick=gaitTick}
+
+-- TASK_DUCK has the typed entity/int signature in VI:MP's own native table;
+-- a bounded positive duration requests a short duck. A readback must show
+-- the actual duck flag and then its exit. This does not claim crouch-walking
+-- or stealth mode. Restrict to an owned local-visual fixture.
+local function duckMetrics(s)
+    return {metric('Duck flag',s.ducked and 'observed' or 'not observed'),metric('Standing recovery',s.recovered and 'observed' or 'not observed'),metric('Duck observed duration',s.duckDuration or 0,'ms')}
+end
+A.F5={required={'TaskDuck','IsPedDucking','TaskStandStill','ClearPedTasks','GetEntitySpeed','IsPedStopped','GetGroundZFor_3dCoord','GetGamePool'},description='Finite duck task with actual duck and standing readback; crouch locomotion/stealth pending.',coverage='partial',sequence=true,privateOnly=true,
+    action=function(c)
+        if c.mode~='local-visual' then return false,'Duck fixture requires private loopback QA' end
+        local s,why=scene(c);if not s then return false,why end
+        if not ground(c,s.origin) or not clearNear(c,s.origin) or read(c,'IsPedDucking')~=false then return false,'Duck fixture must start on clear level ground, not already ducking' end
+        local ok,err=mutate(c,'ClearPedTasks',false,false);if not ok then return false,err end
+        s.phase='prepare-duck';s.at=c.now();s.ducked=false;s.recovered=false
+        return true,'Preparing bounded duck fixture.',duckMetrics(s)
+    end,
+    tick=function(c)
+        local s=c.state;local p,why=scope(c);if not p then return false,why end
+        if distance(p,s.origin)>.75 or not ground(c,p) or not clearNear(c,p) then return false,'Duck fixture left its clear level anchor',duckMetrics(s) end
+        local t=elapsed(c.now(),s.at);local duck=read(c,'IsPedDucking')
+        if type(duck)~='boolean' then return false,'Duck flag readback unavailable',duckMetrics(s) end
+        if s.phase=='prepare-duck' and t>=100 then
+            local ok,err=mutate(c,'TaskDuck',1800);if not ok then return false,err,duckMetrics(s) end
+            s.phase='duck';s.at=c.now()
+            return true,'Requested duck; waiting for native state.',duckMetrics(s)
+        elseif s.phase=='duck' then
+            if duck then s.ducked=true;s.duckStart=s.duckStart or c.now();s.duckDuration=elapsed(c.now(),s.duckStart) end
+            if t>=1800 then
+                local ok,err=stop(c);if not ok then return false,err,duckMetrics(s) end
+                s.phase='recover';s.at=c.now()
+                return true,'Requested stand; observing recovery.',duckMetrics(s)
+            end
+        elseif s.phase=='recover' then
+            local speed=read(c,'GetEntitySpeed')
+            if t>=300 and not duck and read(c,'IsPedStopped')==true and finite(speed) and speed<.15 then
+                s.recovered=true;s.phase='done'
+                if not s.ducked then return false,'Duck task requested but the duck flag was never observed.',duckMetrics(s),true end
+                return true,'Duck and stationary recovery observed locally; stealth movement and network animation remain unverified.',duckMetrics(s),true
+            elseif t>=1200 then return false,'Standing recovery was not observed.',duckMetrics(s) end
+        elseif s.phase=='done' then return true,'Duck observation complete.',duckMetrics(s),true end
+        return true,nil,duckMetrics(s)
+    end}
 local function req(base,...)
     local t={};for _,v in ipairs(base) do t[#t+1]=v end;for i=1,select('#',...) do t[#t+1]=select(i,...) end;return t
 end
@@ -270,6 +396,97 @@ A.F1={required={'TaskTurnPedToFaceCoord','TaskStandStill','ClearPedTasks','GetEn
         end
         return true,nil,turnMetrics(s)
     end}
+-- Finite private turning recipes: F1 measures two opposed quarter-turns;
+-- F3 observes a moving actor, the abrupt stop and actual ~180 degree reversal.
+-- Tasks only: no teleport, artificial heading assignment or fabricated strafe.
+local function finiteTurnMetrics(s)
+    return {metric('Walking movement',s.walkObserved and 'observed' or 'not observed'),
+        metric('Max travel',rounded(s.travel or 0),'m'),metric('Stops observed',s.stops or 0),
+        metric('Turns observed',s.completed or 0),metric('Max heading delta',rounded(s.maxHeading or 0),'deg')}
+end
+local turnReq={'TaskTurnPedToFaceCoord','TaskStandStill','ClearPedTasks','GetEntityHeading','IsPedStopped','GetEntitySpeed','GetGroundZFor_3dCoord','GetGamePool','vector3'}
+local function startFiniteTurn(c,s,p)
+    local ok,why=mutate(c,'ClearPedTasks',false,false);if not ok then return false,why end
+    s.turnOrigin=p;s.phase='turn-prepare';s.at=c.now()
+    return true,'Preparing native heading task.',finiteTurnMetrics(s)
+end
+local function turnFixtureAction(c,moving)
+    if c.mode~='local-visual' then return false,'Finite turn fixture needs private loopback QA' end
+    local s,why=scene(c);if not s then return false,why end
+    s.moving=moving;s.completed=0;s.stops=0;s.maxHeading=0;s.travel=0;s.walkObserved=false;s.turns=moving and 1 or 2;s.turnIndex=1
+    local p=s.origin
+    if not ground(c,p) or not clearNear(c,p) then return false,'Turn scene not clear/level' end
+    if not moving then return startFiniteTurn(c,s,p) end
+    if distance(s.origin,s.viewer)>3.5 then return false,'Walking turn fixture requires a nearby clear scene' end
+    local dx,dy=p.x-s.viewer.x,p.y-s.viewer.y
+    local len=math.sqrt(dx*dx+dy*dy)
+    if len<1.5 then return false,'No safe walking corridor' end
+    for _,d in ipairs({1,2}) do
+        local q={x=p.x+dx/len*d,y=p.y+dy/len*d,z=p.z}
+        if not ground(c,q) or not clearNear(c,q) then return false,'Walking corridor not clear/level' end
+    end
+    local ok,why=walk(c);if not ok then return false,why end
+    return true,'Walking before sudden stop and 180-degree native turn.',finiteTurnMetrics(s)
+end
+local function turnFixtureTick(c)
+    local s=c.state;local p,v=scope(c);if not p then return false,v end
+    if not ground(c,p) or not clearNear(c,p) then return false,'Actual turn fixture left clear level ground',finiteTurnMetrics(s) end
+    local t=elapsed(c.now(),s.at);local speed=read(c,'GetEntitySpeed')
+    if not finite(speed) or speed<0 then return false,'Movement readback unavailable',finiteTurnMetrics(s) end
+    s.travel=math.max(s.travel,distance(p,s.origin))
+    if s.phase=='walk' then
+        s.walkObserved=s.walkObserved or (read(c,'IsPedWalking')==true and speed>.15 and s.travel>.15)
+        if t>=1400 or s.travel>=2.2 or distance(v,p)>=5.3 then
+            local ok,why=stop(c);if not ok then return false,why end
+            s.phase='walk-stop';s.at=c.now()
+            return true,'Abrupt native stop requested; waiting for stopped readback.',finiteTurnMetrics(s)
+        end
+    elseif s.phase=='walk-stop' then
+        if t>=250 and read(c,'IsPedStopped')==true and speed<.15 then
+            s.stops=s.stops+1
+            if not s.walkObserved then return false,'Walking flag and displacement not observed before stop.',finiteTurnMetrics(s) end
+            return startFiniteTurn(c,s,p)
+        elseif t>=1200 then return false,'Requested stop not observed.',finiteTurnMetrics(s) end
+    elseif s.phase=='turn-prepare' then
+        if distance(p,s.turnOrigin)>.75 then return false,'Ped left stationary turn anchor',finiteTurnMetrics(s) end
+        if t>=100 then
+            local h=read(c,'GetEntityHeading');if not finite(h) then return false,'Heading readback unavailable' end
+            s.before=h;s.request=s.moving and math.pi or (s.turnIndex==1 and math.pi/2 or -math.pi/2)
+            local target=h+s.request
+            local ok,why=mutate(c,'TaskTurnPedToFaceCoord',vector3(p.x-3*math.sin(target),p.y+3*math.cos(target),p.z),1800)
+            if not ok then return false,why end
+            s.phase='turn';s.at=c.now()
+            return true,'Requested '..math.abs(math.deg(s.request))..' degree native turn.',finiteTurnMetrics(s)
+        end
+    elseif s.phase=='turn' then
+        if distance(p,s.turnOrigin)>.75 then return false,'Stationary turn left the anchor',finiteTurnMetrics(s) end
+        local h=read(c,'GetEntityHeading')
+        local d=headingDeltaDegrees(h,s.before)
+        if not d then return false,'Heading readback unavailable during turn',finiteTurnMetrics(s) end
+        s.maxHeading=math.max(s.maxHeading,d)
+        if t>=1850 then
+            local finalError=headingDeltaDegrees(h,s.before+s.request)
+            if finalError>(s.moving and 30 or 20) then return false,'Requested heading was never reached within angular tolerance.',finiteTurnMetrics(s) end
+            s.completed=s.completed+1
+            local ok,why=stop(c);if not ok then return false,why end
+            s.phase='turn-stop';s.at=c.now()
+            return true,'Measured heading change within target tolerance; confirming rest.',finiteTurnMetrics(s)
+        end
+    elseif s.phase=='turn-stop' then
+        if distance(p,s.turnOrigin)>.75 then return false,'Ped drifted away during turn recovery',finiteTurnMetrics(s) end
+        if t>=400 and read(c,'IsPedStopped')==true and speed<.15 then
+            s.stops=s.stops+1
+            if s.turnIndex<s.turns then s.turnIndex=s.turnIndex+1;return startFiniteTurn(c,s,p) end
+            s.phase='done'
+            return true,s.moving and 'Observed walking, abrupt stop, near-180-degree turn and rest; strafe and network sync unverified.' or 'Observed opposed 90-degree turns and rest in place; network sync unverified.',finiteTurnMetrics(s),true
+        elseif t>=1200 then return false,'Turn recovery did not settle',finiteTurnMetrics(s) end
+    elseif s.phase=='done' then return true,'Local turn observation complete.',finiteTurnMetrics(s),true
+    else return false,'Unknown finite turn state' end
+    return true,nil,finiteTurnMetrics(s)
+end
+A.F1.privateSequence={required=turnReq,description='Finite opposed 90-degree turns and verified rests.',coverage='partial',sequence=true,action=function(c)return turnFixtureAction(c,false) end,tick=turnFixtureTick}
+A.F3.privateSequence={required=req(turnReq,'TaskWalkAway','IsPedWalking'),description='Finite walk, abrupt stop, measured near-180-degree native turn and rest; strafe pending.',coverage='partial',sequence=true,action=function(c)return turnFixtureAction(c,true) end,tick=turnFixtureTick}
+
 local jumpReq={'TaskJump','IsPedJumping','IsEntityInAir','IsPedFalling','IsPedStopped','GetEntitySpeed'}
 local function issueJump(c)
     local s=c.state;local p=coord(c);if not p then return false,'Jump origin unavailable' end

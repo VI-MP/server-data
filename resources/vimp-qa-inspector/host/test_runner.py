@@ -1,4 +1,5 @@
-import json,os,sys,socket,subprocess,tempfile,unittest
+import argparse,contextlib,io,json,os,sys,socket,subprocess,tempfile,unittest
+from unittest.mock import patch
 from pathlib import Path
 import qa_host_runner as R
 
@@ -45,6 +46,68 @@ class Rust(unittest.TestCase):
     def test_wrong_rc(self):self.assertEqual(R.parse_rust(self.good,101,"tests::example")["status"],"INCONCLUSIVE")
     def test_duplicate(self):self.assertEqual(R.parse_rust(self.good*2,0,"tests::example")["status"],"INCONCLUSIVE")
 
+
+class NewExactRecipes(unittest.TestCase):
+    # These process doubles verify dispatch and result boundaries, never Rust behavior.
+    targets = {
+        "server-lib": ["-p","vimp-server","--lib"],
+        "server-preflight": ["-p","vimp-server","--test","preflight"],
+        "server-health": ["-p","vimp-server","--test","health_loopback"],
+        "cli-bin": ["-p","vimp","--bin","vimp"],
+    }
+    ids = (
+        "EXT.SRV.A06","EXT.SRV.A07","EXT.SRV.R02","EXT.SRV.R03","EXT.SRV.R04",
+        "EXT.SRV.R05","EXT.SRV.R07","EXT.SRV.R10","EXT.SRV.E04","EXT.SRV.D01",
+        "EXT.SRV.D02","EXT.SRV.D03","EXT.SRV.D05","EXT.SRV.H01","EXT.SRV.H02",
+        "EXT.SRV.H04","EXT.SRV.O01","EXT.SRV.O04","EXT.DIST.U01","EXT.DIST.U02",
+        "EXT.DIST.U03","EXT.DIST.U04","EXT.DIST.U05",
+    )
+    def test_catalog_mappings_and_partial_flags(self):
+        root=Path(R.__file__).resolve().parents[1]
+        coverage=json.loads((root/"html/coverage.json").read_text(encoding="utf-8"))
+        lua=(root.parent/"vimp-qa/headless_cases.lua").read_text(encoding="utf-8")
+        seen=set()
+        for id in self.ids:
+            c=R.CASES[id]
+            self.assertEqual(c["mode"],"sim_tests")
+            self.assertIn("no visual certification",c["result_scope"])
+            self.assertIn({"mode":"headless","runner":"qa_host_runner.py","partial":True},coverage[id])
+            self.assertIn(f'["{id}"] = "sim_tests"',lua)
+            for t in c["checks"]:
+                self.assertIn(t["target"],self.targets)
+                self.assertRegex(t["name"],r"^[a-z][a-z0-9_]*(?:::[a-z][a-z0-9_]*)*$")
+                seen.add((t["target"],t["name"]))
+        self.assertEqual(len(seen),61)
+    def test_every_new_recipe_dispatches_exact_target_and_preserves_scope(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            calls=[]
+            def run(argv,cwd,path,timeout):
+                calls.append(argv)
+                name=argv[-3]
+                self.assertEqual(cwd,root)
+                self.assertEqual(argv[:4],["cargo-double","test","--locked","--offline"])
+                self.assertEqual(argv[-2:],["--","--exact"])
+                self.assertGreater(timeout,0)
+                return 0,f"running 1 test\ntest {name} ... ok\ntest result: ok. 1 passed; 0 failed; 0 ignored;",.1
+            with patch.object(R,"repo_meta",return_value=(root,{"commit":"synthetic","dirty":False})),patch.object(R.shutil,"which",return_value="cargo-double"),patch.object(R,"controlled_run",side_effect=run),contextlib.redirect_stdout(io.StringIO()):
+                for id in self.ids:
+                    before=len(calls)
+                    args=argparse.Namespace(cmd="run",case=id,out=str(root/id),repo=str(root),mode="auto",server_bin=None,bot_bin=None)
+                    self.assertEqual(R.dispatch(args),0)
+                    r=json.loads((root/id/"result.json").read_text())
+                    self.assertEqual((r["headless_status"],r["status"],r["visual_status"]),("PASS","INCONCLUSIVE","NOT_RUN"))
+                    expected=[["cargo-double","test","--locked","--offline",*self.targets[t["target"]],t["name"],"--","--exact"] for t in R.CASES[id]["checks"]]
+                    self.assertEqual(calls[before:],expected)
+            self.assertEqual(len(calls),75)
+    def test_removed_exact_test_is_inconclusive_even_with_exit_zero(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            with patch.object(R,"repo_meta",return_value=(root,{})),patch.object(R.shutil,"which",return_value="cargo-double"),patch.object(R,"controlled_run",return_value=(0,"running 0 tests\ntest result: ok. 0 passed; 0 failed; 0 ignored;",0.1)):
+                r=R.simulator_case(R.CASES["EXT.SRV.E04"]["checks"],root,str(root))
+                self.assertEqual(r["status"],"INCONCLUSIVE")
+                self.assertTrue(all(x["status"]=="INCONCLUSIVE" for x in r["tests"]))
+
 class RealRunnerFixture(unittest.TestCase):
     """TEST DOUBLES ONLY: runner integration, not VI:MP gameplay or socket-judge results."""
     def cli(self,*args,cwd=None,env=None):
@@ -57,7 +120,7 @@ class RealRunnerFixture(unittest.TestCase):
             self.assertNotIn("QA_TEST_SECRET_123",R.child_env()); self.assertEqual(R.child_env()["CARGO_NET_OFFLINE"],"true")
         finally:del os.environ["QA_TEST_SECRET_123"]
     def test_catalog(self):
-        self.assertEqual(len(R.CASES),124)
+        self.assertEqual(len(R.CASES),147)
         self.assertEqual(len([x for x in R.CASES if x.startswith("NET-X")]),20)
         self.assertEqual(R.CASES["R6"]["mode"],"sim_tests")
         self.assertEqual(R.CASES["C2"]["checks"],["shoot"])

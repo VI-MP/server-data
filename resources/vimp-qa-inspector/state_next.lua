@@ -230,8 +230,8 @@ add('QA.CLIENT.STATE.PLAYER','player','playerBag','Read explicitly approved exis
 add('QA.CLIENT.MODEL64','player','model','Native model key; fixed hex and exact Lua roundtrip','JS/C# roundtrip not certified')
 add('QA.CLIENT.ENTITY.NETID.PROP','object','entityBag','Registered prop handle, read canonical bag and actual mapping (if supported)','Docs conflict on shared prop net IDs; report absence without inventing ID')
 add('QA.CLIENT.DOOR.FIXTURE','door','door','Approved local building-door fixture read exact wrapper','No unlock/move/clear mutation')
-add('QA.CLIENT.STORAGE.KVP','local','kvp','Private resource-owned scratch key absent; write/read/delete verify','Single scope; cross-server isolation requires second server')
-add('QA.CLIENT.EVENTS','local','event','Resource-scoped local event and exact callback count; remove handler','No network event replication/ACL certification')
+add('QA.CLIENT.STORAGE.KVP','local','kvp','Private resource-owned string/int/float scratch keys absent; write/read/delete verify','Single scope; cross-server isolation requires second server')
+add('QA.CLIENT.EVENTS','local','event','Resource-scoped ordinary/repeated/cancelled local event and exact callback count; remove handler','No network event replication/ACL certification')
 add('QA.EXT.TRAINER.TIME.PAUSE','world','clock','Sample clock before and after manual QA worldscale freeze/resume','No automatic server clock mutation; sustained freeze requires follow-up')
 add('QA.EXT.TRAINER.WEATHER.TRANSITION','world','weather','Manual weather cycle on isolated server; source/observer before/during/after','No visual phase equivalence')
 add('QA.EXT.VISE.PROP.INSPECTOR','object','props','Own prop model/pose/visibility/collision/attachment read','No unrelated-world read or mutation')
@@ -293,44 +293,111 @@ function A.sample(id,c)
  return verdict(id,'INCONCLUSIVE','Actual local probe captured; not visual/network conformance',f,d)
 end
 local function kvp(id,c,e,d)
- local key='vimpqa-state-next-ephemeral'
- if type(e.GetResourceKvpString)~='function' or type(e.SetResourceKvp)~='function' or type(e.DeleteResourceKvp)~='function' then return verdict(id,'BLOCKED','Scoped KVP interface unavailable',{},d)end
- local ok,old=pcall(e.GetResourceKvpString,key)
- if not ok or old~=nil then return verdict(id,'BLOCKED','Scratch key already used or unavailable; will not overwrite',{},d)end
- local v='qa-state-next-scratch'
- local wrote=attempt(e,'SetResourceKvp',key,v)
- local good,readback=pcall(e.GetResourceKvpString,key)
- local matched=wrote and good and readback==v
- local cleaned=false
- if good and readback==v then
-  local removed=attempt(e,'DeleteResourceKvp',key)
-  local got,after=pcall(e.GetResourceKvpString,key)
-  cleaned=removed and got and after==nil
- elseif good and readback==nil then cleaned=true end
- local f={writeAccepted=wrote,readbackMatched=matched,cleanupVerified=cleaned}
- return verdict(id,matched and cleaned and 'INCONCLUSIVE' or 'BLOCKED',matched and cleaned and 'Resource-local KVP roundtrip and cleanup observed; cross-server isolation untested' or 'KVP roundtrip or owned scratch cleanup failed',f,d)
+ -- This resource owns only these three reserved scratch keys. Never overwrite
+ -- a key that survived a previous crash or an incompatible implementation.
+ local rows={
+  {key='vimpqa-state-next-ephemeral',write='SetResourceKvp',read='GetResourceKvpString',value='qa-state-next-scratch',metric='stringMatched'},
+  {key='vimpqa-state-next-ephemeral-int',write='SetResourceKvpInt',read='GetResourceKvpInt',value=-1234567,metric='intMatched'},
+  {key='vimpqa-state-next-ephemeral-float',write='SetResourceKvpFloat',read='GetResourceKvpFloat',value=1.25,metric='floatMatched'}
+ }
+ for _,name in ipairs({'GetResourceKvpString','DeleteResourceKvp','SetResourceKvp','GetResourceKvpInt','SetResourceKvpInt','GetResourceKvpFloat','SetResourceKvpFloat'})do
+  if type(e[name])~='function' then return verdict(id,'BLOCKED','Missing typed KVP API: '..name,{},d)end
+ end
+ local function absent(row)
+  local ok,raw=pcall(e.GetResourceKvpString,row.key)
+  if not ok or raw~=nil then return false end
+  if row.read~='GetResourceKvpString' then
+   local good,v=pcall(e[row.read],row.key)
+   if not good or (v~=nil and v~=0) then return false end
+  end
+  return true
+ end
+ local function matched(row)
+  local ok,v=pcall(e[row.read],row.key)
+  if not ok then return false end
+  if row.read=='GetResourceKvpFloat' then return finite(v) and math.abs(v-row.value)<=0.000001 end
+  if row.read=='GetResourceKvpInt' then return math.type(v)=='integer' and v==row.value end
+  return v==row.value
+ end
+ for _,row in ipairs(rows) do
+  if not absent(row) then return verdict(id,'BLOCKED','Scratch key already used or unavailable; will not overwrite',{},d)end
+ end
+ local f={writeAccepted=true,readbackMatched=true,cleanupVerified=true}
+ local touched={}
+ for _,row in ipairs(rows)do
+  if not current(c) then f.readbackMatched=false;break end
+  touched[#touched+1]=row
+  local wrote=attempt(e,row.write,row.key,row.value)
+  local seen=matched(row)
+  f[row.metric]=wrote and seen
+  f.writeAccepted=f.writeAccepted and wrote;f.readbackMatched=f.readbackMatched and seen
+  if not wrote or not seen then break end
+ end
+ -- No yields occur within the write/read/delete sequence. Delete only exact
+ -- values observed from our writes; an unknown value cannot be reclaimed.
+ for i=#touched,1,-1 do
+  local row=touched[i]
+  if matched(row) then
+   local removed=attempt(e,'DeleteResourceKvp',row.key)
+   f.cleanupVerified=f.cleanupVerified and removed and absent(row)
+  elseif not absent(row) then f.cleanupVerified=false end
+ end
+ local good=f.writeAccepted and f.readbackMatched and f.cleanupVerified and #touched==#rows
+ return verdict(id,good and 'INCONCLUSIVE' or 'BLOCKED',good and 'String, signed integer and float resource-local roundtrips and deletion observed; cross-server isolation/restart persistence untested' or 'Typed KVP roundtrip or owned scratch cleanup unverified',f,d)
 end
 local eventSeq=0
-local function event(id,c,e,d)
- for _,n in ipairs({'AddEventHandler','TriggerEvent','RemoveEventHandler','Wait','GetCurrentResourceName'})do if type(e[n])~='function' then return verdict(id,'BLOCKED','Missing '..n,{},d)end end
+local function event(id,c,e,d,token)
+ for _,n in ipairs({'AddEventHandler','TriggerEvent','RemoveEventHandler','Wait','GetCurrentResourceName','CancelEvent','WasEventCanceled'})do if type(e[n])~='function' then return verdict(id,'BLOCKED','Missing '..n,{},d)end end
  local res=str(r(e,'GetCurrentResourceName'),96)
  if not res or not res:match('^[%w_%-]+$') then return verdict(id,'BLOCKED','Resource namespace unavailable',{},d)end
  eventSeq=eventSeq+1
  local tag='vimpqa-next:'..res..':'..eventSeq
- local n=0
- local cookie=r(e,'AddEventHandler',tag,function(x)if x==tag then n=n+1 end end)
+ local ordinary,cancelled=0,0
+ local cookie=r(e,'AddEventHandler',tag,function(x,kind)
+  if current(c) and x==tag then
+   if kind=='ordinary' then ordinary=ordinary+1
+   elseif kind=='cancel' then cancelled=cancelled+1;e.CancelEvent() end
+  end
+ end)
  if cookie==nil or cookie==false then return verdict(id,'BLOCKED','Local handler unavailable',{},d)end
- local sent=attempt(e,'TriggerEvent',tag,tag)
- for _=1,8 do
-  if n>0 or not current(c) then break end
-  r(e,'Wait',50)
+ local removed=false
+ local function cleanup()
+  if not removed then removed=attempt(e,'RemoveEventHandler',cookie) end
+  return removed
  end
- local delivered=n
- local removed=attempt(e,'RemoveEventHandler',cookie)
- if removed and current(c) then attempt(e,'TriggerEvent',tag,tag);for _=1,4 do r(e,'Wait',50)end end
- local f={delivered=delivered,afterRemove=n,removed=removed}
- local good=sent and removed and delivered==1 and n==1
- return verdict(id,good and 'INCONCLUSIVE' or 'BLOCKED',good and 'Resource-local event handler and removal observed; network routing not tested' or 'Local event dispatch/removal unverified',f,d)
+ token.cleanup=cleanup
+ local function settle(expectedOrdinary,expectedCancelled)
+  -- Let the handler's coroutine deliver; also wait a bounded quiet window
+  -- afterwards so accidental duplicate callbacks do not appear successful.
+  for _=1,8 do
+   if not current(c) then return false end
+   if ordinary>=expectedOrdinary and cancelled>=expectedCancelled then break end
+   r(e,'Wait',50)
+  end
+  for _=1,2 do if not current(c) then return false end;r(e,'Wait',50)end
+  return current(c) and ordinary==expectedOrdinary and cancelled==expectedCancelled
+ end
+ local function fire(kind)
+  if not current(c) then return false,nil end
+  local sent=attempt(e,'TriggerEvent',tag,tag,kind)
+  return sent,bool(r(e,'WasEventCanceled'))
+ end
+ local a,ac=fire('ordinary')
+ local first=settle(1,0)
+ local b,bc=fire('ordinary') -- repeated payload is a distinct emission
+ local duplicate=settle(2,0)
+ local k,kc=fire('cancel')
+ local cancellation=settle(2,1)
+ local delivered=ordinary+cancelled
+ cleanup()
+ local replay,rc=fire('ordinary')
+ local silent=settle(2,1)
+ token.cleanup=nil
+ local f={delivered=delivered,duplicateDelivered=ordinary==2,cancellationObserved=kc==true,
+  cancelledDelivered=cancelled,afterRemove=ordinary+cancelled,removed=removed and silent}
+ local good=a and ac==false and first and b and bc==false and duplicate and k and kc==true and cancellation and removed and replay and rc==false and silent
+ local observed=a and b and k and replay and ac~=nil and bc~=nil and kc~=nil and rc~=nil and current(c)
+ return verdict(id,good and 'INCONCLUSIVE' or (observed and 'FAIL' or 'BLOCKED'),good and 'Local ordinary/repeated/cancelled events observed exactly once per emission, cancellation flag and removal verified; remote/lifecycle/order/error behavior untested' or 'Local event dispatch/cancellation/removal did not meet the expected observations',f,d)
 end
 local function collisionLoad(id,c,e,d)
  local h=viewer(c,e)
@@ -357,7 +424,7 @@ local function report(c,v)
  if type(c.report)=='function' and current(c) then pcall(c.report,'READBACK',v.status,v.message,v.metrics)end
 end
 local active=nil
-function A.cancel()active=nil end
+function A.cancel()local t=active;active=nil;if t and t.cleanup then pcall(t.cleanup) end end
 function A.run(id,c)
  local d=routes[id]
  if not d or not current(c) then return false,'Authorized private QA session required' end
@@ -373,7 +440,7 @@ function A.run(id,c)
   if not current(cc) then if active==token then active=nil end;return end
   local v
   if d.probe=='kvp'then v=kvp(id,cc,e,d)
-  elseif d.probe=='event'then v=event(id,cc,e,d)
+  elseif d.probe=='event'then v=event(id,cc,e,d,token)
   elseif d.probe=='collisionLoad'then v=collisionLoad(id,cc,e,d)
   else
    v=A.sample(id,cc)

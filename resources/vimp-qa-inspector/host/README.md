@@ -4,18 +4,20 @@ Standalone companion for `vimp-qa` and QA Inspector, not a new multiplayer servi
 
 ## Coverage
 
-The included immutable-by-convention JSON catalog defines **124 concrete headless recipes** from the local reference snapshot of VI:MP `8ad6933f62c604020bf4eb75e937ad7e924cb946`: 85 official cases (all 30 declared bot stimuli included), 20 NET-X cases, and 19 EXT.SRV / EXT.DIST cases. Primary lane recipes: 39; primary simulator recipes: 85. Some socket recipes also have optional exact simulator subtests. These are real invocations of VI:MP's existing test tools, **not 124 completed gameplay tests**, and not all 421 cases are here. `R5/R6/R7` are intentionally routed to actual join/range/drop simulation tests instead of pretending a turn lane measures scope.
+The included immutable-by-convention JSON catalog defines **147 concrete headless recipes** from the local reference snapshot of VI:MP `8ad6933f62c604020bf4eb75e937ad7e924cb946`: 85 official cases (all 30 declared bot stimuli included), 20 NET-X cases, and 42 EXT.SRV / EXT.DIST cases. Primary lane recipes: 39; primary simulator recipes: 108. Some socket recipes also have optional exact simulator subtests. These are real invocations of VI:MP's existing test tools, **not 147 completed gameplay tests**, and not all 421 cases are here. `R5/R6/R7` are intentionally routed to actual join/range/drop simulation tests instead of pretending a turn lane measures scope.
 
 The package contains:
 - `headless_cases.json`: precise case IDs, lane names, exact upstream Rust test names, original stimulus scope or partial scope, and evidence boundary.
-- `headless_cases.lua`: safe integration for Inspector core, `QAHeadlessCases.describe(caseId)` returns mode, plan command, status message; returns nil for unmapped cases. No process or network operations.
+- `../../vimp-qa/headless_cases.lua`: safe integration for Inspector core, `QAHeadlessCases.describe(caseId)` returns mode, plan command, status message; returns nil for unmapped cases. No process or network operations.
 - `qa_host_runner.py`: operator-initiated local CLI, case selection, private socket supervisor and exact Rust test runner, strict conservative result parsing and bounded logs.
-- `build_catalog.py`: generation and source-level assertion that every primary/optional Rust test name and lane exists in the reviewed source; different source releases must be audited again.
 - `test_runner.py`: integration tests using explicit synthetic process doubles; no real game tests.
+
+### Server and diagnostics expansion
+23 additional concrete recipes add 75 case/check mappings for server script/manager, callback correlation, SQLite/KVP, temporary resource preflight, loopback HTTP/health and launcher diagnostic/update fixtures. All 61 distinct exact non-ignored test declarations and their modules were checked in 12 files, and relevant test bodies reviewed, at the pinned VI:MP commit listed above. CLI targets are the vimp binary. These use existing test fixtures and local endpoints. The runner never counts a source-level assertion as complete gameplay, a real launch, an actual update, a real crash or a visual result; each recipe's scope names untested portions.
 
 ### Integration into existing resource
 
-Copy `headless_cases.lua` into `resources/vimp-qa/`, load it before client.lua using the resource manifest. Where the old pilot shows “Case catalogued; execution adapter not implemented”, use `local h=QAHeadlessCases.describe(id)` and, if a recipe exists but no bound game actor or local preview, show `h.message` with `NOT_RUN` and `canRun=false`. Native/visual fixtures and other adapters retain priority. Do not relabel as passed, do not call arbitrary process APIs from the game, and do not expose an untrusted network event that writes host requests or imports results.
+The companion already includes `headless_cases.lua` in `resources/vimp-qa/`, loaded before client.lua by its resource manifest. Where the old pilot shows “Case catalogued; execution adapter not implemented”, use `local h=QAHeadlessCases.describe(id)` and, if a recipe exists but no bound game actor or local preview, show `h.message` with `NOT_RUN` and `canRun=false`. Native/visual fixtures and other adapters retain priority. Do not relabel as passed, do not call arbitrary process APIs from the game, and do not expose an untrusted network event that writes host requests or imports results.
 
 ## Run from a local trusted machine
 

@@ -2072,6 +2072,536 @@
       "id": "EXT.DIST.M02",
       "title": "EXT / DIST / M02",
       "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "EXT.SRV.A06": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-lib",
+          "name": "script::tests::browser_label_natives_update_the_public_fields_without_exporting_convars"
+        },
+        {
+          "target": "server-lib",
+          "name": "script::tests::console_listeners_get_the_console_without_secrets_and_rcon_commands_reach_handlers"
+        },
+        {
+          "target": "server-lib",
+          "name": "resources::tests::client_sync_convars_auto_replicate_from_set"
+        }
+      ],
+      "scope": "Public browser metadata excludes reserved fixture convars; selected sync convar replication and console redaction fixtures. Complete live catalog/log/HTTP witness not yet observed.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.A06",
+      "title": "EXT / SRV / A06",
+      "requires": "verified local checkout/build; existing Rust tests with disposable fixtures or loopback; no public server"
+    },
+    "EXT.SRV.A07": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-lib",
+          "name": "script::tests::colshapes_tell_who_enters_and_leaves"
+        },
+        {
+          "target": "server-lib",
+          "name": "colshapes::tests::entities_enter_and_leave"
+        }
+      ],
+      "scope": "Script shape enter/exit, invalid input and deleted-resource cleanup plus entity simulation; fast cross-bucket transit timing needs separate evidence.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.A07",
+      "title": "EXT / SRV / A07",
+      "requires": "verified local checkout/build; existing Rust tests with disposable fixtures or loopback; no public server"
+    },
+    "EXT.SRV.R02": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-lib",
+          "name": "script::tests::stop_runs_the_stop_handlers_and_takes_handlers_commands_and_exports_away"
+        },
+        {
+          "target": "server-lib",
+          "name": "script::tests::client_callbacks_match_the_peer_and_request_across_reordering_and_restart"
+        }
+      ],
+      "scope": "Stopped resource removes its handlers, commands, threads and exports; stale callback replies cannot affect replacement resource. Pending HTTP cancellation remains separate.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.R02",
+      "title": "EXT / SRV / R02",
+      "requires": "verified local checkout/build; existing Rust tests with disposable fixtures or loopback; no public server"
+    },
+    "EXT.SRV.R03": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-lib",
+          "name": "manager::tests::autoreload_restarts_a_changed_resource_once_it_settles"
+        },
+        {
+          "target": "server-lib",
+          "name": "manager::tests::autoreload_rejects_bad_candidates_without_stopping_working_resources"
+        },
+        {
+          "target": "server-lib",
+          "name": "manager::tests::autoreload_uses_staged_bytes_after_old_stop_callback"
+        }
+      ],
+      "scope": "Settling debounce, reject bad candidate without stopping existing resources, preserve staged bytes despite old stop callbacks. Results-file watcher exclusions and a real deployed resource remain untested.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.R03",
+      "title": "EXT / SRV / R03",
+      "requires": "verified local checkout/build; existing Rust tests with disposable fixtures or loopback; no public server"
+    },
+    "EXT.SRV.R04": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-lib",
+          "name": "manager::tests::autoreload_rejects_bad_candidates_without_stopping_working_resources"
+        },
+        {
+          "target": "server-lib",
+          "name": "resources::tests::a_manifest_error_names_its_line"
+        },
+        {
+          "target": "server-lib",
+          "name": "script::tests::stop_runs_the_stop_handlers_and_takes_handlers_commands_and_exports_away"
+        }
+      ],
+      "scope": "Reject malformed reloads, retain working resource, identify manifest-error line, and stopped export fails. First cold-start init failure/readiness requires separate verification.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.R04",
+      "title": "EXT / SRV / R04",
+      "requires": "verified local checkout/build; existing Rust tests with disposable fixtures or loopback; no public server"
+    },
+    "EXT.SRV.R05": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-lib",
+          "name": "script::tests::events_threads_exports_state_and_commands"
+        },
+        {
+          "target": "server-lib",
+          "name": "script::tests::stop_runs_the_stop_handlers_and_takes_handlers_commands_and_exports_away"
+        },
+        {
+          "target": "server-lib",
+          "name": "script::tests::a_caller_gets_the_results_of_an_export_or_function_that_waits"
+        }
+      ],
+      "scope": "Exact cross-resource export arguments/result, waiting export, failure after provider stop and fresh start. Handle identity and real game renderer unobserved.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.R05",
+      "title": "EXT / SRV / R05",
+      "requires": "verified local checkout/build; existing Rust tests with disposable fixtures or loopback; no public server"
+    },
+    "EXT.SRV.R07": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-lib",
+          "name": "script::tests::createthread_starts_on_the_next_tick"
+        },
+        {
+          "target": "server-lib",
+          "name": "script::tests::callback_await_times_out_on_the_first_due_tick_without_resuming_new_threads"
+        },
+        {
+          "target": "server-lib",
+          "name": "script::tests::resmon_counts_each_resource_and_only_admins_may_see_it"
+        }
+      ],
+      "scope": "Next-tick thread scheduling, callback deadline and independent resource CPU/memory counters under a fixture load; not a full exception/fairness stress certification.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.R07",
+      "title": "EXT / SRV / R07",
+      "requires": "verified local checkout/build; existing Rust tests with disposable fixtures or loopback; no public server"
+    },
+    "EXT.SRV.R10": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-preflight",
+          "name": "effective_config_resources_no_start_or_secrets"
+        },
+        {
+          "target": "server-preflight",
+          "name": "bad_config_and_manifests_fail_without_disclosing_values"
+        },
+        {
+          "target": "server-preflight",
+          "name": "distinguishes_udp_and_tcp_bind_conflicts_and_releases_sockets"
+        },
+        {
+          "target": "server-preflight",
+          "name": "doctor_finds_literal_conflicts_without_running_scripts_or_printing_symbols"
+        },
+        {
+          "target": "server-preflight",
+          "name": "doctor_fails_packaging_errors_and_separates_advisory_dependencies"
+        },
+        {
+          "target": "server-preflight",
+          "name": "doctor_does_not_scan_a_declared_file_outside_its_resource"
+        },
+        {
+          "target": "server-preflight",
+          "name": "doctor_reports_unshipped_client_includes_and_bounds_lua_scan"
+        }
+      ],
+      "scope": "Real server check and resource doctor binaries against disposable config/resources, loopback bind conflicts, missing dependencies and no disclosed sentinel values; no game startup or production reconfiguration.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.R10",
+      "title": "EXT / SRV / R10",
+      "requires": "verified local checkout/build; existing Rust tests with disposable fixtures or loopback; no public server"
+    },
+    "EXT.SRV.E04": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-lib",
+          "name": "script::tests::callback_await_times_out_on_the_first_due_tick_without_resuming_new_threads"
+        },
+        {
+          "target": "server-lib",
+          "name": "script::tests::callback_options_keep_independent_deadlines_and_local_cooldowns"
+        },
+        {
+          "target": "server-lib",
+          "name": "script::tests::callback_timeouts_cover_late_replies_reentrant_calls_and_capacity_recovery"
+        },
+        {
+          "target": "server-lib",
+          "name": "script::tests::server_callbacks_reply_only_to_the_caller_and_keep_nil_results_after_wait"
+        },
+        {
+          "target": "server-lib",
+          "name": "script::tests::client_callbacks_match_the_peer_and_request_across_reordering_and_restart"
+        }
+      ],
+      "scope": "Exact callback timeout, per-peer correlation, cooldown, error/malformed parameters, late response and capacity recovery, replacement resource and connection fixtures. Native multiplayer delivery not measured.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.E04",
+      "title": "EXT / SRV / E04",
+      "requires": "verified local checkout/build; existing Rust tests with disposable fixtures or loopback; no public server"
+    },
+    "EXT.SRV.D01": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-lib",
+          "name": "db::tests::kvp_and_rows_stay_in_the_file"
+        },
+        {
+          "target": "server-lib",
+          "name": "db::tests::a_resource_reaches_no_other_resources_kvp"
+        }
+      ],
+      "scope": "Disposable file persistence, prefixed keys, key removal and other resource KVP protection; SDK typed values and iterator lifecycle not fully tested.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.D01",
+      "title": "EXT / SRV / D01",
+      "requires": "verified local checkout/build; existing Rust tests with disposable fixtures or loopback; no public server"
+    },
+    "EXT.SRV.D02": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-lib",
+          "name": "db::tests::parameters_by_name_with_or_without_the_sign_and_by_place"
+        },
+        {
+          "target": "server-lib",
+          "name": "db::tests::a_resource_keeps_its_schema_and_queries"
+        },
+        {
+          "target": "server-lib",
+          "name": "db::tests::install_sql_files_run_whole"
+        }
+      ],
+      "scope": "Parameterized queries, fixture schema read/write and failed transactional SQL rollback. Retry idempotency for gameplay economy remains untested.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.D02",
+      "title": "EXT / SRV / D02",
+      "requires": "verified local checkout/build; existing Rust tests with disposable fixtures or loopback; no public server"
+    },
+    "EXT.SRV.D03": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-lib",
+          "name": "db::tests::no_other_file_is_opened_or_written"
+        },
+        {
+          "target": "server-lib",
+          "name": "db::tests::a_resource_reaches_no_other_resources_kvp"
+        }
+      ],
+      "scope": "Strict DB policy rejects filesystem escape and unauthorized KVP access while leaving fixture data intact; other tables and every policy branch still need verification.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.D03",
+      "title": "EXT / SRV / D03",
+      "requires": "verified local checkout/build; existing Rust tests with disposable fixtures or loopback; no public server"
+    },
+    "EXT.SRV.D05": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-lib",
+          "name": "manager::tests::autoreload_bounds_files_and_rejects_paths_outside_the_resource"
+        },
+        {
+          "target": "server-lib",
+          "name": "resources::tests::a_manifest_cannot_reach_files_or_the_system"
+        },
+        {
+          "target": "server-preflight",
+          "name": "doctor_does_not_scan_a_declared_file_outside_its_resource"
+        }
+      ],
+      "scope": "Resource watcher, manifest sandbox and doctor reject paths outside disposable fixture resource. This is not a full SaveResourceFile path matrix.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.D05",
+      "title": "EXT / SRV / D05",
+      "requires": "verified local checkout/build; existing Rust tests with disposable fixtures or loopback; no public server"
+    },
+    "EXT.SRV.H01": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-lib",
+          "name": "http::tests::unknown_paths_and_methods_still_404"
+        },
+        {
+          "target": "server-lib",
+          "name": "http::tests::the_servers_own_pages_stay_and_other_paths_are_404"
+        },
+        {
+          "target": "server-lib",
+          "name": "http::tests::a_resource_handler_gets_the_request_and_answers_it"
+        },
+        {
+          "target": "server-lib",
+          "name": "http::tests::a_locked_server_gives_its_files_only_with_the_password"
+        },
+        {
+          "target": "server-lib",
+          "name": "script::tests::set_http_handler_answers_web_requests"
+        }
+      ],
+      "scope": "Loopback request validation, unknown paths/nonnative methods 404, resource handler request/response and locked download password checks. Full app-specific authorization untested.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.H01",
+      "title": "EXT / SRV / H01",
+      "requires": "verified local checkout/build; existing Rust tests with disposable fixtures or loopback; no public server"
+    },
+    "EXT.SRV.H02": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-lib",
+          "name": "script::tests::perform_http_request_answers_by_callback_and_await"
+        },
+        {
+          "target": "server-lib",
+          "name": "http::tests::a_request_nobody_answers_gets_504_and_a_client_that_leaves_cancels"
+        }
+      ],
+      "scope": "Loopback fixture HTTP POST callback/await with echoed bodies and refusal of unsupported file scheme; inbound timeout/disconnect cancels. No external network and no direct pending-outbound-stop witness.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.H02",
+      "title": "EXT / SRV / H02",
+      "requires": "verified local checkout/build; existing Rust tests with disposable fixtures or loopback; no public server"
+    },
+    "EXT.SRV.H04": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-lib",
+          "name": "observability::tests::local_health_has_no_public_routes_and_reports_stale_and_degraded"
+        },
+        {
+          "target": "server-lib",
+          "name": "observability::tests::collection_runs_once_per_window_and_carries_peak_lateness"
+        },
+        {
+          "target": "server-lib",
+          "name": "script::tests::resmon_counts_each_resource_and_only_admins_may_see_it"
+        },
+        {
+          "target": "server-lib",
+          "name": "script::tests::the_profiler_records_what_the_scripts_run"
+        },
+        {
+          "target": "server-health",
+          "name": "real_server_observer_is_read_only_and_aggregates_the_running_runtime"
+        }
+      ],
+      "scope": "Local aggregate health is stale/degraded/read-only and excludes fixture sentinel secrets, profiler/resmon visibility, one real loopback server observer. Public roster workload metrics and game client not established.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.H04",
+      "title": "EXT / SRV / H04",
+      "requires": "verified local checkout/build; existing Rust tests with disposable fixtures or loopback; no public server"
+    },
+    "EXT.SRV.O01": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "cli-bin",
+          "name": "diag::tests::the_start_report_says_why_the_prologue_played"
+        },
+        {
+          "target": "cli-bin",
+          "name": "diag::tests::passwords_and_tokens_are_taken_out"
+        },
+        {
+          "target": "server-preflight",
+          "name": "bad_config_and_manifests_fail_without_disclosing_values"
+        }
+      ],
+      "scope": "Synthetic launcher startup/connect/prologue logs and explicit password/token redaction plus preflight config errors without sentinel values. Other personally identifying fields, real failures and consent flow untested.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.O01",
+      "title": "EXT / SRV / O01",
+      "requires": "verified local checkout/build; existing Rust tests with disposable fixtures or loopback; no public server"
+    },
+    "EXT.SRV.O04": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "cli-bin",
+          "name": "diag::tests::the_log_has_one_line_each_and_starts_over_when_big"
+        },
+        {
+          "target": "cli-bin",
+          "name": "diag::tests::the_bundle_has_the_summary_the_ends_of_the_logs_and_says_what_was_missing"
+        },
+        {
+          "target": "cli-bin",
+          "name": "diag::tests::passwords_and_tokens_are_taken_out"
+        }
+      ],
+      "scope": "Local temporary log size rotation, bounded log tail, missing-log handling and selected redaction. Disk-full or process-crash recovery not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.O04",
+      "title": "EXT / SRV / O04",
+      "requires": "verified local checkout/build; existing Rust tests with disposable fixtures or loopback; no public server"
+    },
+    "EXT.DIST.U01": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "cli-bin",
+          "name": "update::tests::versions"
+        },
+        {
+          "target": "cli-bin",
+          "name": "update::tests::channels_pick_their_release"
+        },
+        {
+          "target": "cli-bin",
+          "name": "update::tests::a_release_lists_its_checksums_file"
+        },
+        {
+          "target": "cli-bin",
+          "name": "update::tests::an_old_release_is_not_passed_off_as_a_new_one"
+        }
+      ],
+      "scope": "Fixture Windows release selection, prerelease/stable ordering, checksum list selection, refuses tag/asset mismatch. Canary and macOS distribution remain separate.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.DIST.U01",
+      "title": "EXT / DIST / U01",
+      "requires": "verified local checkout/build; existing Rust tests with disposable fixtures or loopback; no public server"
+    },
+    "EXT.DIST.U02": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "cli-bin",
+          "name": "update::tests::signatures"
+        },
+        {
+          "target": "cli-bin",
+          "name": "update::tests::checksums_must_be_published_and_agree"
+        },
+        {
+          "target": "cli-bin",
+          "name": "update::tests::files_off_github_need_a_signature"
+        },
+        {
+          "target": "cli-bin",
+          "name": "update::tests::an_old_release_is_not_passed_off_as_a_new_one"
+        }
+      ],
+      "scope": "Real Ed25519 fixture verification and tampered signature/list rejection, expected SHA-256 validation, signed-origin and tag checks. Key expiry and end-to-end application path still untested.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.DIST.U02",
+      "title": "EXT / DIST / U02",
+      "requires": "verified local checkout/build; existing Rust tests with disposable fixtures or loopback; no public server"
+    },
+    "EXT.DIST.U03": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "cli-bin",
+          "name": "update::tests::github_answers_when_updates_vimp_app_does_not"
+        },
+        {
+          "target": "cli-bin",
+          "name": "update::tests::downloads_only_from_the_repos_releases"
+        },
+        {
+          "target": "cli-bin",
+          "name": "update::tests::checksums_must_be_published_and_agree"
+        },
+        {
+          "target": "cli-bin",
+          "name": "rescache::tests::a_wrong_file_is_not_kept_and_an_older_server_is_left_alone"
+        }
+      ],
+      "scope": "Synthetic provider selection failure/fallback and release origin/checksum checks, separate real resource-cache wrong-file fixture. Not a partial update download/resume or real outage test.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.DIST.U03",
+      "title": "EXT / DIST / U03",
+      "requires": "verified local checkout/build; existing Rust tests with disposable fixtures or loopback; no public server"
+    },
+    "EXT.DIST.U04": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "cli-bin",
+          "name": "update::tests::install_undoes_on_failure"
+        },
+        {
+          "target": "cli-bin",
+          "name": "update::tests::install_keeps_the_users_files"
+        }
+      ],
+      "scope": "Disposable installation conflicts roll back applied files; users configuration is preserved. No true disk-full, cancellation or next-launch smoke test.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.DIST.U04",
+      "title": "EXT / DIST / U04",
+      "requires": "verified local checkout/build; existing Rust tests with disposable fixtures or loopback; no public server"
+    },
+    "EXT.DIST.U05": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "cli-bin",
+          "name": "update::tests::install_keeps_the_users_files"
+        },
+        {
+          "target": "cli-bin",
+          "name": "update::tests::github_answers_when_updates_vimp_app_does_not"
+        }
+      ],
+      "scope": "Fixture installation preserves prior config and resources; provider fallback selection tested independently. No real migration without previous provider or live update.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.DIST.U05",
+      "title": "EXT / DIST / U05",
+      "requires": "verified local checkout/build; existing Rust tests with disposable fixtures or loopback; no public server"
     }
   }
 }

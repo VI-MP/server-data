@@ -52,7 +52,7 @@ python host/qa_host_runner.py list
 python host/qa_host_runner.py run F2 --out evidence/f2 --server-bin /path/to/vimp-server --bot-bin /path/to/vimp-bot
 python host/qa_host_runner.py run-all --out evidence/headless --repo /path/to/VI-MP --server-bin /path/to/vimp-server --bot-bin /path/to/vimp-bot
 ```
-`run-all` runs all 124 registered headless recipes serially, snapshots a summary
+`run-all` runs all 147 registered headless recipes serially, snapshots a summary
 after each case, and can resume in a new output directory using `--start-at`.
 It starts only owned disposable IPv4 loopback servers, never a public server.
 Use `--kind bot_socket` or `--kind sim_tests` to restrict the run.
@@ -80,3 +80,12 @@ python -m unittest discover -s resources/vimp-qa-inspector/host -p test_batch.py
 Run from repository root; Linux Lua 5.4 shared library required for the Python
 driver. Browser fixture: `CHROME_PATH=/path/to/chromium node tests/qa-inspector/ui_spec.cjs` with locally installed Playwright. These tests exercise the actual UI
 and script boundaries with substitute natives, not a running game.
+
+### Completion gate
+
+Run `python tests/qa-inspector/audit_coverage.py` from the repository root to
+list missing and partial automatic adapters. `--require-complete` returns a
+non-zero exit code until every catalog case has a complete declared automatic
+route. Manual guides never count as automatic routes. This is an inventory gate,
+not a substitute for measured live actor/observer evidence; both must be checked
+before promoting the draft.

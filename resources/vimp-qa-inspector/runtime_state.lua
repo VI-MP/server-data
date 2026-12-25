@@ -3,7 +3,7 @@ QARuntimeState={}
 local A=QARuntimeState
 local routes={['QA.CLIENT.ZONES']='zone',['QA.CLIENT.PROMPT.NATIVE']='prompt',['QA.CLIENT.PROMPT.OPTIONS']='prompt-options',
  ['QA.CLIENT.SETTINGS']='settings',['QA.CLIENT.VOICE']='voice',['QA.CLIENT.STATE.PLAYER']='player-bag',['QA.CLIENT.STATE.ENTITY']='entity-bag',
- ['QA.CLIENT.MAP.HUD']='map',['QA.CLIENT.NUI.FOCUS']='focus',['W7']='door',['QA.EXTRA.WORLD.DOOR-STATE']='door',['QA.CLIENT.DOOR.FIXTURE']='door'}
+ ['QA.CLIENT.MAP.HUD']='map',['QA.CLIENT.CAMERA.SCRIPT']='camera',['QA.CLIENT.NUI.FOCUS']='focus',['W7']='door',['QA.EXTRA.WORLD.DOOR-STATE']='door',['QA.CLIENT.DOOR.FIXTURE']='door'}
 function A.supports(id)return routes[id]~=nil end
 local registries={door=nil,entity=nil};local active=nil;local settingRegistered=false
 local function requiref(e,n)if type(e[n])~='function' then error('Missing verified API: '..n,0) end;return e[n] end
@@ -158,6 +158,115 @@ local function map(e,c,m,cleanup)
  metric(m,'categoryAccepted',true);metric(m,'groupAccepted',true);metric(m,'headingAccepted',true);metric(m,'hideShowAccepted',true)
  return 'Own map category/group registry lifecycle only; empty categories may not render; no blip/model hash guessed, minimap pixels unverified.'
 end
+-- Known VI:MP camera signatures: client/natives_fivem.inc and the inspector's own
+-- cameraOpen/Close. No interpolation/idle toggle is guessed. Only this probe's
+-- allocated camera is mutated or destroyed; the player's ped is read-only.
+local function camera(e,c,m,cleanup,alive)
+ local required={'PlayerPedId','DoesEntityExist','IsEntityAPed','IsPedAPlayer','GetEntityCoords',
+ 'vector3','GetHashKey','CreateCamera','DoesCamExist','GetCamCoord','GetCamFov','SetCamCoord',
+ 'PointCamAtCoord','SetCamFov','SetCamActive','IsCamActive','IsCamRendering',
+ 'IsGameplayCamRendering','RenderScriptCams','DestroyCam','Wait'}
+ for _,n in ipairs(required) do requiref(e,n) end
+ local function still()
+  assertq(alive() and safeCurrent(c),'Camera probe cancelled')
+ end
+ local function poll(fn)
+  for i=1,40 do
+   still()
+   if fn() then return true end
+   if i<40 then call(e,'Wait',50) end
+  end
+  return false
+ end
+ still()
+ assertq(poll(function()return call(e,'IsGameplayCamRendering')==true end),'Gameplay camera not available; no other camera will be overridden')
+ local p=position(e,ownPlayer(e))
+ local hash=call(e,'GetHashKey','DEFAULT_SCRIPTED_CAMERA')
+ assertq(type(hash)=='number' and math.type(hash)=='integer' and hash~=0,'Scripted camera hash unavailable')
+ local h=call(e,'CreateCamera',hash,false)
+ assertq(int(h,1,0x7fffffff),'Camera creation refused')
+ local requested,seen,cleaned,clean=false,false,false,false
+ local function release()
+  if cleaned then return clean end
+  cleaned=true
+  -- RenderScriptCams is global. Never disable it when another script view
+  -- took over. The pending-start exception is valid only while gameplay is
+  -- still rendering and this probe has not seen its own camera render yet.
+  local exists=call(e,'DoesCamExist',h)
+  if exists==false then clean=true;return true end
+  if exists~=true then return false end
+  local renderOK,rendering=pcall(call,e,'IsCamRendering',h)
+  local gameplayOK,gameplay=pcall(call,e,'IsGameplayCamRendering')
+  local ok=renderOK and gameplayOK
+  local function safe(name,...)
+   local success=pcall(call,e,name,...)
+   if not success then ok=false end
+  end
+  if (renderOK and rendering==true) or (renderOK and requested and not seen and gameplayOK and gameplay==true) then
+   safe('RenderScriptCams',false,false,0,true,false,0)
+  end
+  safe('SetCamActive',h,false)
+  safe('DestroyCam',h,false)
+  clean=ok and call(e,'DoesCamExist',h)==false
+  return clean
+ end
+ cleanup(release)
+ local function owned()
+  still();assertq(call(e,'DoesCamExist',h)==true,'Own camera missing')
+ end
+ local function pose(x,y,z,fov)
+  owned()
+  local target=call(e,'vector3',p.x,p.y,p.z+.85)
+  call(e,'SetCamCoord',h,call(e,'vector3',x,y,z),false)
+  call(e,'PointCamAtCoord',h,target)
+  call(e,'SetCamFov',h,fov)
+  return poll(function()
+   assertq(call(e,'DoesCamExist',h)==true,'Own camera missing during readback')
+   local at=call(e,'GetCamCoord',h)
+   local f=call(e,'GetCamFov',h)
+   return at and validN(at.x,x-.05,x+.05) and validN(at.y,y-.05,y+.05) and validN(at.z,z-.05,z+.05)
+     and validN(f,fov-.5,fov+.5)
+  end)
+ end
+ local function mismatch(message)
+  local removed=release()
+  local restored=poll(function()return call(e,'IsGameplayCamRendering')==true end)
+  metric(m,'gameplayRestored',restored)
+  if not removed or not restored then return message..'; camera cleanup/restoration unavailable','BLOCKED' end
+  return message,'FAIL'
+ end
+ if not pose(p.x+2.5,p.y+1.5,p.z+1.6,48) then return mismatch('Own first camera position/FOV readback differs') end
+ metric(m,'initialPoseVerified',true)
+ owned()
+ assertq(call(e,'IsGameplayCamRendering')==true,'Another camera took over before activation')
+ call(e,'SetCamActive',h,true)
+ requested=true
+ call(e,'RenderScriptCams',true,false,0,true,false,0)
+ if not poll(function()
+  local a=call(e,'IsCamActive',h);local drawing=call(e,'IsCamRendering',h)
+  if drawing==true then seen=true end
+  return a==true and drawing==true and call(e,'IsGameplayCamRendering')==false
+ end) then
+  return mismatch('Own camera never became active and rendering')
+ end
+ metric(m,'renderingVerified',true)
+ -- Use the existing native setter signatures to exercise a second distinct
+ -- pose. This is not a claim about native camera-to-camera interpolation.
+ owned()
+ assertq(call(e,'IsCamRendering',h)==true,'Own camera stopped rendering before second pose')
+ if not pose(p.x-2.0,p.y+2.0,p.z+1.9,60) then return mismatch('Own second camera position/FOV readback differs') end
+ metric(m,'secondPoseVerified',true)
+ for _=1,5 do
+  owned();assertq(call(e,'IsCamRendering',h)==true and call(e,'IsGameplayCamRendering')==false,'Own rendering interrupted')
+  call(e,'Wait',50)
+ end
+ metric(m,'renderSamples',5)
+ assertq(release(),'Own camera deletion unverified')
+ local restored=poll(function()return call(e,'IsGameplayCamRendering')==true end)
+ metric(m,'gameplayRestored',restored)
+ assertq(restored,'Gameplay camera not restored; no further global camera action attempted')
+ return 'Own camera activated; two exact coordinate/FOV readbacks, five rendering samples, deletion and return to gameplay verified locally. Visual flicker and remote evidence not assessed.'
+end
 local function focus(e,c,m)
  local a=call(e,'IsNuiFocused');local b=call(e,'IsNuiFocusKeepingInput')
  assertq(c.focusRequested==true and type(a)=='boolean' and type(b)=='boolean' and a==true and b==false,'Inspector keyboard focus/keep-input readback mismatch')
@@ -178,17 +287,18 @@ function A.run(id,c)
  local function cleanup(f)s.cleanup[#s.cleanup+1]=f end
  local ok,why=pcall(requiref(e,'CreateThread'),function()
   if active~=s or not safeCurrent(c) then if active==s then active=nil end;finish(s);return end
-  local m={};local good,msg=pcall(function()
+  local m={};local good,msg,result=pcall(function()
    current(c)
    if route=='zone' then return zone(e,c,m,cleanup) elseif route=='prompt' or route=='prompt-options' then return prompt(e,c,m,cleanup,route=='prompt-options')
    elseif route=='settings' then return settings(e,c,m) elseif route=='voice' then return voice(e,c,m)
    elseif route=='player-bag' or route=='entity-bag' then return statebag(e,c,m,cleanup,route=='entity-bag')
    elseif route=='map' then return map(e,c,m,cleanup) elseif route=='door' then return readDoor(e,c,m)
-   elseif route=='focus' then return focus(e,c,m) end
+   elseif route=='focus' then return focus(e,c,m)
+   elseif route=='camera' then return camera(e,c,m,cleanup,function()return active==s end) end
    error('Unknown probe',0)
   end)
   local clean=finish(s);if #s.cleanup>0 then metric(m,'cleanupVerified',clean)end
-  if active==s then active=nil;if safeCurrent(c) and type(c.report)=='function' then c.report('READBACK',good and clean and 'INCONCLUSIVE' or 'BLOCKED',good and clean and msg or 'Probe blocked: '..tostring(msg)..(clean and '' or '; own cleanup unverified'),m)end end
+  if active==s then active=nil;if safeCurrent(c) and type(c.report)=='function' then c.report('READBACK',good and clean and (result or 'INCONCLUSIVE') or 'BLOCKED',good and clean and msg or 'Probe blocked: '..tostring(msg)..(clean and '' or '; own cleanup unverified'),m)end end
  end)
  if not ok then if active==s then active=nil end;finish(s);return false,tostring(why)end
  return true,'Scoped runtime readback started'

@@ -256,3 +256,31 @@ check(focus and cb('qaSuiteStart',body({scope='all'})).ok,'private explicit long
 check(state().suite.total==421,'all case count')
 C.qa_inspect();check(not focus,'operator closes extended grant')
 print('client full suite grant checks PASS')
+-- Finite-sequence integration: actual local adapter remains RUNNING until all
+-- observations finish. No early suite advance on first native return.
+local duckFlag=false;local issuedDuck=false
+function IsPedDucking(h)assert(fixtures[h]);return duckFlag end
+function TaskDuck(h,t)assert(fixtures[h] and t==1800);issuedDuck=true end
+function IsPedRunning(h)assert(fixtures[h]);return false end
+function IsPedSprinting(h)assert(fixtures[h]);return false end
+local ratio=0
+function SetPedDesiredMoveBlendRatio(h,v)assert(fixtures[h]);ratio=v end
+function GetPedDesiredMoveBlendRatio(h)assert(fixtures[h]);return ratio end
+C.qa_inspect();E['vimp-qa-inspector:permission'](true,900000,'public-observer');tick()
+check(cb('qaSelect',body({id='F5'})).ok,'select F5 as public observer');selectFixture()
+check(state().status=='BLOCKED' and not state().canReplay and not issuedDuck,'public F5 does not spawn a fixture')
+cb('qaClose',body({}))
+C.qa_inspect();E['vimp-qa-inspector:permission'](true,900000,'local-visual');tick()
+check(cb('qaSelect',body({id='F5'})).ok,'select private F5');selectFixture()
+check(state().status=='RUNNING' and state().fixtureStage=='PLAYBACK','finite fixture starts RUNNING')
+clock=clock+250;tick();check(issuedDuck and state().status=='RUNNING','actual duck stimulus not terminal')
+duckFlag=true;clock=clock+500;tick();check(state().status=='RUNNING','duck observation remains nonterminal')
+clock=clock+1500;tick();check(state().status=='RUNNING','standing requested, still nonterminal')
+duckFlag=false;clock=clock+500;tick()
+check(state().status=='INCONCLUSIVE' and state().fixtureStage=='READBACK' and state().targetMode=='fixture','actual readback complete, local inconclusive only')
+cb('qaClose',body({}))
+C.qa_inspect();E['vimp-qa-inspector:permission'](true,900000,'local-visual');tick()
+check(cb('qaSelect',body({id='F2'})).ok,'select private F2');selectFixture()
+check(state().status=='RUNNING' and state().fixtureStage=='PLAYBACK' and ratio==.8,'private F2 selects finite gait sequence, not old loop')
+cb('qaClose',body({}))
+print('finite sequence client integration: 9 PASS')

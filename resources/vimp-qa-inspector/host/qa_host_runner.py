@@ -24,7 +24,11 @@ PARTNERS = {"melee":"shoot", "duel":"victim", "victim":"duel", "brawl":"rival",
             "rival":"brawl", "grab":"held", "held":"grab", "gunner":"driveby"}
 TARGETS = {"server-sim": ["-p","vimp-server","--test","sim"],
            "bot-lanes": ["-p","vimp-bot","--test","lanes_observed"],
-           "proto-lib": ["-p","vimp-proto","--lib"]}
+           "proto-lib": ["-p","vimp-proto","--lib"],
+           "server-lib": ["-p","vimp-server","--lib"],
+           "server-preflight": ["-p","vimp-server","--test","preflight"],
+           "server-health": ["-p","vimp-server","--test","health_loopback"],
+           "cli-bin": ["-p","vimp","--bin","vimp"]}
 MAX_LOG = 8 * 1024 * 1024
 BOT_MIN_WATCH_S = 30 # Reject instant fabricated/mismatched success in real execution.
 class Blocked(Exception): pass

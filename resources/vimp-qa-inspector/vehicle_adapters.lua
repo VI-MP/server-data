@@ -6,16 +6,16 @@ QAVehicleAdapters = {}
 local Q=QAVehicleAdapters
 
 Q.byId={
-    V1={adapter='seat',coverage='PARTIAL',detail='Stationary resource-owned NPC driver seat placement, not natural entry animation or passenger replication.'},
-    V4={adapter='seat',coverage='PARTIAL',detail='Stationary NPC driver seat fixture; exit/jump must be performed by a consenting game actor.'},
-    V5={adapter='parked',coverage='PARTIAL',detail='Stationary vehicle preparation and speed baseline; driving controls/trajectory require separate lab actor.'},
-    V7={adapter='seat',coverage='PARTIAL',detail='Stationary owned NPC seat placement only; does not assert another player rides.'},
-    V9={adapter='seat',coverage='PARTIAL',detail='Stationary NPC and vehicle fixture; rolling after natural egress requires a real actor.'},
+    V1={adapter='natural',coverage='PARTIAL',detail='Native natural enter and exit on an owned stationary vehicle, seat readback; remote animation not certified.'},
+    V4={adapter='natural',coverage='PARTIAL',detail='Native stationary exit with seat readback; moving-car jump remains a separate controlled case.'},
+    V5={adapter='drive',coverage='PARTIAL',detail='Two bounded low-speed driving legs with direction change and natural stopping readbacks; drifts, handbrake and burnouts remain separate.'},
+    V7={adapter='passenger',coverage='PARTIAL',detail='Natural passenger-seat entry and exit, with exact index readback on our stationary fixture; two-game test still required.'},
+    V9={adapter='natural',coverage='PARTIAL',detail='Native stationary driver exit; rolling after egress requires additional controlled motion.'},
     V10={adapter='parked',coverage='PARTIAL',detail='Spawned owned parked vehicle; measure local stationary speed, not network persistence.'},
     W13={adapter='parked',coverage='PARTIAL',detail='Script-created stationary vehicle and pedestrian; not shared entity replication.'},
     ['QA.EXTRA.NPC.SEAT']={adapter='seat',coverage='PARTIAL',detail='Resource-owned local NPC placement into documented driver seat with readback; no shared occupant relationship proof.'},
-    ['QA.EXTRA.VEHICLE.NATURAL-ACCESS']={adapter='seat',coverage='PARTIAL',detail='Seat identity/readback fixture only. Warp is not natural entry/exit.'},
-    ['QA.EXTRA.VEHICLE.SIGN-PLATE']={adapter='plate',coverage='PARTIAL',detail='Own stationary vehicle: initial and updated plate readback. Patrol sign/livery & network late join remain separate.'},
+    ['QA.EXTRA.VEHICLE.NATURAL-ACCESS']={adapter='natural',coverage='PARTIAL',detail='Native entry/exit with no warp fallback; natural animation requires real visual review and two-game observations.'},
+    ['QA.EXTRA.VEHICLE.SIGN-PLATE']={adapter='plate',coverage='PARTIAL',detail='Own lowline: initial/updated plate and documented patrol sign/livery with sign and plate-prefix readbacks; remote late join remains separate.'},
     ['QA.CLIENT.MARKER.TYPES']={adapter='markers',coverage='PARTIAL',detail='Three documented marker types with varying colour/alpha/rotation; visual review required, no pixel verifier.'},
     ['QA.CLIENT.MARKER.LIFECYCLE']={adapter='marker-life',coverage='PARTIAL',detail='Owned marker create/delete/recreate; no capacity flooding or restart of other resources.'},
     ['QA.CLIENT.BLIP.COORDS']={adapter='blip',coverage='PARTIAL',detail='A local named coordinate blip, move/readback/remove; valid style hash must be supplied in trusted fixture config. Map pixels not certified.'},
@@ -141,6 +141,27 @@ local function ledger(ctx,e)
         for _,m in ipairs(s.markers)do
             if not m.deleted then m.deleted=true;pcall(e.DeleteWorldMarker,m.handle) end
         end
+        -- Stop only our own in-flight native scenario. If the vehicle became
+        -- shared/foreign or seats changed, leave it untouched and preserve safety.
+        if s.moving then
+            local ok,own=pcall(localEntity,s.moving,'vehicle')
+            if ok and own then
+                local good,driver,passengers=pcall(function()
+                    local h=s.moving.handle
+                    return e.GetPedInVehicleSeat(h,e.GetDriverSeatIndex(h)),e.GetVehicleNumberOfPassengers(h)
+                end)
+                if good and passengers==0 then
+                    for _,p in ipairs(s.peds)do
+                        local checked,owns=pcall(localEntity,p,'ped')
+                        if p.handle==driver and checked and owns then
+                            pcall(e.ClearPedTasks,p.handle,false,false)
+                            pcall(e.FreezeEntityPosition,s.moving.handle,true)
+                            break
+                        end
+                    end
+                end
+            end
+        end
         for _,p in ipairs(s.peds)do deleteEntity(p,'ped')end
         for _,v in ipairs(s.vehicles)do deleteEntity(v,'vehicle')end
     end
@@ -243,18 +264,42 @@ end
 local function runVehicle(id,ctx,e,s,metrics)
     requireFns(e,functions.vehicle)
     if id.adapter=='seat' then requireFns(e,{'SetPedIntoVehicle','GetVehiclePedIsIn'}) end
-    if id.adapter=='plate' then requireFns(e,{'GetVehicleNumberPlateText','SetVehicleNumberPlateText'}) end
+    local natural=id.adapter=='natural' or id.adapter=='passenger' or id.adapter=='drive'
+    if natural then requireFns(e,{'TaskEnterVehicle','TaskLeaveAnyVehicle','ClearPedTasks','GetVehiclePedIsIn','SetVehicleDoorsLocked'}) end
+    if id.adapter=='passenger' then requireFns(e,{'GetVehicleMaxNumberOfPassengers'}) end
+    if id.adapter=='drive' then
+        if not ctx.config or ctx.config.allowDriving~=true then bad('Moving-vehicle demo requires an explicit grant-suite for the isolated loopback lab')end
+        requireFns(e,{'TaskVehicleDriveToCoord','OverrideVehicleMaxSpeed','vector3'})
+    end
+    if id.adapter=='plate' then requireFns(e,{'GetVehicleNumberPlateText','SetVehicleNumberPlateText','SetVehicleSignText','GetVehicleSignText','SetVehicleLivery'}) end
     local p,v=playerOrigin(e)
     if e.IsPedInAnyVehicle(v,false)~=false then bad('Viewer must be on foot')end
     local heading=e.GetEntityHeading(v);if not finite(heading) then bad('Viewer heading unavailable')end
     -- In private lab only, pick two nearby placements with ground checks. The
     -- fixture is frozen; its driver placement does not request movement.
     local carAt=ground(e,p,p.x+6,p.y);local npcAt=ground(e,p,p.x+3,p.y+1.5)
+    local route=nil
+    if id.adapter=='drive' then
+        route={ground(e,p,p.x+16,p.y),ground(e,p,p.x+19,p.y+8)}
+        local prev=carAt
+        for _,dest in ipairs(route) do
+            local dx,dy=dest.x-prev.x,dest.y-prev.y
+            local steps=math.ceil(math.sqrt(dx*dx+dy*dy)/1.5)
+            for i=0,steps do
+                local q=ground(e,p,prev.x+dx*i/steps,prev.y+dy*i/steps)
+                -- Flat, empty corridor; never move/clear an ambient entity.
+                if math.abs(q.z-carAt.z)>0.4 then bad('Drive requires a level, clear private-lab corridor')end
+                nearbyClear(e,q,{[v]=true},4.0)
+            end
+            prev=dest
+        end
+    end
     nearbyClear(e,carAt,{[v]=true},3.5);nearbyClear(e,npcAt,{[v]=true},1.6)
     local configured=ctx.config and ctx.config.vehicleModel
-    local model=configured or 'lowline' -- documented example in CLIENT-API.md: patrol livery on lowline
+    if id.adapter=='plate' and configured and configured~='lowline' then bad('Patrol sign case requires the documented lowline model')end
+    local model=configured or 'lowline' -- existing documented fixture in VI:MP CLIENT-API.md
     if type(model)~='string' or #model<1 or #model>64 then bad('Fixture vehicle model must be trusted name or 64-bit hex')end
-    local raw=key(model) and model or e.GetModelKey(model)
+    local raw=key(model) and model or (type(e.GetModelKey)=='function' and e.GetModelKey(model))
     local vehicleKey=modelKey(raw);if not vehicleKey then bad('No verified 64-bit vehicle model key') end
     -- Bind model name to the isolated fixture config; don't use arbitrary GTA V hashes.
     report(ctx,'Loading documented vehicle fixture…','LOADING_MODEL','RUNNING',metrics)
@@ -265,14 +310,36 @@ local function runVehicle(id,ctx,e,s,metrics)
     local h=e.CreateVehicle(vehicleKey,carAt.x,carAt.y,carAt.z,heading,id.adapter=='plate' and 'QA001' or nil)
     local car=s.addEntity(h,vehicleKey,'vehicle')
     s.releaseClaim(claim);metric(metrics,'Create vehicle',elapsed(e,start),'ms')
-    e.FreezeEntityPosition(h,true)
+    still(ctx);if not s.localEntity(car,'vehicle') then bad('Vehicle ownership changed')end
     if e.GetPedInVehicleSeat(h,e.GetDriverSeatIndex(h))~=0 or e.GetVehicleNumberOfPassengers(h)~=0 then bad('Vehicle is not empty')end
+    e.FreezeEntityPosition(h,true)
     if id.adapter=='plate' then
-        if not waitUntil(ctx,e,3000,function()return s.localEntity(car,'vehicle') and e.GetVehicleNumberPlateText(h)=='QA001' end) then bad('Initial plate readback unavailable')end
-        still(ctx);if not s.localEntity(car,'vehicle') then bad('Vehicle ownership changed')end
+        local function ownEmpty()
+            still(ctx)
+            if not s.localEntity(car,'vehicle') or e.GetPedInVehicleSeat(h,e.GetDriverSeatIndex(h))~=0 or e.GetVehicleNumberOfPassengers(h)~=0 then
+                bad('Vehicle identity or occupancy changed')
+            end
+        end
+        if not waitUntil(ctx,e,3000,function()ownEmpty();return e.GetVehicleNumberPlateText(h)=='QA001' end) then bad('Initial plate readback unavailable')end
+        ownEmpty()
         if e.SetVehicleNumberPlateText(h,'QA002')~=true then bad('Plate update refused')end
-        if not waitUntil(ctx,e,3000,function()return s.localEntity(car,'vehicle') and e.GetVehicleNumberPlateText(h)=='QA002' end) then bad('Updated plate readback unavailable')end
+        if not waitUntil(ctx,e,3000,function()ownEmpty();return e.GetVehicleNumberPlateText(h)=='QA002' end) then bad('Updated plate readback unavailable')end
         metric(metrics,'Initial plate','QA001');metric(metrics,'Updated plate','QA002')
+        -- VI:MP CLIENT-API.md explicitly documents SetVehicleSignText before
+        -- fitting 0x7D06B144 on lowline, waiting at least 400 ms before livery.
+        -- The plate begins with the sign while keeping its own ending.
+        ownEmpty();report(ctx,'Applying documented patrol sign before livery…','PLAYBACK','RUNNING',metrics)
+        if e.SetVehicleSignText(h,'17')~=true then bad('Patrol sign request refused')end
+        e.Wait(500);ownEmpty()
+        e.SetVehicleLivery(h,0x7D06B144)
+        local signed=nil
+        if not waitUntil(ctx,e,3000,function()
+            ownEmpty();local plate=e.GetVehicleNumberPlateText(h)
+            if e.GetVehicleSignText(h)=='17' and type(plate)=='string' and plate:sub(1,2)=='17' then signed=plate;return true end
+            return false
+        end) then bad('Patrol sign and plate prefix readback unavailable')end
+        metric(metrics,'Patrol sign','17');metric(metrics,'Patrol plate',signed)
+
     end
     local pc=loadModel(ctx,e,s,modelPed,metrics,'Ped model ready')
     start=time(e)
@@ -283,24 +350,126 @@ local function runVehicle(id,ctx,e,s,metrics)
     e.SetBlockingOfNonTemporaryEvents(ph,true)
     still(ctx)
     if not s.localEntity(car,'vehicle') or not s.localEntity(actor,'ped') then bad('Fixture identity changed')end
-    local seat=e.GetDriverSeatIndex(h)
-    if not integer(seat) or seat< -1 or seat>31 then bad('Driver index unavailable')end
-    if id.adapter=='seat' then
-        if e.IsVehicleSeatFree(h,seat)~=true or e.GetPedInVehicleSeat(h,seat)~=0 then bad('Driver seat not free')end
-        -- Native ABI e,e,i; this is a direct placement, NOT TaskEnterVehicle.
-        -- Vehicle remains frozen; no natural motion is requested.
-        e.SetPedIntoVehicle(ph,h,seat)
-        if not waitUntil(ctx,e,2000,function()
-            return s.localEntity(actor,'ped') and s.localEntity(car,'vehicle') and e.GetPedInVehicleSeat(h,seat)==ph and e.GetVehiclePedIsIn(ph,false)==h
-        end) then bad('Seat readback unavailable or vehicle became shared; no mutation will follow')end
-        metric(metrics,'Driver seat index',seat)
-        metric(metrics,'NPC seat readback','matched')
-    end
-    still(ctx)
     if not ctx.track(ph,'ped') then bad('Camera did not accept fixture')end
     if not waitUntil(ctx,e,4000,function()return visible(e,h) and s.localEntity(car,'vehicle')end) then bad('Vehicle visibility flags did not become ready')end
+    local seat=e.GetDriverSeatIndex(h)
+    if not integer(seat) or seat< -1 or seat>31 then bad('Driver index unavailable')end
+    local driverSeat=seat
+    if id.adapter=='passenger' then
+        local max=e.GetVehicleMaxNumberOfPassengers(h)
+        if not integer(max) or max<1 then bad('Fixture has no documented passenger seats')end
+        seat=nil
+        for i=0,math.min(max-1,7) do
+            if i~=driverSeat and e.IsVehicleSeatFree(h,i)==true and e.GetPedInVehicleSeat(h,i)==0 then seat=i;break end
+        end
+        if seat==nil then bad('No free passenger seat confirmed')end
+    end
+    local function both()
+        still(ctx)
+        if not s.localEntity(car,'vehicle') or not s.localEntity(actor,'ped') then bad('Fixture identity changed; task aborted') end
+        local driver=e.GetPedInVehicleSeat(h,driverSeat)
+        if driver~=0 and driver~=ph then bad('Foreign driver detected; task aborted') end
+        local passengers=e.GetVehicleNumberOfPassengers(h)
+        if not integer(passengers) or passengers<0 or passengers>(id.adapter=='passenger' and 1 or 0) then bad('Unexpected passengers detected')end
+        if id.adapter=='passenger' and passengers==1 and e.GetPedInVehicleSeat(h,seat)~=ph then bad('Foreign passenger detected')end
+    end
+    local function safeTaskCheck()
+        both()
+        local at=e.GetEntityCoords(h,false)
+        if not point(at) or d2(at,p)>24^2 or d2(at,e.GetEntityCoords(v,false))<4^2 then bad('Fixture left bounded scene or approached viewer')end
+        nearbyClear(e,at,{[h]=true,[ph]=true,[v]=true},3)
+        if d2(e.GetEntityCoords(v,false),p)>9 then bad('Viewer left fixture range')end
+    end
+    local seated=false
+    if id.adapter=='seat' or natural then
+        both()
+        if e.IsVehicleSeatFree(h,seat)~=true or e.GetPedInVehicleSeat(h,seat)~=0 then bad('Selected seat not free')end
+        local at=time(e)
+        if natural then
+            -- Verified exact call from VI:MP 257a4ba0 client/animsync.h:244,
+            -- own client/vimp.cpp:6651. No warp fallback on a failed task.
+            safeTaskCheck()
+            e.SetVehicleDoorsLocked(h,1)
+            report(ctx,'Native entry in progress; waiting for seat readback…','PLAYBACK','RUNNING',metrics)
+            e.TaskEnterVehicle(ph,h,12000,seat,1.0,1)
+        else
+            e.SetPedIntoVehicle(ph,h,seat)
+        end
+        if not waitUntil(ctx,e,natural and 12000 or 2000,function()
+            safeTaskCheck()
+            return e.GetPedInVehicleSeat(h,seat)==ph and e.GetVehiclePedIsIn(ph,false)==h
+        end) then
+            if natural then both();e.ClearPedTasks(ph,false,false)end
+            bad('Seat task timed out; no warp fallback')
+        end
+        seated=true;metric(metrics,'Seat index',seat);metric(metrics,'Seat readback','matched');metric(metrics,'Entry elapsed',elapsed(e,at),'ms')
+        if id.adapter=='drive' then
+            -- VI:MP own vimp.cpp uses TaskVehicleDriveToCoord with this verified
+            -- argument layout/style; lower speed and exact owned local fixture.
+            safeTaskCheck()
+            local startPos=e.GetEntityCoords(h,false);local maxSpeed=0;local total=0
+            local function driveGuard()
+                safeTaskCheck()
+                if e.GetPedInVehicleSeat(h,driverSeat)~=ph or e.GetVehiclePedIsIn(ph,false)~=h then bad('Owned driver no longer in fixture')end
+                local at=e.GetEntityCoords(h,false);local speed=e.GetEntitySpeed(h)
+                if not point(at) or not finite(speed) or speed<0 or speed>3.5 or
+                   at.x<p.x+3 or at.x>p.x+22 or at.y<p.y-4 or at.y>p.y+11 then
+                    bad('Bounded drive safety envelope exceeded')
+                end
+                return at,speed
+            end
+            e.OverrideVehicleMaxSpeed(h,2.0)
+            s.moving=car
+            e.FreezeEntityPosition(h,false)
+            local firstDX,firstDY
+            for i,dest in ipairs(route) do
+                local before=driveGuard();local peak=0
+                report(ctx,'Native driving leg '..i..'/2; waiting for movement and natural stop.','PLAYBACK','RUNNING',metrics)
+                e.TaskVehicleDriveToCoord(ph,h,e.vector3(dest.x,dest.y,dest.z),2.0,0,0,786603,4.0,-1.0)
+                local reached=waitUntil(ctx,e,7000,function()
+                    local pos,sp=driveGuard()
+                    peak=math.max(peak,sp);maxSpeed=math.max(maxSpeed,sp)
+                    local advance=i==1 and pos.x-before.x>3 or i==2 and pos.y-before.y>2
+                    -- No artificial freeze as evidence of braking. Must actually
+                    -- move in the leg's intended direction and stop while free.
+                    return advance and d2(pos,dest)<5^2 and peak>0.2 and sp<=0.2 and e.IsVehicleStopped(h)==true
+                end)
+                if not reached then bad('Drive leg '..i..' movement/natural stop readback not achieved')end
+                local after=driveGuard();total=total+math.sqrt(d2(after,before))
+                if i==1 then
+                    local dx,dy=after.x-startPos.x,after.y-startPos.y
+                    if math.abs(dy)>math.abs(dx)*0.5 then bad('First drive leg is not predominantly straight')end
+                    firstDX,firstDY=dx,dy
+                else
+                    local dx,dy=after.x-before.x,after.y-before.y
+                    local mag=math.sqrt((firstDX^2+firstDY^2)*(dx^2+dy^2))
+                    if mag<=0 or (firstDX*dx+firstDY*dy)/mag>0.95 then bad('Direction change readback not achieved')end
+                end
+            end
+            -- Readback has already observed a stop; freeze now only prevents
+            -- further motion while the operator inspects the local fixture.
+            both();e.ClearPedTasks(ph,false,false);e.FreezeEntityPosition(h,true);s.moving=nil
+            metric(metrics,'Peak speed',maxSpeed,'m/s')
+            metric(metrics,'Distance travelled',math.floor(total*100)/100,'m')
+            metric(metrics,'Direction change','observed');metric(metrics,'Natural stops',2)
+        elseif natural then
+            e.Wait(1000);safeTaskCheck()
+            local atExit=time(e)
+            -- Confirmed by VI:MP own autotest client/vimp.cpp:7029.
+            report(ctx,'Native stationary exit; waiting for on-foot readback…','PLAYBACK','RUNNING',metrics)
+            e.TaskLeaveAnyVehicle(ph,0,0)
+            if not waitUntil(ctx,e,6000,function()
+                safeTaskCheck();return e.GetPedInVehicleSeat(h,seat)==0 and e.GetVehiclePedIsIn(ph,false)==0
+            end) then
+                both();e.ClearPedTasks(ph,false,false)
+                bad('Natural exit timed out')
+            end
+            seated=false;metric(metrics,'Exit elapsed',elapsed(e,atExit),'ms');metric(metrics,'Exit readback','on foot')
+        end
+    end
+    still(ctx)
+    if not waitUntil(ctx,e,1000,function()local speed=e.GetEntitySpeed(h);return finite(speed) and speed>=0 and speed<=0.2 and e.IsVehicleStopped(h)==true end) then bad('Stationary vehicle readback did not match')end
     local speed=e.GetEntitySpeed(h)
-    if not finite(speed) or speed<0 or speed>0.2 or e.IsVehicleStopped(h)~=true then bad('Stationary vehicle readback did not match')end
     metric(metrics,'Stationary speed',speed,'m/s');metric(metrics,'Vehicle flags','visible')
     report(ctx,'LOCAL PREVIEW · '..id.detail,'PLAYBACK','INCONCLUSIVE',metrics)
     while ctx.isCurrent() and not s.closed do
@@ -308,9 +477,9 @@ local function runVehicle(id,ctx,e,s,metrics)
         if not s.localEntity(car,'vehicle') or not s.localEntity(actor,'ped') then bad('Fixture identity or local-only status changed; stopping without touching foreign entities') end
         local viewer=e.GetEntityCoords(v,false)
         if d2(viewer,p)>9 or e.GetEntitySpeed(h)>0.5 then bad('Viewer left scene or vehicle moved; safely ending fixture')end
-        if id.adapter~='seat' and e.GetPedInVehicleSeat(h,seat)~=0 then bad('Another driver entered; no foreign vehicle deletion')end
-        if id.adapter=='seat' and e.GetPedInVehicleSeat(h,seat)~=ph then bad('Driver occupancy changed')end
-        if e.GetVehicleNumberOfPassengers(h)~=0 then bad('Foreign passenger present')end
+        if seated and e.GetPedInVehicleSeat(h,seat)~=ph then bad('Expected seat occupancy changed')end
+        if not seated and e.GetPedInVehicleSeat(h,seat)~=0 then bad('Unexpected seat occupancy')end
+        both()
     end
 end
 

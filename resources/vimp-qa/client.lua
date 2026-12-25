@@ -35,6 +35,8 @@ end
 local function refresh()
     local id,rev=selection()
     if not id then running=nil;shown=nil;completedSpectate=nil;return end
+    -- The inspector owns this bind-to-receiver timing case; don't overwrite its measurements.
+    if id=='QA.PERF.VIEWER' then running=nil;shown=nil;return end
     if completedSpectate and (id~=completedSpectate.id or rev~=completedSpectate.rev) then completedSpectate=nil end
     if running and (id~=running.id or rev~=running.rev) then running=nil end
     if running then return end

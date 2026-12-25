@@ -17,6 +17,7 @@ local verifiedModels={
 }
 
 Q.byId={
+    X1={adapter='passing',contact=true,coverage='PARTIAL',detail='Two own NPC-driver vehicles, bounded opposed corridor, exact physical pair contact after measured simultaneous motion; real independent player drivers and remote collision replication remain untested.'},
     V6={adapter='passing',coverage='PARTIAL',detail='Two owned local NPC-driven vehicles in separate opposing lanes; measured concurrent motion and relative-order crossing, no high-speed or player/remote replication certification.'},
     V14={adapter='contact',target='vehicle',coverage='PARTIAL',detail='Owned local NPC-driven car physically pushes exact empty unfrozen local target car; contact and forward displacement measured. Pushing by hand and shared ownership remain untested.'},
     X2={adapter='contact',target='vehicle',coverage='PARTIAL',detail='Exact local driven/parked car contact and target displacement; another player owning the target and remote collision replication untested.'},
@@ -72,7 +73,6 @@ local reasons={
     K6='Requires consenting test actor and verified aircraft/parachute task sequence.',
     K7='Requires verified train track/rolling stock and known spawn/occupant semantics; not normal vehicle creation.',
     K8='Requires compatible hydraulic/special model and confirmed mechanism contract.',
-    X1='Two real players and a bounded, isolated collision track; no public collision stimulus.',
     X3='Consenting test actor and controlled nonlethal collision stimulus in private lab.',
     X4='WorldSync-owned test NPC and server identity observer required; never target ambient NPCs.',
     X5='Two real consenting actors required.',
@@ -1173,9 +1173,11 @@ local function runContact(id,ctx,e,s,metrics)
     while ctx.isCurrent() and not s.closed do e.Wait(250);if ctx.isCurrent() then baseGuard()end end
 end
 
--- Two own NPC drivers in physically separated parallel lanes. Opposing natural
--- drives prove a relative-order crossing, not merely two moving coordinates.
+-- Two own NPC drivers. V6 uses physically separated lanes; X1 uses a
+-- specifically opt-in same-corridor approach and exact native pair contact.
+-- No player, shared, or foreign actor is ever a collision target.
 local function runPassing(id,ctx,e,s,metrics)
+    local contact=id.contact==true
     if not (ctx.config and ctx.config.allowDriving==true) then bad('Dual-driver passing requires explicit long isolated grant')end
     requireFns(e,functions.vehicle)
     requireFns(e,{'GetEntityForwardVector','GetModelDimensions','IsEntityFrozen','GetEntityCollisionDisabled',
@@ -1200,7 +1202,7 @@ local function runPassing(id,ctx,e,s,metrics)
     if not point(f) or math.abs(f.z)>0.2 then bad('Passing scene direction unavailable')end
     local norm=math.sqrt(f.x*f.x+f.y*f.y)
     if norm<0.5 or norm>1.5 then bad('Invalid passing direction')end
-    local dx,dy=f.x/norm,f.y/norm;local length=12;local lanes=2*radius+2.5
+    local dx,dy=f.x/norm,f.y/norm;local length=12;local lanes=contact and 0 or 2*radius+2.5
     local function offset(t,side)
         local q=ground(e,p,start.x+dx*t-dy*side,start.y+dy*t+dx*side)
         if math.abs(q.z-start.z)>0.35 then bad('Passing corridor not level')end;return q
@@ -1252,8 +1254,10 @@ local function runPassing(id,ctx,e,s,metrics)
             if t< -1 or t>length+1 or math.abs(cross-(i-1)*lanes)>0.75 or math.abs(q.z-start.z)>1.5 then bad('Passing driver left its separated lane')end
             nearbyClear(e,q,skip,radius+1.5);positions[i]=q;along[i]=t
         end
-        if d2(positions[1],positions[2])<(2*radius+0.5)^2 or e.IsEntityTouchingEntity(a.handle,b.handle)~=false then bad('Passing pair crossed safe separation; no collision allowed')end
-        return along
+        local touching=e.IsEntityTouchingEntity(a.handle,b.handle)
+        if type(touching)~='boolean' then bad('Exact dual-car touching state unavailable')end
+        if not contact and (d2(positions[1],positions[2])<(2*radius+0.5)^2 or touching) then bad('Passing pair crossed safe separation; no collision allowed')end
+        return along,touching
     end
     for i,c in ipairs(cars)do
         local h=actors[i].handle;guard(false)
@@ -1261,7 +1265,7 @@ local function runPassing(id,ctx,e,s,metrics)
         expect(ctx,e,function()guard(false)end,10000,function()return driverOwned(i,true)end,'Natural passing driver entry not observed')
     end
     if not ctx.track(actors[1].handle,'ped')then bad('Passing camera actor unavailable')end
-    local initial=guard(true);if initial[2]-initial[1]<10 then bad('Initial relative ordering invalid')end
+    local initial,touchedBefore=guard(true);if initial[2]-initial[1]<10 or touchedBefore then bad('Initial relative ordering invalid or pair already touching')end
     corridor()
     local moving={}
     local function stopOwned(i)
@@ -1276,24 +1280,40 @@ local function runPassing(id,ctx,e,s,metrics)
         guard(true);e.OverrideVehicleMaxSpeed(c.handle,2.0);moving[i]=true;e.FreezeEntityPosition(c.handle,false)
         local dest=dests[i];e.TaskVehicleDriveToCoord(actors[i].handle,c.handle,e.vector3(dest.x,dest.y,dest.z),2.0,0,0,786603,4.0,-1.0)
     end
-    report(ctx,'Two own drivers on separated bounded lanes','PLAYBACK','RUNNING',metrics)
-    local at=time(e);local peak={0,0};local travel={0,0};local both=0;local samples=0;local final
+    report(ctx,contact and 'Two own drivers approaching each other in isolated contact corridor' or 'Two own drivers on separated bounded lanes','PLAYBACK','RUNNING',metrics)
+    local at=time(e);local peak={0,0};local travel={0,0};local both=0;local samples=0;local final;local hit=false;local firstContactSpeeds={0,0};local previousSpeeds={0,0}
     repeat
-        local t=guard(true);final=t[1]-t[2];samples=samples+1
-        local active=true
+        local t,touching=guard(true);final=t[1]-t[2];samples=samples+1
+        local active=true;local currentSpeeds={}
         for i,c in ipairs(cars)do
             local speed=e.GetEntitySpeed(c.handle)
             if not finite(speed) or speed<0 or speed>3.5 or e.IsEntityFrozen(c.handle)~=false then bad('Passing driver exceeded speed envelope or is frozen')end
-            peak[i]=math.max(peak[i],speed);if speed<0.2 then active=false end
+            peak[i]=math.max(peak[i],speed);currentSpeeds[i]=speed;if speed<0.2 then active=false end
         end
         travel[1]=math.max(travel[1],t[1]-initial[1]);travel[2]=math.max(travel[2],initial[2]-t[2])
+        if contact then
+            if touching then
+                -- Exact native pair contact, not overlap/position or generic damage.
+                -- Require both actors already moving for several independent samples
+                -- and genuine own movement BEFORE contact; reject stationary target.
+                if both<5 or travel[1]<1 or travel[2]<1 or previousSpeeds[1]<.2 or previousSpeeds[2]<.2 then bad('Exact dual-car contact lacks prior simultaneous driven motion')end
+                hit=true;firstContactSpeeds=currentSpeeds;break
+            end
+            if final>=0 then bad('Cars crossed without exact physical pair contact')end
+        end
         if active then both=both+1 end
-        if final>=1.5 and travel[1]>=5 and travel[2]>=5 and both>=5 then break end
+        previousSpeeds=currentSpeeds
+        if not contact and final>=1.5 and travel[1]>=5 and travel[2]>=5 and both>=5 then break end
         e.Wait(50)
     until elapsed(e,at)>=10000
-    if final<1.5 or travel[1]<5 or travel[2]<5 or both<5 then bad('No measured two-driver relative-order passing with actual simultaneous motion')end
+    if contact then
+        if not hit then bad('No exact contact after simultaneous dual-driver motion; NPC avoidance may have prevented contact')end
+    elseif final<1.5 or travel[1]<5 or travel[2]<5 or both<5 then bad('No measured two-driver relative-order passing with actual simultaneous motion')end
     guard(true);if not stopOwned(1) or not stopOwned(2)then bad('Passing actor changed before stop')end
-    local result={};metric(result,'Relative order before',initial[1]-initial[2],'m');metric(result,'Relative order after',final,'m')
+    local result={}
+    if contact then
+        metric(result,'Exact dual-car contact','observed');metric(result,'A / B contact speeds',('%.2f / %.2f'):format(firstContactSpeeds[1],firstContactSpeeds[2]),'m/s')
+    else metric(result,'Relative order before',initial[1]-initial[2],'m');metric(result,'Relative order after',final,'m')end
     metric(result,'Both drivers moving samples',both);metric(result,'Driver A path',travel[1],'m');metric(result,'Driver B path',travel[2],'m')
     metric(result,'Driver A peak',peak[1],'m/s');metric(result,'Driver B peak',peak[2],'m/s')
     for _,m in ipairs(metrics)do result[#result+1]=m end

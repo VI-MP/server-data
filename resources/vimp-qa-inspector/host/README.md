@@ -2,6 +2,20 @@
 
 Standalone companion for `vimp-qa` and QA Inspector, not a new multiplayer service. **Do not install these tools on public Staging, Stable, or Freeroam.** No server address is accepted from a test request. The host runner only targets a new local server it launched itself; simulator tests run offline inside the explicitly selected trusted source checkout.
 
+## Before a full run (read-only doctor)
+
+```sh
+python qa_doctor.py --repo /path/to/VI-MP --server-bin /path/to/vimp-server --bot-bin /path/to/vimp-bot
+```
+
+This reports which recipe kinds have their basic prerequisites present, which
+inputs are missing, and which need an explicitly supplied private candidate
+root. It does **not** start a game/server/bot or certify binaries, browser,
+toolchain, model compatibility, or visual results. A missing prerequisite is
+not a test failure. The report omits local paths; the actual runner still
+performs the stricter per-recipe checks. An ordinary contributor does not need
+to install private candidates: skip those cases and report their blocked state.
+
 ## Coverage
 
 The included immutable-by-convention JSON catalog defines **170 concrete headless recipes** from the local reference snapshot of VI:MP `8ad6933f62c604020bf4eb75e937ad7e924cb946`: 93 official cases (all 30 declared bot stimuli included), 20 NET-X cases, and 48 EXT.SRV / EXT.DIST cases plus 9 extended gameplay/interaction/visual cases. Primary lane recipes: 39; primary simulator recipes: 108; real server resource fixtures: 5; bot scenario routes: 18. Some socket recipes also have optional exact simulator subtests. These are real invocations of VI:MP's existing test tools, **not 170 completed gameplay tests**, and not all 421 cases are here. `R5/R6/R7` are intentionally routed to actual join/range/drop simulation tests instead of pretending a turn lane measures scope.
@@ -139,3 +153,22 @@ visual revision continuity. All four are partial whole-case routes.
 `EXT.DIST.M01` requires the **exact reviewed Stable 0.3.9 Windows server and bot binary SHA-256** values in `qa_master_fixture.py`. Unknown binaries are blocked before starting: an old server might ignore a custom masterlist URL. This fixture only binds to 127.0.0.1, uses a generated receiver key and private recipient, and checks off/zero-to-two-bot heartbeat metadata, query and expiry after process stop. No production masterlist contacts; the receiver expiry is a fixture, not deployed service proof.
 
 `EXT.DIST.L01/L02/L03` and `EXT.SRV.O02` require the operator to provide the private first-party Launch v2 QA candidate directory via `--candidate-root PATH` (for CLI or bridge). These source files are not included in this resource. The runner copies only exact hash-pinned files into fresh evidence directories; no game paths, arbitrary script arguments or downloads. Candidate tests require Python 3, and where applicable Node v24+. Exact candidate filesystem/inert subprocess/loopback SQLite receiver assertions are exercised, not a released launcher. L03 does not certify real server admission; O02 does not certify the missing actual uploader UI or uncertain-delivery deduplication. Whole cases remain INCONCLUSIVE and visual NOT_RUN; missing or changed candidate files are BLOCKED.
+
+## Real player spectate scope
+
+QA.EXT.SPECTATE.SCOPE requires explicit --scope-repo (exact clean Stable 0.3.9 proto checkout), --scope-server-sha256 and --server-bin. The fixed recipe builds a normal-protocol probe offline, launches only an owned IPv4-loopback disposable server with ordinary Inspector permissions, verifies nine phases of receiver membership, and cleans up owned processes. No caller-provided input from NUI determines execution. Voice and visual remain NOT_RUN. See tests/qa-inspector/scope_lab/README.md.
+
+### Loadscreen resource smoke test
+
+Run `python qa_host_runner.py run QA.CLIENT.NUI.LOADSCREEN --out evidence/loadscreen-new`.
+The operator must have the sibling `vimp-loadscreen` resource, an installed Lua
+5.4 interpreter/library and Node with Playwright Chromium already installed.
+No downloads occur. The Lua lane executes the real script with a deterministic
+scheduler and native doubles (auto/manual/timeout/incompatible/closed core).
+The browser lane executes the real page messages, DOM and CSS fade in standalone
+Chromium with network requests blocked. Optionally set operator-owned absolute
+paths `VIMP_QA_NODE_MODULE_DIR` (directory containing installed Playwright)
+and `VIMP_QA_CHROME_BIN` (trusted Chromium executable) before starting runner
+or bridge. These never come from NUI or request files.
+Missing tools are explicitly inconclusive; these lanes do not prove actual
+in-game NUI focus, key suppression or native shutdown.

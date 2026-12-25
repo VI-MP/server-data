@@ -420,3 +420,69 @@ local afterOff=0;for _,v in ipairs(camCalls)do if v=='unrender' then afterOff=af
 check(done and done.removed and not done.gameplay and off==afterOff,'foreign renderer never toggled off')
 otherCamera=false;scripted=false;cb('qaClose',body({}))
 print(('bound spectate Inspector bridge: %d PASS'):format(count-spectateBefore))
+
+-- Native/storage module independently tested; here exercise actual inspector callbacks
+-- and the ordering of fixture terminal readback -> optional evidence -> next case.
+local snapCtx,snapResult,snapStarts
+snapStarts=0
+QASnapshot={cancel=function()snapCtx=nil end,start=function(ctx)snapStarts=snapStarts+1;snapCtx=ctx end,
+    poll=function()return snapResult end,ack=function()return true end}
+local function runSnapshot(consent)
+    hostOpen('local-visual',true,{'F1'})
+    check(cb('qaSelect',body({id='F5'})).ok,'select local finite fixture')
+    check(cb('qaSuiteStart',body({scope='combined_remaining',snapshotConsent=consent})).ok,'start combined with snapshot policy')
+    tick();selectFixture()
+    clock=clock+250;tick();duckFlag=true;clock=clock+500;tick()
+    clock=clock+1500;tick();duckFlag=false;clock=clock+500;tick();tick()
+end
+runSnapshot(false)
+check(snapStarts==0 and state().suite.done>=1,'no opt-in no snapshot')
+cb('qaClose',body({}))
+runSnapshot(true)
+check(snapStarts==1 and snapCtx and snapCtx.current()==true and state().suite.done==0,'terminal fixture held for one screenshot')
+snapResult={status='BLOCKED',reason='local storage unavailable',visual='NOT_CERTIFIED'};tick()
+check(state().suite.done==1 and state().suite.localCounts.INCONCLUSIVE==1,'blocked screenshot cannot overwrite local terminal verdict')
+check(cb('qaReady',{}).ok,'snapshot checkpoint read')
+local qSnap=messages[#messages].results[1]
+check(qSnap.lanes.local_fixture.snapshot.status=='BLOCKED' and qSnap.status=='INCONCLUSIVE','separate screenshot evidence status')
+cb('qaClose',body({}))
+check(snapCtx==nil,'close cancels evidence scope')
+print('snapshot client ordering and consent PASS')
+-- Private no-prefill receiver timing from the server's exact bind-model receipt.
+do
+ local before=count;local perf='QA.PERF.VIEWER';local key=0x09F52475B7518AE5
+ local oldModel,oldVisible,oldScreen,oldAlpha=GetEntityModel,IsEntityVisible,IsEntityOnScreen,GetEntityAlpha
+ local resident,seen,actual=false,false,key
+ function GetEntityModel(h)if h==6 then return actual end;return oldModel(h)end
+ function IsEntityVisible(h)if h==6 then return seen end;return oldVisible(h)end
+ function IsEntityOnScreen(h)if h==6 then return seen end;return oldScreen(h)end
+ function GetEntityAlpha(h)if h==6 then return seen and 255 or 0 end;return oldAlpha(h)end
+ function HasModelLoaded(k)assert(k==key,'exact model key');return resident end
+ local function begin(mode,model)
+  entity[6]=nil;resident=false;seen=false;actual=key
+  C.qa_inspect();E['vimp-qa-inspector:permission'](true,900000,mode);tick()
+  check(cb('qaSelect',body({id=perf})).ok,'viewer case selected');selectFixture()
+  local s=state();E['vimp-qa-inspector:caseActor'](s.caseId,s.rev,9,model);tick()
+ end
+ local model=('0x%016X'):format(key)
+ local req,rel=modelRequests,modelReleases
+ begin('remote-visual',model);check(state().status=='RUNNING' and not camera,'initially absent receiver timed, no camera')
+ for _=1,10 do tick() end
+ resident=true;tick();entity[6]={x=13,y=20,z=30};tick();check(state().status=='RUNNING' and camera~=nil,'resolved actual actor before visible')
+ seen=true;for _=1,9 do tick() end
+ local s=state();check(s.status=='INCONCLUSIVE' and s.targetMode=='bound','sustained flags partial only')
+ local m={};for _,v in ipairs(s.metrics)do m[v.label]=v.value end
+ check(m['Initially resident at bind']=='false' and m['Bind to model resident']>0,'actual initial cold state and timing')
+ check(m['Bind to actor resolved']>=m['Bind to model resident'] and m['Bind to visibility flags']>=m['Bind to actor resolved'],'separate ordered time metrics')
+ check(m['Consecutive flag samples']>=3 and m['Profile']=='no prefill requested','no false prefill claim')
+ check(modelRequests==req and modelReleases==rel,'read-only model residency')
+ E['vimp-qa-inspector:caseActor'](s.caseId,s.rev,9,model);check(state().status=='INCONCLUSIVE','duplicate bind ignored after report')
+ cb('qaClose',body({}))
+ begin('local-visual',nil);check(state().status=='BLOCKED','no expected exact model blocks');cb('qaClose',body({}))
+ begin('remote-visual',model);actual=key+1;resident=true;entity[6]={x=13,y=20,z=30};tick();check(state().status=='BLOCKED' and not camera,'wrong exact actor model rejected');cb('qaClose',body({}))
+ begin('remote-visual',model);E['vimp-qa-inspector:actorGone'](perf,9);check(state().status=='ABORTED' and not camera,'pending actor revoke');cb('qaClose',body({}))
+ begin('remote-visual',model);clock=clock+8100;tick();check(state().status=='BLOCKED' and not camera,'bounded timeout');cb('qaClose',body({}))
+ begin('remote-visual',model);check(cb('qaPreview',body({})).ok,'cancel timing via local preview');resident=true;entity[6]={x=13,y=20,z=30};tick();check(state().targetMode=='preview' and state().status=='NOT_RUN','cancellation leaves preview intact');cb('qaClose',body({}))
+ begin('public-observer',model);check(state().status~='RUNNING' and #state().metrics==0,'public timing refused');cb('qaClose',body({}))
+ print(('viewer receiver timing: %d PASS (native boundary mocked)'):format(count-before))
+end

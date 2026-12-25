@@ -26,7 +26,7 @@ function QASuite.next(s,t)
 end
 function QASuite.selected(s,id,rev,t)
     if not s.running or s.phase~='SELECT' or id~=s.ids[s.index] then return false end
-    s.rev=rev;s.caseStarted=t;s.observedAt=nil;s.localResult=nil;s.hostStarted=nil;s.phase='WAIT';return true
+    s.rev=rev;s.caseStarted=t;s.observedAt=nil;s.localResult=nil;s.snapshotPending=nil;s.hostStarted=nil;s.phase='WAIT';return true
 end
 local function finish(s,row)
     s.results[#s.results+1]=row
@@ -50,7 +50,15 @@ local function combinedFinish(s,t,host)
         reason=complete and 'Full pure-server verdict; remote visual synchronization not applicable.' or 'Separate local and headless evidence; remote visual synchronization NOT_RUN.',
         lanes={local_fixture=l,headless=host},visual='NOT_RUN',visualApplicable=not complete,metrics={},duration_ms=elapsed(t,s.caseStarted)})
 end
-function QASuite.record(s,t,id,rev,status,stage,message,metrics,scope)
+function QASuite.localReady(s,t,status,stage)
+    if not s.running or s.phase~='WAIT' or not terminal[status] then return false end
+    if status=='INCONCLUSIVE' and stage=='PLAYBACK' then
+        s.observedAt=s.observedAt or t
+        if elapsed(t,s.observedAt)<s.observation then return false end
+    end
+    return true
+end
+function QASuite.record(s,t,id,rev,status,stage,message,metrics,scope,snapshot)
     if not s.running or s.ids[s.index]~=id or s.rev~=rev or not terminal[status] then return false end
     if s.combined and s.phase=='WAIT_HOST' then
         if scope~='headless' and scope~='server' then return false end
@@ -60,12 +68,9 @@ function QASuite.record(s,t,id,rev,status,stage,message,metrics,scope)
     end
     if s.phase~='WAIT' then return false end
     if s.combined and scope~='local' and scope~='none' then return false end
-    if status=='INCONCLUSIVE' and stage=='PLAYBACK' then
-        s.observedAt=s.observedAt or t
-        if elapsed(t,s.observedAt)<s.observation then return false end
-    end
+    if not QASuite.localReady(s,t,status,stage) then return false end
     if s.combined then
-        s.localResult=lane(status,stage,message,metrics,elapsed(t,s.caseStarted))
+        s.localResult=lane(status,stage,message,metrics,elapsed(t,s.caseStarted));s.localResult.snapshot=snapshot
         if s.hostIds[id] then s.phase='HOST';return true end
         return combinedFinish(s,t,lane(s.hostEnabled and 'NOT_RUN' or 'BLOCKED','HOST_UNAVAILABLE',
             s.hostEnabled and 'No allowlisted host recipe for this case.' or 'Private host bridge unavailable.',{},0))
@@ -74,7 +79,7 @@ function QASuite.record(s,t,id,rev,status,stage,message,metrics,scope)
     if scope=='server' and (not s.headless or (id~='EXT.SRV.D04' and id~='EXT.SRV.D06') or (status~='PASS' and status~='FAIL')) then scope='headless' end
     if scope~='network' and scope~='server' and status=='PASS' then status='INCONCLUSIVE' end
     return finish(s,{id=id,status=status,stage=stage or '',reason=message or '',
-        metrics=metrics or {},scope=scope or 'local',visual=scope=='server' and 'NOT_RUN' or nil,visualApplicable=scope~='server',duration_ms=elapsed(t,s.caseStarted)})
+        metrics=metrics or {},snapshot=snapshot,scope=scope or 'local',visual=scope=='server' and 'NOT_RUN' or nil,visualApplicable=scope~='server',duration_ms=elapsed(t,s.caseStarted)})
 end
 function QASuite.hostStarted(s,id,rev,t)
     if not s.combined or not s.running or s.phase~='HOST' or id~=s.ids[s.index] or rev~=s.rev then return false end
@@ -91,16 +96,27 @@ function QASuite.stop(s,t,why)
     if not s.running then return end
     if s.combined then
         if s.phase~='SELECT' then
+            if s.snapshotPending and not s.localResult then
+                local r=s.snapshotPending
+                s.localResult=lane(r.status,r.stage,r.message,r.metrics,elapsed(t,s.caseStarted))
+                s.localResult.snapshot={status='ABORTED',reason=why,visual='NOT_CERTIFIED'}
+                s.snapshotPending=nil
+            end
             s.localResult=s.localResult or lane('ABORTED','ABORTED',why,{},elapsed(t,s.caseStarted))
             combinedFinish(s,t,lane('ABORTED','ABORTED',why,{},s.hostStarted and elapsed(t,s.hostStarted) or 0))
         end
-    elseif s.phase=='WAIT' then QASuite.record(s,t,s.ids[s.index],s.rev,'ABORTED','ABORTED',why,{},'none') end
+    elseif s.phase=='WAIT' then
+        if s.snapshotPending then
+            local r=s.snapshotPending;s.snapshotPending=nil
+            QASuite.record(s,t,s.ids[s.index],s.rev,r.status,r.stage,r.message,r.metrics,'local',{status='ABORTED',reason=why,visual='NOT_CERTIFIED'})
+        else QASuite.record(s,t,s.ids[s.index],s.rev,'ABORTED','ABORTED',why,{},'none') end
+    end
     s.running=false;s.phase='STOPPED';s.reason=why
 end
 function QASuite.resume(s,t,opts)
     if s.running or s.phase~='STOPPED' or not s.ids[s.index] then return false end
     s.running=true;s.phase='SELECT';s.started=t;s.limit=math.max(1000,math.min(14400000,opts.limit or 800000))
-    s.hostIds=opts.hostIds or {};s.hostEnabled=opts.hostEnabled==true;s.captureConsent=opts.captureConsent==true and not s.headless
+    s.hostIds=opts.hostIds or {};s.hostEnabled=opts.hostEnabled==true;s.captureConsent=opts.captureConsent==true and not s.headless;s.snapshotConsent=opts.snapshotConsent==true and not s.headless
     s.reason=nil;return true
 end
 function QASuite.summary(s)

@@ -20,6 +20,7 @@ local routes={
  ['QA.CLIENT.BLIP.ENTITY']={'entity-blip',PED},
  ['VIS.ANIM.RETARG']={'retarget-turn',PED},
  ['QA.CLIENT.COLLISION.DYNAMIC']={'dynamic-drop',PROP},
+ ['QA.CLIENT.COLLISION.SUPPORT']={'prop-support',PROP_SMALL},
  ['QA.PERF.PED.BATCH']={'batch',PED},
  ['QA.PERF.PROP.BATCH']={'batch',PROP},
  ['QA.CLIENT.MODEL64']={'model64',PED},
@@ -28,6 +29,7 @@ local routes={
  ['QA.EXT.TRAINER.SCENE.ROUNDTRIP']={'scene-roundtrip',PROP},
  ['QA.EXT.TRAINER.SCENE.INVALID']={'scene-invalid',PROP},
  ['QA.EXT.TRAINER.SCENE.REPLAY']={'scene-replay',PROP},
+ ['QA.EXT.TRAINER.STREAM.RECREATE']={'stream-recreate',PROP},
  ['QA.EXT.VISE.PROP.SET']={'scene-set',PROP},
  ['QA.EXTRA.PROP.COMPOUND']={'prop-compound',PROP_SMALL},
  ['QA.EXT.ATTACH.REPARENT']={'prop-reparent',PROP_SMALL},
@@ -1056,6 +1058,99 @@ local function runPropContact(s,spec)
  if active==s then active=nil end
 end
 
+-- Separate the visible/collision-disabled support probe from real physical
+-- support. Never alter the floor or player. Two fresh tiny own local props,
+-- one frozen above terrain, one released by gravity. Require the pair's
+-- actual contact AND settled payload above terrain, not collider flags alone.
+local function runPropSupport(s,spec)
+ local required={'GetCurrentServerEndpoint','GetGameTimer','Wait','GetGamePool','PlayerPedId','IsPedInAnyVehicle','GetEntityCoords','GetGroundZFor_3dCoord','GetModelKey','IsModelValid','IsModelAPed','IsModelAnObject','GetModelDimensions','HasModelLoaded','RequestModel','SetModelAsNoLongerNeeded',
+ 'DoesEntityExist','GetEntityModel','NetworkGetEntityIsNetworked','NetworkGetNetworkIdFromEntity','IsEntityAnObject','CreateObject','DeleteObject','FreezeEntityPosition','IsEntityFrozen','SetEntityCollision','GetEntityCollisionDisabled','HasCollisionLoadedAroundEntity','SetEntityCoordsNoOffset','GetEntitySpeed','GetEntityRotation','IsEntityAttached','IsEntityTouchingEntity','IsEntityVisible','GetEntityAlpha','IsEntityOnScreen','vector3'}
+ local ok,why=check(required);if not ok then fail(s,why);return end
+ if s.ctx.mode~='local-visual' or s.ctx.allowPropContact~=true then fail(s,'Support physics requires explicit private long-suite grant');return end
+ local p,why=origin();if not p or not sceneScope(s,p) then fail(s,why or 'Private support scene required');return end
+ local k=resolve(s,spec);local b=k and smallBounds(k)
+ if not b or b.top-b.bottom<.25 then fail(s,'Verified small fixture with support thickness unavailable');return end
+ local point=flatPoint(p,p.x+4,p.y)
+ if not point then fail(s,'Flat loaded ground unavailable');return end
+ local supportZ=point.z-b.bottom+.12
+ local supportTop=supportZ+b.top
+ local payloadZ=supportTop-b.bottom+.35
+ local function clearScene()
+  if not sceneScope(s,p) then return false end
+  for _,v in ipairs({{'CPed',3.0},{'CVehicle',4.0},{'CObject',2.25}})do
+   local pool=GetGamePool(v[1]);if type(pool)~='table' or #pool>512 then return false end
+   for _,h in ipairs(pool)do
+    if math.type(h)~='integer' or h<=0 then return false end
+    if DoesEntityExist(h)==true then
+     local ours=false;for _,e in ipairs(s.entities)do if e.handle==h and own(e) then ours=true;break end end
+     if not ours then
+      local at=GetEntityCoords(h,false)
+      if not at or not finite(at.x) or not finite(at.y) or not finite(at.z) or nearVec(point,at,v[2]) then return false end
+     end
+    end
+   end
+  end
+  return true
+ end
+ local function block(why)if current(s) then fail(s,why) elseif active==s then cleanup(s);active=nil end end
+ if not clearScene() then block('Clear private support scene required');return end
+ local function allocate(dynamic,z)
+  local loaded,why=load(s,k,'scene');if not loaded then return nil,why end
+  if not clearScene() then return nil,'Scene changed during model loading' end
+  local e,why=createAt(s,{kind='prop',model=spec.model,dynamic=dynamic,requireFresh=true},k,p,{x=4,y=0})
+  if not e then return nil,why end
+  if not own(e) or NetworkGetNetworkIdFromEntity(e.handle)~=0 then return nil,'Own local support identity unverified' end
+  SetEntityCoordsNoOffset(e.handle,vector3(point.x,point.y,z),false,false,false,-1.0)
+  if not releaseClaim(s) then return nil,'Model claim release unverified' end
+  return e
+ end
+ report(s,'PREPARING','RUNNING','Preparing the frozen collision-disabled support visual control')
+ local a,why=allocate(false,supportZ);if not a then block(why);return end
+ local function pos(e,z,tol)
+  local at=GetEntityCoords(e.handle,false);return at and finite(at.x) and finite(at.y) and finite(at.z) and math.abs(at.x-point.x)<.18 and math.abs(at.y-point.y)<.18 and math.abs(at.z-z)<tol
+ end
+ local function valid(e,coll,frozen)
+  return own(e) and NetworkGetNetworkIdFromEntity(e.handle)==0 and GetEntityCollisionDisabled(e.handle)==not coll and IsEntityFrozen(e.handle)==frozen and IsEntityAttached(e.handle)==false and HasCollisionLoadedAroundEntity(e.handle)==true
+ end
+ if not clearScene() or not valid(a,false,true) or not pos(a,supportZ,.12) then block('Frozen visual control unverified');return end
+ if type(s.ctx.track)=='function' then local good,v=pcall(s.ctx.track,a.handle,'prop');if good and v==true then s.tracked=a end end
+ if not visible(s,a) or not clearScene() or not valid(a,false,true) then block('Visible collision-disabled support control not observed');return end
+ local d,why=allocate(true,payloadZ);if not d then block(why);return end
+ if d.handle==a.handle or not clearScene() or not valid(a,false,true) or not valid(d,false,true) or not pos(d,payloadZ,.12) then block('Two distinct frozen controls not verified');return end
+ local aRot,dRot=GetEntityRotation(a.handle,2),GetEntityRotation(d.handle,2)
+ local function rotOK(r)return r and finite(r.x) and finite(r.y) and finite(r.z) and math.abs(r.x)<.1 and math.abs(r.y)<.1 end
+ -- Bounding-box top estimates are only interpretable for upright fixtures.
+ if not rotOK(aRot) or not rotOK(dRot) then block('Upright support/payload geometry unverified');return end
+ if IsEntityTouchingEntity(a.handle,d.handle)~=false then block('Separated no-collision baseline unverified');return end
+ for _,e in ipairs({a,d})do
+  if not clearScene() or not own(e) then block('Support scene changed before enabling collision');return end
+  e.contactActive=true;SetEntityCollision(e.handle,true,true,false)
+ end
+ if not clearScene() or not valid(a,true,true) or not valid(d,true,true) or IsEntityTouchingEntity(a.handle,d.handle)~=false then block('Enabled collision baseline not separated');return end
+ report(s,'PLAYBACK','RUNNING','Releasing payload under gravity; observing actual pair contact and support above terrain')
+ FreezeEntityPosition(d.handle,false)
+ local peak,fall,stable,touched=0,0,0,false
+ for _=1,70 do
+  if not clearScene() or not valid(a,true,true) or not valid(d,true,false) or not pos(a,supportZ,.08) then block('Support scene, identity or collision changed');return end
+  local at=GetEntityCoords(d.handle,false);local speed=GetEntitySpeed(d.handle);local touch=IsEntityTouchingEntity(a.handle,d.handle)
+  local r=GetEntityRotation(d.handle,2)
+  if not at or not finite(at.x) or not finite(at.y) or not finite(at.z) or math.abs(at.x-point.x)>.30 or math.abs(at.y-point.y)>.30 or math.abs(at.z-point.z)>2.0 or not finite(speed) or speed<0 or speed>4 or type(touch)~='boolean' or not rotOK(r) then block('Payload left safe bounds or physical readback unavailable');return end
+  peak=math.max(peak,speed);fall=math.max(fall,payloadZ-at.z);touched=touched or touch
+  local payloadBottom=at.z+b.bottom
+  -- Real touch must be currently observed, height must be above original
+  -- terrain, and landing must match support top without tunneling.
+  if touch and fall>.15 and peak>.1 and speed<.10 and payloadBottom>point.z+.20 and math.abs(payloadBottom-supportTop)<.15 then stable=stable+1 else stable=0 end
+  if stable>=6 then break end
+  Wait(50)
+ end
+ if not current(s) then return end
+ if stable<6 or not touched then block('Actual pair contact and six stable above-terrain support samples not both confirmed; fixture surface may not support load');return end
+ addmetrics(s,'Visible non-solid control','observed');addmetrics(s,'Actual pair contact','observed');addmetrics(s,'Settled support samples',stable);addmetrics(s,'Above-terrain support',supportTop-point.z,'m');addmetrics(s,'Payload descent',fall,'m')
+ if cleanup(s) then addmetrics(s,'Owned cleanup','verified');report(s,'LOCAL_DONE','INCONCLUSIVE','Visible collision-disabled frozen control, collision-enabled gravity release, actual pair touch and above-terrain settled support observed. Own fixtures removed; not remote or rendered pixel certification.')
+ else report(s,'BLOCKED','BLOCKED','Own physical support cleanup incomplete') end
+ if active==s then active=nil end
+end
+
 -- The exact style/modifier and six-argument entity blip call are used in the
 -- project's own testdata/example/resources/playerblips/client.lua and
 -- client/blips.h. Unlike coordinate blips, never update its coords manually.
@@ -1207,11 +1302,92 @@ local function runRetarget(s)
  report(s,'LOCAL_DONE','INCONCLUSIVE','Same finite native two-turn/rest action completed on two exact distinct appearance models, with independent heading/rest readbacks and cleanup. No joint/garment/pixel fidelity or remote animation claim.')
  if active==s then active=nil end
 end
+-- Local generation recreation with unchanged then changed presentation state.
+-- Every native write is gated by logical generation + metadata revision, not
+-- numeric handles. This is not actual remote streaming or state bag reentry.
+local function runStreamRecreate(s,spec)
+ local ok,why=check({'GetGameTimer','Wait','GetCurrentServerEndpoint','GetGamePool','PlayerPedId','IsPedInAnyVehicle','GetEntityCoords',
+  'GetGroundZFor_3dCoord','GetModelDimensions','GetModelKey','IsModelValid','IsModelAnObject','HasModelLoaded','RequestModel','SetModelAsNoLongerNeeded',
+  'DoesEntityExist','GetEntityModel','IsEntityAnObject','NetworkGetEntityIsNetworked','NetworkGetNetworkIdFromEntity','CreateObject','DeleteObject',
+  'FreezeEntityPosition','SetEntityCollision','GetEntityCollisionDisabled','SetEntityAlpha','GetEntityAlpha'})
+ if not ok then fail(s,why);return end
+ local p,problem=origin();if not p then fail(s,problem);return end
+ if s.ctx.mode~='local-visual' or not sceneScope(s,p) then fail(s,'Generation fixture requires private local loopback.');return end
+ local k,reason=resolve(s,spec)
+ if not k or not smallBounds(k) then
+  local alternative,err=discoverProp(s,k,true,.8)
+  if not alternative then fail(s,'Small verified model unavailable. '..tostring(err or reason));return end
+  spec=alternative;k=spec.key
+ end
+ if not smallBounds(k) then fail(s,'Fixture bounds unavailable or oversized');return end
+ spec={kind='prop',model=spec.model,key=k,requireFresh=true}
+ local meta={version=1,value=102}
+ local generation=nil
+ local function scoped(g)
+  return generation==g and sceneScope(s,p) and own(g.entity) and GetEntityCollisionDisabled(g.entity.handle)==true and NetworkGetNetworkIdFromEntity(g.entity.handle)==0
+ end
+ local function apply(g,rev)
+  if not g or generation~=g or rev~=meta.version or not scoped(g) then return false end
+  SetEntityAlpha(g.entity.handle,meta.value,false)
+  return true
+ end
+ local function read(g)
+  if not scoped(g) then return nil end
+  local a=GetEntityAlpha(g.entity.handle)
+  if type(a)=='number' and a%1==0 and a>=0 and a<=255 then return a end
+ end
+ local function waitAlpha(g,expected,baseline)
+  local t=GetGameTimer()
+  repeat
+   if not scoped(g) then return nil end
+   local a=read(g)
+   if a and a>0 and a<255 and ((expected and a==expected) or (not expected and a~=baseline)) then return a end
+   Wait(50)
+  until elapsed(GetGameTimer(),t)>=1200
+ end
+ local function createGeneration(n)
+  if not sceneScope(s,p) then return nil,'Generation scope changed' end
+  local loaded,err=load(s,k,'scene');if not loaded then return nil,err end
+  local entity,info=createAt(s,spec,k,p,{x=3,y=0})
+  if not entity then return nil,info end
+  if not releaseClaim(s) then return nil,'Own model request release failed' end
+  local g={number=n,entity=entity};generation=g
+  if not scoped(g) or read(g)~=255 then return nil,'New generation not initially opaque/local/collision-disabled' end
+  return g
+ end
+ local function remove(g)
+  if not scoped(g) then return false end
+  generation=nil;untrack(s,g.entity)
+  if not release(g.entity) then return false end
+  s.entities={};return true
+ end
+ report(s,'PREPARING','RUNNING','Preparing local metadata generation test; no remote scope change.')
+ local a,err=createGeneration(1);if not a then fail(s,err);return end
+ if not apply(a,1) then fail(s,'Generation A metadata request rejected');return end
+ local alphaA=waitAlpha(a,nil,255);if not alphaA or not remove(a) then fail(s,'Generation A alpha or deletion unverified');return end
+ local b,why=createGeneration(2);if not b then fail(s,why);return end
+ if not apply(b,1) or waitAlpha(b,alphaA)~=alphaA then fail(s,'Unchanged metadata was not reconstructed on B');return end
+ if apply(a,1) or read(b)~=alphaA then fail(s,'Stale generation callback accepted');return end
+ meta={version=2,value=204}
+ if apply(b,1) or read(b)~=alphaA or not apply(b,2) then fail(s,'Stale metadata revision callback accepted or current callback refused');return end
+ local alphaB=waitAlpha(b,nil,alphaA)
+ if not alphaB or not remove(b) then fail(s,'Changed metadata or B deletion unverified');return end
+ local c,msg=createGeneration(3);if not c then fail(s,msg);return end
+ if not apply(c,2) or waitAlpha(c,alphaB)~=alphaB then fail(s,'Latest metadata was not reconstructed on C');return end
+ if apply(a,2) or apply(b,2) or apply(c,1) or read(c)~=alphaB then fail(s,'Stale generation/revision unexpectedly mutated C');return end
+ if not remove(c) then fail(s,'Generation C deletion not verified');return end
+ addmetrics(s,'Owned recreated generations',3);addmetrics(s,'Unchanged alpha A/B',alphaA);addmetrics(s,'Current alpha B/C',alphaB)
+ addmetrics(s,'Stale callbacks refused',5);addmetrics(s,'Own deleted generations',3)
+ report(s,'LOCAL_DONE','INCONCLUSIVE','Three actual owned local generations reconstructed same then updated alpha metadata, independent readbacks and stale generation/revision negative callbacks. No remote scope, network state bag or pixel certification.')
+ if active==s then active=nil end
+end
 local function run(s)
  local mode,spec=s.route[1],s.route[2]
  if mode=='retarget-turn' then runRetarget(s);return end
+ if mode=='stream-recreate' then runStreamRecreate(s,spec);return end
  if mode=='npc-group' then runNPCGroup(s);return end
  if mode=='prop-contact' then runPropContact(s,spec);return end
+ if mode=='prop-support' then runPropSupport(s,spec);return end
  if mode:match('^prop%-') then runPropMechanics(s,mode,spec);return end
  if mode:match('^scene%-') then
    local ok,why=check({'GetGameTimer','Wait','IsModelValid','IsModelAnObject','HasModelLoaded','RequestModel','SetModelAsNoLongerNeeded'})

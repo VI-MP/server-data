@@ -11,6 +11,12 @@ local function fixture(overrides)
     e.Wait=function(ms)
         f.now=f.now+ms
         for _,obj in pairs(f.entities)do if obj.passDirection and not obj.frozen then obj.at.x=obj.at.x+obj.passDirection*2*ms/1000;obj.speed=2 end end
+        if f.case=='X1' and f.created[1] and f.created[2] then
+            local a,b=f.entities[f.created[1]],f.entities[f.created[2]]
+            if a and b and a.passDirection and b.passDirection and not a.frozen and not b.frozen and b.at.x-a.at.x<=4 then
+                f.contact={car=f.created[1],target=f.created[2]};a.speed=0;b.speed=0;a.passDirection=nil;b.passDirection=nil
+            end
+        end
         if f.pushPending then local q=f.entities[f.pushPending];q.at.x=q.at.x+0.4;q.speed=0.3;f.pushPending=nil end
         for _,obj in pairs(f.entities)do if obj.ambient and obj.kind=='vehicle' and obj.speed and obj.speed>0 then obj.at.x=obj.at.x+obj.speed*ms/1000 end;if obj.ambient and obj.light and f.now>700 then obj.light=false;obj.speed=2 end;if obj.drivePending then obj.speed=0;obj.drivePending=nil end;if obj.tuningPending then obj.tuningItem=obj.tuningPending;obj.tuningPending=nil end end
         if f.waitHook then f.waitHook(ms)end
@@ -82,7 +88,7 @@ local function fixture(overrides)
     e.TaskVehicleDriveToCoord=function(ph,vh,dest,sp,a,b,style,stop,rest)
         assert(ph~=1 and E(vh).driver==ph and sp==2.0 and a==0 and b==0 and style==786603 and stop==4.0 and rest==-1.0)
         assert(not E(vh).frozen,'a frozen car must never count as a driving stimulus')
-        if f.case=='V6' then E(vh).passDirection=dest.x>E(vh).at.x and 1 or -1;E(vh).speed=2;record('drive-passing')
+        if f.case=='V6' or f.case=='X1' then E(vh).passDirection=dest.x>E(vh).at.x and 1 or -1;E(vh).speed=2;record('drive-passing')
         elseif f.case=='V14' or f.case=='X2' or f.case=='X7' or f.case=='QA.EXTRA.VEHICLE.VELOCITY-COLLISION' then
             local target=f.created[2];local q=E(target);assert(not q.frozen,'target must remain unfrozen during collision')
             E(vh).at={x=q.at.x-2,y=q.at.y,z=q.at.z};E(vh).speed=1.5;f.contact={car=vh,target=target};f.pushPending=target;record('drive-contact')
@@ -205,7 +211,7 @@ end
 
 for id,meta in pairs(QAVehicleAdapters.byId)do
     check(meta.coverage=='PARTIAL',id..' never falsely marked full')
-    local t=fixture().start(id).tick(id=='V6' and 180 or 35)
+    local t=fixture().start(id).tick((id=='V6' or id=='X1') and 180 or 35)
     local last=t.reports[#t.reports]
     if not(last and last.status=='INCONCLUSIVE')then print(id,t.result,t.why,last and last.msg)end
     check(last and last.status=='INCONCLUSIVE' and (last.stage=='PLAYBACK' or (meta.adapter=='traffic' and last.stage=='READBACK')),id..' real preparation entry point')
@@ -417,4 +423,22 @@ local deniedPass=fixture();deniedPass.ctx.config.allowDriving=false;deniedPass.s
 local falseOpposite=fixture(function(f,e)e.GetEntityForwardVector=function()return{x=1,y=0,z=0}end end).start('V6').tick(20)
 check(falseOpposite.result==false and falseOpposite.why:find('opposite lane') and not table.concat(falseOpposite.logs,','):find('drive-passing'),'V6 second vehicle orientation preflight')
 print('wave3 C passing tests: '..(count-beforeC)..' additional assertions')
+local beforeDual=count
+local dual=fixture().start('X1').tick(120);local dv=values(dual)
+check(dv['Exact dual-car contact']=='observed' and dv['Both drivers moving samples']>=5,'X1 exact physical pair only after simultaneous motion')
+check(dv['Driver A path']>=1 and dv['Driver B path']>=1,'X1 measured prior movement both exact drivers')
+check(dv['A / B contact speeds']=='0.00 / 0.00','X1 samples actual stopped contact speeds, not commanded speed')
+dual.stop();check(#dual.deleted==4,'X1 own cars and drivers cleanup')
+local noDualContact=fixture(function(f,e)e.IsEntityTouchingEntity=function()return false end end).start('X1').tick(230)
+check(noDualContact.result==false and noDualContact.why:find('No exact contact'),'proximity and both movements do not prove contact')
+local oneStationary=fixture(function(f,e)local original=e.TaskVehicleDriveToCoord;e.TaskVehicleDriveToCoord=function(ph,vh,...)if vh==f.created[2]then return end;original(ph,vh,...)end
+ e.IsEntityTouchingEntity=function()return f.now>=1500 end end).start('X1').tick(200)
+check(oneStationary.result==false and oneStationary.why:find('prior simultaneous driven motion'),'X1 stationary target not accepted')
+local preContact=fixture(function(f,e)e.IsEntityTouchingEntity=function()return true end end).start('X1').tick(20)
+check(preContact.result==false and preContact.why:find('already touching'),'X1 preexisting contact refused')
+local foreignDuring=fixture(function(f,e)f.waitHook=function()local h=f.created[2];if h and f.entities[h] and f.entities[h].passDirection then f.entities[h].net=true end end end).start('X1').tick(20)
+check(foreignDuring.result==false and foreignDuring.entities[foreignDuring.created[2]] and not foreignDuring.entities[foreignDuring.created[2]].frozen,'X1 shared second actor preserved')
+local deniedDual=fixture();deniedDual.ctx.config.allowDriving=false;deniedDual.start('X1').tick()
+check(deniedDual.result==false and #deniedDual.created==0,'X1 explicit long lab grant mandatory')
+print('wave4 X1 dual driver tests: '..(count-beforeDual)..' assertions')
 print('vehicle_spec: '..count..' checks passed')

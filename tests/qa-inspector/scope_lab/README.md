@@ -19,9 +19,8 @@ with the required local dependencies. Build is offline.
 
     python tests/qa-inspector/scope_lab/run_scope_lab.py --server-bin /path/vimp-server --server-sha256 EXACT_SHA256 --proto-dir /path/own-stable/proto --workdir /new/empty/lab-directory
 
-The work directory must not exist before the run. The source directory must
-be the own vimp-proto 0.3.9 crate; operator supplies the exact release tag
-checkout. The server binary digest is checked against the supplied value.
+The work directory must not exist before the run. The source directory must be the proto crate under the exact clean own
+Stable release git checkout; the host runner verifies HEAD and proto status. The server binary digest is checked against the supplied value.
 The output summary, build/server/probe logs and temporary resource are saved
 there. Exit 0 means the headless scope invariant passed, not visual or voice
 certification. Nonzero means blocked/failure.
@@ -65,18 +64,23 @@ Stable server SHA-256:
 Test probe SHA-256 (Windows):
 11afa1ceb22695712805a0a5acfffdbbe85de7c00acf3493c10d5fddfb7dd432
 
-The portable argument/build wrapper was statically checked; the actual run
-used an equivalent fixed-path isolated supervisor. No new live run of the
-portable wrapper is claimed.
+The host-integrated version now uses the same fixed Rust and server fixture
+sources under resources/vimp-qa-inspector/host/scope_lab. Its supervisor is
+covered by Python tests; the earlier actual run used an equivalent isolated
+supervisor, not the newly integrated bridge path.
 
-## Inspector integration boundary
+## Inspector integration
 
-This standalone recipe has not been registered in the Inspector host bridge
-and does not by itself add an automatic run button. Do not label it complete
-or mark the catalog's headless mode executable until host dispatch uses a
-specific recipe with bounded private-run context, configured own matching
-proto checkout and explicit stable server digest. Use a unique run directory,
-propagate host cancellation to its owned child process group, retain output
-summary and expose only headless PASS/FAIL/BLOCKED separately from visual and
-voice NOT_RUN. The overall case remains INCONCLUSIVE even when this scope
-witness passes. Do not map this to I5 camera or a generic timer.
+Start the operator-owned host bridge on a private QA lab with the normal
+explicit host configuration and additional opt-in arguments:
+
+    python qa_host_bridge.py --results /private/evidence --server-bin /path/stable-server --scope-repo /path/own-stable-checkout --scope-server-sha256 EXACT_SHA256
+
+The exact checkout must be Stable commit shown above and clean under proto.
+The server digest is independently checked before spawning anything. No NUI
+or network argument can change binary, checkout, port, roster, coordinates,
+commands, timeout, or process ownership. Existing bridge cancellation reaches
+each bounded wait and offline Cargo build; all owned peers and server are
+stopped. Without both scope options, the recipe returns BLOCKED. Its headless
+verdict is separate; the overall case remains INCONCLUSIVE even after scope
+PASS because voice, visual, other entity classes and fresh rejoin remain.

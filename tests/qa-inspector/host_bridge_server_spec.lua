@@ -6,7 +6,7 @@ local convars={vimp_qa_inspector='1',vimp_qa_profile='local-visual',sv_master='0
 local function encode(v)local k='doc'..tostring(#objects+1);objects[#objects+1]=v;return k end
 local function decode(k)local n=tonumber(k:match('^doc(%d+)$'));return objects[n] end
 json={encode=encode,decode=decode}
-files['host/headless_cases.json']=encode({cases={F1={mode='bot_socket'},F2={mode='sim_tests'},['EXT.SRV.D04']={mode='real_fixture',complete_server=true},['EXT.SRV.O03']={mode='bot_scenario'},['QA.CLIENT.MAP.PARSER']={mode='cpp_mapper'}}})
+files['host/headless_cases.json']=encode({cases={F1={mode='bot_socket'},F2={mode='sim_tests'},['EXT.SRV.D04']={mode='real_fixture',complete_server=true},['EXT.SRV.O03']={mode='bot_scenario'},['QA.CLIENT.MAP.PARSER']={mode='cpp_mapper'},['QA.EXT.SPECTATE.SCOPE']={mode='scope_fixture'}}})
 files['host_bridge_runtime/session.json']=encode(currentSession)
 function LoadResourceFile(r,p)assert(r=='vimp-qa-inspector');return files[p] end
 function SaveResourceFile(r,p,v,len)assert(r=='vimp-qa-inspector' and len==#v);assert(p:match('^host_bridge_runtime/sessions/[0-9a-f]+/requests/[0-9a-f]+%.[a-z]+$'));files[p]=v;writes[#writes+1]=p;return true end
@@ -45,7 +45,7 @@ local function report(path,case,nonce,status,visual)
 end
 grant('grant',7);check(request(7).args[6]==nil,'ordinary grant no headless')
 select(7,'F1',1);local n=#writes;evt('headlessStart',7,'F1',1,1);check(#writes==n,'ordinary grant cannot write')
-grant('grant-suite',7);local r=request(7);check(r.args[6] and #r.args[6]==5,'explicit private headless allowlist')
+grant('grant-suite',7);local r=request(7);check(r.args[6] and #r.args[6]==6,'explicit private headless allowlist')
 select(7,'F1',2);n=#writes;evt('headlessStart',8,'F1',2,1);evt('headlessStart',7,'F1',1,1);evt('headlessStart',7,'F2',2,1);check(#writes==n,'source/revision/case mismatch blocked')
 local nonce,req,path=job('F1',2,1)
 n=#writes;evt('headlessStart',7,'F1',2,1);check(#writes==n,'tag replay rejected')
@@ -73,10 +73,12 @@ check(files[req..'.cancel']==nonce and sent[#sent].args[4]=='ABORTED','scenario 
 select(7,'QA.CLIENT.MAP.PARSER',100);nonce,req,path=job('QA.CLIENT.MAP.PARSER',100,100)
 evt('headlessCancel',7,'QA.CLIENT.MAP.PARSER',100,100)
 check(files[req..'.cancel']==nonce and sent[#sent].args[4]=='ABORTED','mapper cancellation')
+select(7,'QA.EXT.SPECTATE.SCOPE',101);nonce,req,path=job('QA.EXT.SPECTATE.SCOPE',101,101)
+evt('headlessCancel',7,'QA.EXT.SPECTATE.SCOPE',101,101)
 -- Complete marker must belong to manifest's exact server-only case, never a bot.
-select(7,'F1',101);nonce,req,path=job('F1',101,101);m=#sent
+select(7,'F1',102);nonce,req,path=job('F1',102,102);m=#sent
 files[path]=encode({schema=1,session=session,nonce=nonce,caseId='F1',headless_status='PASS',visual_status='NOT_RUN',complete_server=true});tick();check(#sent==m,'forged complete bot marker rejected')
-evt('headlessCancel',7,'F1',101,101)
-select(7,'EXT.SRV.D04',102);nonce,req,path=job('EXT.SRV.D04',102,102)
+evt('headlessCancel',7,'F1',102,102)
+select(7,'EXT.SRV.D04',103);nonce,req,path=job('EXT.SRV.D04',103,103)
 files[path]=encode({schema=1,session=session,nonce=nonce,caseId='EXT.SRV.D04',headless_status='PASS',visual_status='NOT_RUN',complete_server=true});tick();check(sent[#sent].args[4]=='PASS' and sent[#sent].args[6]==true,'complete pure server witness transmitted with no visual PASS')
 print(('host server integration: %d PASS'):format(cnt))

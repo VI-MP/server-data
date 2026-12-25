@@ -37,7 +37,12 @@ Before starting an automatic run, optionally check the game-only capture consent
 box to include the two native capture/overhead tests without prompts. It applies
 only to this run; unselected or revoked consent blocks both capture cases. The
 probe reads JPEG dimensions/timing and immediately discards the image bytes.
-No recording, desktop/audio capture, image persistence, or image upload occurs.
+That metadata-only probe does not store the captured image.
+Separately, the unchecked screenshot-evidence option stores at most one game-only
+JPEG per terminal observed local fixture in a local browser vault (421 images,
+32 MiB). Images are never uploaded automatically and do not certify visual
+synchronization. See [snapshot evidence](HOST-BRIDGE.md#optional-local-game-snapshot-evidence).
+There is no recording, desktop/audio capture or automatic image upload.
 Single-case runs still require their own consent.
 The inspector checkpoints the most recent run locally in its NUI storage after
 results arrive, and restores it for export if that storage is available. A UI

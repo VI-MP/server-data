@@ -2,7 +2,7 @@
 QAMedia={}
 local A=QAMedia
 local routes={['QA.CLIENT.NUI.READY']='ready',['QA.CLIENT.OVERLAY']='overlay',['QA.CLIENT.NUI.DUI']='dui',
- ['QA.CLIENT.INPUT']='input',['QA.CLIENT.CAPTURE.NATIVE']='capture',['QA.CLIENT.CAPTURE.OVERHEAD']='overhead',
+ ['QA.CLIENT.INPUT']='input',['QA.CLIENT.CAPTURE.NATIVE']='capture',['QA.CLIENT.CAPTURE.OVERHEAD']='overhead',['QA.EXT.VISE.CAMERA.PHOTO']='photo',
  ['QA.EXT.VISE.UI.PHONE-LANG']='phone',['QA.EXT.TRAINER.UI.LOCALE']='locale',['QA.EXT.TRAINER.UI.ROLE']='role'}
 function A.supports(id)return routes[id]~=nil end
 local active,seq=nil,0
@@ -46,6 +46,7 @@ local function cleanup(s)
   local checked,available=pcall(call,s.e,'IsDuiAvailable',h)
   clean=ok and result~=false and checked and available==false
  end
+ if s.cameraRelease then local ok,result=pcall(s.cameraRelease);if not ok or result~=true then clean=false end;s.cameraRelease=nil end
  if s.sent then send(s,'qa:media-close')end;s.clean=clean;return clean
 end
 function A.cancel()local s=active;active=nil;if s then cleanup(s)end end
@@ -54,7 +55,7 @@ function A.ack(d)
  if not s or not still(s) or type(d)~='table' or d.token~=s.c.token or d.rev~=s.c.rev or d.caseId~=s.id or d.nonce~=s.nonce or s.ack~=nil then return false,'Stale or invalid media-probe acknowledgement' end
  -- Only bounded typed evidence; arbitrary DOM/form/keyboard data cannot enter the result.
  local route=s.route;local a={}
- if route=='capture' or route=='overhead' then
+ if route=='capture' or route=='overhead' or route=='photo' then
   if d.action~='confirm_game_capture' or d.accept~=true then return false,'Explicit game capture confirmation required' end;a.confirmed=true
  elseif route=='ready' then
   if d.action~='observe' or d.ready~=true then return false,'Page readiness unavailable' end;a.ready=true
@@ -126,9 +127,7 @@ local function frameSamples(s)
  local last=call(s.e,'GetFrameCount');ensure(integer(last,0,0x7fffffff) and last>first,'No advancing frame evidence')
  table.sort(frames);return frames[3],frames[#frames],last-first
 end
-local function screenshot(s,m)
- local e=s.e;need(e,{'TakeVimpScreenshot','GetGameTimer','Wait'})
- if s.route=='overhead'then need(e,{'GetFrameCount','GetFrameTime'}) end
+local function capturePermission(s)
  local automatic=type(s.c.suiteCaptureAllowed)=='function'
  local function permitted()
   if not still(s) then return false end
@@ -140,18 +139,104 @@ local function screenshot(s,m)
   s.sent=true;ensure(send(s,'qa:media-probe'),'Could not show explicit game capture prompt')
   ensure(waitFor(s,15000,50,permitted),'No explicit game-only capture confirmation; no capture requested')
  end
- local pre,preMax,preFrames;if s.route=='overhead' then pre,preMax,preFrames=frameSamples(s)end
- ensure(permitted(),'Case cancelled or consent expired before capture');local t=now(e);local done=false;local meta
+ return permitted
+end
+local function captureMetadata(s,permitted,stable)
+ local e=s.e
+ local function allowed()
+  if not permitted() then return false end
+  if not stable then return true end
+  local ok,v=pcall(stable);return ok and v==true
+ end
+ ensure(allowed(),'Case, consent or camera invalid before capture')
+ local t=now(e);local done=false;local meta
  local id=call(e,'TakeVimpScreenshot',{width=320,quality=.75},function(data,err)
-  -- A late/duplicate callback discards bytes without examining them; no logs, storage, NUI or remote payload.
-  if done or not permitted()then return end;done=true;if err==nil and data then local ok,v=pcall(jpegMetadata,data);if ok then meta=v end end
+  -- A late/duplicate callback discards bytes without examining them; no logs or persistence.
+  if done or not allowed()then return end;done=true
+  if err==nil and data then local ok,v=pcall(jpegMetadata,data);if ok then meta=v end end
  end)
  ensure(integer(id,1,0xffffffff),'Screenshot request rejected')
- ensure(waitFor(s,10000,50,function()return done or not permitted() end) and done and permitted(),'Screenshot callback timeout or consent expired; any late image discarded')
+ ensure(waitFor(s,10000,50,function()return done or not allowed() end) and done and allowed(),'Screenshot callback timeout, consent or camera expired; late image discarded')
  ensure(meta,'Invalid/unsupported JPEG metadata or screenshot failure')
- add(m,'jpegWidth',meta.width,'px');add(m,'jpegHeight',meta.height,'px');add(m,'encodedBytes',meta.encodedBytes,'B');add(m,'requestLatency',elapsed(e,t),'ms')
+ return meta,elapsed(e,t)
+end
+local function screenshot(s,m)
+ local e=s.e;need(e,{'TakeVimpScreenshot','GetGameTimer','Wait'})
+ if s.route=='overhead'then need(e,{'GetFrameCount','GetFrameTime'}) end
+ local permitted=capturePermission(s)
+ local pre,preMax,preFrames;if s.route=='overhead' then pre,preMax,preFrames=frameSamples(s)end
+ local meta,latency=captureMetadata(s,permitted)
+ add(m,'jpegWidth',meta.width,'px');add(m,'jpegHeight',meta.height,'px');add(m,'encodedBytes',meta.encodedBytes,'B');add(m,'requestLatency',latency,'ms')
  if s.route=='overhead'then local post,postMax,postFrames=frameSamples(s);add(m,'preFrameMedian',pre,'ms');add(m,'postFrameMedian',post,'ms');add(m,'frameMedianDelta',post-pre,'ms');add(m,'sampleFrames',preFrames+postFrames,'frames')end
  return 'Game back-buffer capture returned validated JPEG metadata; image discarded. No NUI/desktop/audio, persistence, upload or visual sync certification.'
+end
+-- Actual camera + game-only metadata witness at two independently read FOVs.
+-- No guessed SetCamRot ABI, no global HUD/light changes; caller explicitly
+-- authorizes both captures before either the camera or screenshot is requested.
+local function photo(s,m)
+ local e=s.e
+ need(e,{'TakeVimpScreenshot','PlayerPedId','DoesEntityExist','IsEntityAPed','IsPedAPlayer','GetEntityCoords','vector3',
+  'GetHashKey','CreateCamera','DoesCamExist','GetCamCoord','GetFinalRenderedCamCoord','GetCamFov','SetCamCoord','PointCamAtCoord','SetCamFov',
+  'SetCamActive','IsCamActive','IsCamRendering','IsGameplayCamRendering','RenderScriptCams','DestroyCam'})
+ local permitted=capturePermission(s)
+ ensure(permitted() and call(e,'IsGameplayCamRendering')==true,'Gameplay camera unavailable; no foreign view disturbed')
+ local p=call(e,'PlayerPedId')
+ ensure(integer(p,1,0x7fffffff) and call(e,'DoesEntityExist',p)==true and call(e,'IsEntityAPed',p)==true and call(e,'IsPedAPlayer',p)==true,'Own player unavailable')
+ local function vec(q)return q and finite(q.x,-1e5,1e5) and finite(q.y,-1e5,1e5) and finite(q.z,-1e5,1e5)end
+ local origin=call(e,'GetEntityCoords',p,false);ensure(vec(origin),'Own player coordinates unavailable')
+ local x,y,z=origin.x+2.5,origin.y+1.5,origin.z+1.6
+ local function near(q,a,b,c,tol)return vec(q) and math.abs(q.x-a)<=tol and math.abs(q.y-b)<=tol and math.abs(q.z-c)<=tol end
+ local function stationary()
+  return permitted() and call(e,'PlayerPedId')==p and call(e,'DoesEntityExist',p)==true and near(call(e,'GetEntityCoords',p,false),origin.x,origin.y,origin.z,.20)
+ end
+ local hash=call(e,'GetHashKey','DEFAULT_SCRIPTED_CAMERA');ensure(math.type(hash)=='integer' and hash~=0,'Script camera type unavailable')
+ local h=call(e,'CreateCamera',hash,false);ensure(integer(h,1,0x7fffffff),'Photo camera creation refused')
+ local requested,seen,cleaned,clean=false,false,false,false
+ local function release()
+  if cleaned then return clean end;cleaned=true
+  local ok,exists=pcall(call,e,'DoesCamExist',h)
+  if not ok or type(exists)~='boolean' then return false end
+  if not exists then clean=true;return true end
+  local rOK,rendering=pcall(call,e,'IsCamRendering',h)
+  local gOK,gameplay=pcall(call,e,'IsGameplayCamRendering')
+  clean=rOK and gOK
+  local function remove(name,...)
+   local success=pcall(call,e,name,...);if not success then clean=false end
+  end
+  if (rOK and rendering==true) or (rOK and requested and not seen and gOK and gameplay==true) then remove('RenderScriptCams',false,false,0,true,false,0)end
+  remove('SetCamActive',h,false);remove('DestroyCam',h,false)
+  clean=clean and call(e,'DoesCamExist',h)==false;return clean
+ end
+ s.cameraRelease=release
+ local function live()
+  return stationary() and call(e,'DoesCamExist',h)==true
+ end
+ ensure(live(),'Photo subject moved or camera unavailable')
+ call(e,'SetCamCoord',h,call(e,'vector3',x,y,z),false)
+ call(e,'PointCamAtCoord',h,call(e,'vector3',origin.x,origin.y,origin.z+.85))
+ call(e,'SetCamFov',h,44)
+ ensure(live() and call(e,'IsGameplayCamRendering')==true,'Foreign view acquired before activation')
+ call(e,'SetCamActive',h,true);requested=true;call(e,'RenderScriptCams',true,false,0,true,false,0)
+ local function matching(fov)
+  if not live() then return false end
+  local draw=call(e,'IsCamRendering',h)
+  if draw==true then seen=true end
+  return draw==true and call(e,'IsCamActive',h)==true and call(e,'IsGameplayCamRendering')==false and
+   near(call(e,'GetCamCoord',h),x,y,z,.05) and near(call(e,'GetFinalRenderedCamCoord'),x,y,z,.10) and
+   finite(call(e,'GetCamFov',h),fov-.5,fov+.5)
+ end
+ ensure(waitFor(s,1500,50,function()return matching(44)end),'First photo pose/FOV did not render')
+ local first,at=captureMetadata(s,permitted,function()return matching(44)end)
+ ensure(matching(44),'Photo camera changed; cannot compare')
+ call(e,'SetCamFov',h,60)
+ ensure(waitFor(s,1500,50,function()return matching(60)end),'Second photo pose/FOV did not render')
+ local second,bt=captureMetadata(s,permitted,function()return matching(60)end)
+ ensure(first.width==second.width and first.height==second.height,'Capture dimensions changed between photo profiles')
+ ensure(release(),'Own photo camera cleanup not verified')
+ ensure(waitFor(s,1500,50,function()return call(e,'IsGameplayCamRendering')==true end),'Gameplay camera restoration not verified')
+ add(m,'firstFov',44,'deg');add(m,'secondFov',60,'deg');add(m,'jpegWidth',first.width,'px');add(m,'jpegHeight',first.height,'px')
+ add(m,'captureA',at,'ms');add(m,'captureB',bt,'ms');add(m,'samePoseConfirmed',true);add(m,'gameplayRestored',true)
+ return 'Two consented game-only JPEG metadata witnesses at the same verified rendered camera coordinate and distinct readback FOVs; own camera removed. Images discarded; no pixel/composition, roll, HUD, light or network certification.'
 end
 local function browser(s,m)
  s.sent=true;ensure(send(s,'qa:media-probe'),'NUI probe message failed')
@@ -210,6 +295,7 @@ function A.run(id,c)
   local m={};local ok,msg=pcall(function()
    if s.route=='dui'then return dui(s,m)end
    if s.route=='capture' or s.route=='overhead'then return screenshot(s,m)end
+   if s.route=='photo'then return photo(s,m)end
    return browser(s,m)
   end)
   local clean=cleanup(s);if s.route=='dui'then add(m,'destroyAndUnavailable',clean)end

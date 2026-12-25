@@ -146,9 +146,12 @@ RegisterCommand('qa_inspector',function(src,args)
     if mode=='unactor' and id then removeActor(id);return end
     if (mode=='bind' or mode=='bindbot') and enabled() and granted(id) then
         local case,actor=args[3],tonumber(args[4]);
-        if type(case)=='string' and catalogIds[case] and actorAllowed(actor,mode=='bindbot') and closeEnough(id,actor) then
+        if type(case)=='string' and catalogIds[case] and actorAllowed(actor,mode=='bindbot') and closeEnough(id,actor) and (case~='QA.PERF.VIEWER' or actor~=id) then
             bindings[id]=bindings[id] or {}; local m=bindings[id];local count=0;for _ in pairs(m) do count=count+1 end
             if count>=64 and m[case]==nil then print('[qa-inspector] case binding limit reached');return end
+            if case=='QA.PERF.VIEWER' and m[case] and m[case].actor~=actor then
+                TriggerClientEvent(event..'actorGone',id,case,m[case].actor)
+            end
             m[case]={actor=actor,bot=mode=='bindbot'}
             print('[qa-inspector] Case actor bound by local operator; inspect only, no automatic test execution.')
         else print('[qa-inspector] bind denied: recognized case, authorized viewer, consenting actor in same bucket. Remote requires both grants; bindbot is local-only.') end
@@ -189,7 +192,14 @@ RegisterNetEvent(event..'caseRequest',function(case,rev)
     if not b or not actorAllowed(b.actor,b.bot) or not closeEnough(id,b.actor) then
         TriggerClientEvent(event..'caseActor',id,case,rev,0);return
     end
-    TriggerClientEvent(event..'caseActor',id,case,rev,b.actor)
+    -- Exact 64-bit model key for a private receiver timing baseline. Never
+    -- advertise it to public viewers; encode hex so no float truncation.
+    local key
+    if case=='QA.PERF.VIEWER' and profile()~='public-observer' and type(GetEntityModel)=='function' and type(GetPlayerPed)=='function' then
+        local ok,value=pcall(function()local ped=GetPlayerPed(b.actor);if math.type(ped)=='integer' and ped>0 then return GetEntityModel(ped) end end)
+        if ok and math.type(value)=='integer' and value~=0 then key=('0x%016X'):format(value) end
+    end
+    if key then TriggerClientEvent(event..'caseActor',id,case,rev,b.actor,key) else TriggerClientEvent(event..'caseActor',id,case,rev,b.actor) end
 end)
 RegisterNetEvent(event..'request',function()
     local id=tonumber(source); if not id or not livePlayer(id) then return end

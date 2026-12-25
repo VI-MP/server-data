@@ -75,3 +75,21 @@ assert(fullServer.results[1].status=='PASS' and fullServer.results[1].scope=='se
 assert(QASuite.selected(fullServer,'a',2,4));assert(QASuite.record(fullServer,5,'a',2,'PASS','READBACK','local',{},'local'));assert(QASuite.hostStarted(fullServer,'a',2,6))
 assert(QASuite.record(fullServer,7,'a',2,'PASS','HEADLESS','not allowed pure server',{},'server'));assert(fullServer.results[2].status=='INCONCLUSIVE' and not fullServer.results[2].lanes.headless.complete_server)
 print('pure-server complete-case allowlist: PASS, all other visual cases remain inconclusive')
+
+local snap=QASuite.new({'a','b'},0,{combined=true,hostIds={a=true},hostEnabled=true})
+assert(QASuite.selected(snap,'a',1,0))
+assert(QASuite.localReady(snap,10,'INCONCLUSIVE','READBACK'))
+local witness={status='STORED',ref=1,bytes=100,visual='NOT_CERTIFIED'}
+assert(QASuite.record(snap,20,'a',1,'INCONCLUSIVE','READBACK','local',{},'local',witness))
+assert(QASuite.hostStarted(snap,'a',1,21))
+assert(QASuite.record(snap,22,'a',1,'PASS','HEADLESS','host',{},'headless'))
+assert(snap.results[1].lanes.local_fixture.snapshot.ref==1 and snap.results[1].status=='INCONCLUSIVE')
+assert(QASuite.selected(snap,'b',2,23))
+snap.snapshotPending={status='FAIL',stage='READBACK',message='real local failure',metrics={}}
+QASuite.stop(snap,24,'cancel evidence')
+assert(snap.results[2].lanes.local_fixture.status=='FAIL' and snap.results[2].lanes.local_fixture.snapshot.status=='ABORTED')
+local l=QASuite.new({'a'},0)
+assert(QASuite.selected(l,'a',1,0));l.snapshotPending={status='INCONCLUSIVE',stage='READBACK',message='terminal',metrics={}}
+QASuite.stop(l,1,'close')
+assert(l.results[1].status=='INCONCLUSIVE' and l.results[1].snapshot.status=='ABORTED')
+print('snapshot evidence stays separate from local and host verdicts, even cancellation PASS')

@@ -52,6 +52,17 @@ class BridgeTests(unittest.TestCase):
         self.assertFalse(self.b.claim_one());self.assertEqual(len(self.calls),1)
         self.assertFalse(list(self.resource.rglob('result.json')))
 
+    def test_scope_recipe_operator_only_arguments(self):
+        self.args.scope_repo="trusted stable source"
+        self.args.scope_server_sha256="a"*64
+        n=self.request("QA.EXT.SPECTATE.SCOPE");self.assertTrue(self.b.claim_one())
+        self.assertEqual(self.report(n)["headless_status"],"PASS")
+        self.assertNotIn("complete_server",self.report(n))
+        self.assertEqual((self.calls[-1].scope_repo,self.calls[-1].scope_server_sha256),("trusted stable source","a"*64))
+        n=secrets.token_hex(16)
+        self.request(nonce=n,custom=json.dumps({"caseId":"QA.EXT.SPECTATE.SCOPE","nonce":n,"session":self.b.session,"scope_repo":"forged"}))
+        self.assertTrue(self.b.claim_one());self.assertEqual(len(self.calls),1)
+
     def test_no_start_until_ready(self):
         n=self.request(ready=False);self.assertFalse(self.b.claim_one())
         (self.b.requests/(n+'.ready')).write_text(n)

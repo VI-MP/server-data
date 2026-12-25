@@ -64,7 +64,7 @@ local function dismissOffer()
 end
 local function close(reason)
     dismissOffer()
-    local s=active;cancelHost(s);active=nil;awaiting=nil
+    local s=active;cancelHost(s);if type(QASnapshot)=='table' then QASnapshot.cancel() end;active=nil;awaiting=nil
     if suite and suite.running then QASuite.stop(suite,now(),reason or "Inspector closed.");pcall(SendNUIMessage,{type="qa:suite-result",token=s and s.token,result=suite.results[#suite.results],summary=QASuite.summary(suite)}) end
     if suite and suite.phase=='STOPPED' and suite.ids[suite.index] then resumeSuite=suite end
     suite=nil
@@ -88,6 +88,14 @@ local function ownedObject(s,h)
     return ok and valid==true
 end
 local function targetValid(s,h) return pedValid(h) or ownedObject(s,h) end
+local function snapshotVisible(s)
+    if not s or s.targetMode~='fixture' or not s.target or not s.cam or not s.rendered then return false end
+    local ok,visible=pcall(function()
+        return targetValid(s,s.target) and IsCamRendering(s.cam)==true and IsEntityOnScreen(s.target)==true
+            and IsEntityVisible(s.target)==true and GetEntityAlpha(s.target)>0
+    end)
+    return ok and visible==true
+end
 local function pose(s)
     if not s.target or not targetValid(s,s.target) then return false end
     local pos=GetEntityCoords(s.target,false)
@@ -207,14 +215,19 @@ register('qaMediaAck',function(d)
     if type(QAMedia)~='table' or not same(d,active,true) or not grantUntil or (grantUntil.mode~='local-visual' and not roleRemote) then return false,'Private authorized probe required' end
     return QAMedia.ack(d)
 end)
+register('qaSnapshotAck',function(d)
+    if type(QASnapshot)~='table' or not same(d,active,true) or not grantUntil or grantUntil.mode~='local-visual'
+        or not suite or not suite.running or suite.snapshotConsent~=true or not suite.snapshotPending then return false,'Snapshot scope expired' end
+    return QASnapshot.ack(d)
+end)
 register('qaClose',function(d) if not same(d,active,false) then return false,'Stale session' end;close();return true end)
 local function selectCase(s,id,force,headlessOnly)
     if id==s.id and not force then return true end
-    cancelHost(s);s.host=nil;s.headlessOnly=headlessOnly==true
+    cancelHost(s);if type(QASnapshot)=='table' then QASnapshot.cancel() end;s.host=nil;s.headlessOnly=headlessOnly==true
     if type(QAAppearance)=='table' and type(QAAppearance.cancel)=='function' then pcall(QAAppearance.cancel) end
     stateRev=stateRev+1;s.id=id;s.rev=stateRev;s.canRun=false;s.localAdapter=false;s.fixtureStage=nil;s.report={status='NOT_RUN',runId='',metrics={}}
     -- Do not keep displaying prior case's real actor after navigating.
-    s.boundActor=nil;s.boundHandle=nil
+    s.boundActor=nil;s.boundHandle=nil;s.viewerPerf=nil;s.viewerPerfDone=nil
     if s.targetMode=='case' or s.targetMode=='bound' or s.targetMode=='fixture' or s.targetMode=='awaiting' then s.target=nil;s.targetMode='awaiting';s.waitSince=now();s.message='Waiting for the selected case actor.'
     else s.message='Local ped preview only. No QA runner attached.' end
     if s.headlessOnly then
@@ -231,6 +244,7 @@ local function startHost(s)
     if not currentAllowed(s) or not grantUntil.headless or not grantUntil.headless[s.id] or hostBusy(s) then return false,'Private host bridge or recipe unavailable.' end
     hostSeq=hostSeq+1;if hostSeq>2147483647 then return false,'Host request sequence exhausted; reconnect.' end
     -- The observer is NOT part of the disposable test server; release scene and camera.
+    if type(QASnapshot)=='table' then QASnapshot.cancel() end
     if releaseFixture then releaseFixture() end
     if type(QAAppearance)=='table' and type(QAAppearance.cancel)=='function' then pcall(QAAppearance.cancel) end
     cameraClose(s);s.target=nil;s.targetMode='awaiting';s.boundActor=nil;s.boundHandle=nil;s.canRun=false;s.localAdapter=false;s.fixtureStage=nil
@@ -279,9 +293,9 @@ register('qaSuiteStart',function(d)
     for i=from,#catalogue do local c=catalogue[i];if (not byGroup or c.group==group) and (not headless or grantUntil.headless[c.id]) then ids[#ids+1]=c.id end end
     if #ids==0 then return false,'No recipes in this scope.' end
     -- A full 421-case run must fit even if every case reaches its deadline.
-    if not headless and not combined and #ids*26000+1000>remaining then return false,'Not enough grant time for this scope. In a private lab, use qa_inspector grant-suite <id> and reopen.' end
+    if not headless and not combined and #ids*(d.snapshotConsent==true and 32000 or 26000)+1000>remaining then return false,'Not enough grant time for this scope. In a private lab, use qa_inspector grant-suite <id> and reopen.' end
     resumeSuite=nil
-    suite=QASuite.new(ids,now(),{limit=remaining-1000,headless=headless,combined=combined,hostIds=grantUntil.headless,hostEnabled=grantUntil.headless~=nil,timeout=headless and 950000 or nil});suite.scope=d.scope;suite.captureConsent=not headless and d.captureConsent==true;suiteReport();return true
+    suite=QASuite.new(ids,now(),{limit=remaining-1000,headless=headless,combined=combined,hostIds=grantUntil.headless,hostEnabled=grantUntil.headless~=nil,timeout=headless and 950000 or nil});suite.scope=d.scope;suite.captureConsent=not headless and d.captureConsent==true;suite.snapshotConsent=not headless and d.snapshotConsent==true;suiteReport();return true
 end)
 register('qaSuiteResume',function(d)
     local s=active
@@ -290,7 +304,7 @@ register('qaSuiteResume',function(d)
     local remaining=grantUntil.duration-elapsed(now(),grantUntil.start)
     if not old or old.phase~='STOPPED' or not old.ids[old.index] or remaining<3000 then return false,'No resumable suite with fresh grant.' end
     if old.headless and not grantUntil.headless then return false,'Private host bridge required for headless resume.' end
-    if not QASuite.resume(old,now(),{limit=remaining-1000,hostIds=grantUntil.headless,hostEnabled=grantUntil.headless~=nil,captureConsent=d.captureConsent==true}) then return false,'Unable to resume suite.' end
+    if not QASuite.resume(old,now(),{limit=remaining-1000,hostIds=grantUntil.headless,hostEnabled=grantUntil.headless~=nil,captureConsent=d.captureConsent==true,snapshotConsent=d.snapshotConsent==true}) then return false,'Unable to resume suite.' end
     suite=old;resumeSuite=nil
     pcall(SendNUIMessage,{type='qa:suite-snapshot',token=s.token,summary=QASuite.summary(suite),results=suite.results})
     publish();return true
@@ -298,7 +312,7 @@ end)
 register('qaSuiteStop',function(d)
     local s=active
     if not same(d,s,false) or not suite or not suite.running then return false,'No suite running.' end
-    cancelHost(s);QASuite.stop(suite,now(),'Operator stopped suite.');resumeSuite=suite.ids[suite.index] and suite or nil;if releaseFixture then releaseFixture() end
+    cancelHost(s);if type(QASnapshot)=='table' then QASnapshot.cancel() end;QASuite.stop(suite,now(),'Operator stopped suite.');resumeSuite=suite.ids[suite.index] and suite or nil;if releaseFixture then releaseFixture() end
     if type(QAAppearance)=='table' and type(QAAppearance.cancel)=='function' then pcall(QAAppearance.cancel) end
     cameraClose(s);s.target=nil;s.targetMode='awaiting';s.canRun=false;s.localAdapter=false;s.fixtureStage='BLOCKED'
     s.report={status='ABORTED',runId='',metrics={}};s.message='Automatic suite stopped; fixtures released.'
@@ -328,12 +342,12 @@ register('qaReplay',function(d)
     publish();TriggerEvent(E..'selected',s.id,s.rev);TriggerServerEvent(E..'caseRequest',s.id,s.rev);return true
 end)
 register('qaOrbit',function(d)
-    local s=active;if not same(d,s,true) or not s.cam or not s.target then return false,'Camera unavailable' end
+    local s=active;if not same(d,s,true) or s.viewerPerf or not s.cam or not s.target then return false,'Camera unavailable' end
     if not QAOrbit.adjust(s.orbit,d.dx,d.dy,d.dz) then return false,'Invalid orbit delta' end
     return true,nil,{zoom=s.orbit.radius}
 end)
 register('qaReset',function(d)
-    local s=active;if not same(d,s,true) then return false,'Invalid session' end
+    local s=active;if not same(d,s,true) or s.viewerPerf then return false,'Invalid session or receiver timing active' end
     s.orbit=QAOrbit.new();publish();return true
 end)
 register('qaPreview',function(d)
@@ -341,7 +355,7 @@ register('qaPreview',function(d)
     local s=active;if hostBusy(s) or not same(d,s,true) then return false,'Invalid session' end
     -- Explicitly select local player preview and cancel any preparation.
     if releaseFixture then releaseFixture() end;if type(QAAppearance)=='table' and type(QAAppearance.cancel)=='function' then pcall(QAAppearance.cancel) end;s.fixtureStage=nil
-    s.canRun=false;s.boundActor=nil;s.boundHandle=nil;s.report={status='NOT_RUN',runId='',metrics={}}
+    s.canRun=false;s.boundActor=nil;s.boundHandle=nil;s.viewerPerf=nil;s.viewerPerfDone=true;s.report={status='NOT_RUN',runId='',metrics={}}
     local ok,why=setTarget(s,PlayerPedId(),'preview');s.message=ok and 'Local ped preview only.' or why;publish();return ok,why
 end)
 register('qaRun',function(d)
@@ -371,9 +385,83 @@ local function resolveActor(id)
         return handle
     end
 end
-RegisterNetEvent(E..'caseActor',function(case,rev,actor)
+-- Private viewer observation: measure only from the authorized bind receipt,
+-- not the server send, network spawn event or first rendered pixel. No model
+-- request, stream/focus/culling change, screenshot or actor mutation occurs.
+local viewerCase='QA.PERF.VIEWER'
+local function finishViewer(s,status,message)
+    local v=s.viewerPerf;s.viewerPerf=nil;s.viewerPerfDone=true;s.canRun=false
+    local metrics={}
+    if v then
+        metrics={{label='Initially resident at bind',value=tostring(v.initial),unit=''},
+            {label='Profile',value='no prefill requested',unit=''},
+            {label='Bind to model resident',value=v.resident or 'not observed',unit=v.resident and 'ms' or ''},
+            {label='Bind to actor resolved',value=v.resolved or 'not observed',unit=v.resolved and 'ms' or ''},
+            {label='Bind to visibility flags',value=v.visible or 'not observed',unit=v.visible and 'ms' or ''},
+            {label='Consecutive flag samples',value=v.samples or 0,unit=''}}
+    end
+    s.report={status=status,runId='',metrics=metrics};s.message=message
+    if status~='INCONCLUSIVE' then cameraClose(s);s.boundActor=nil;s.boundHandle=nil;s.target=nil;s.targetMode='awaiting' end
+    publish()
+end
+local function beginViewer(s,actor,key)
+    cameraClose(s);s.target=nil;s.targetMode='awaiting';s.boundActor=nil;s.boundHandle=nil
+    if releaseFixture then releaseFixture() end
+    local mode=grantUntil and grantUntil.mode
+    if mode~='local-visual' and mode~='remote-visual' then return end
+    local k=type(key)=='string' and #key==18 and key:match('^0x[0-9A-F]+$') and tonumber(key)
+    local ok=available({'HasModelLoaded','GetEntityModel','IsEntityVisible','IsEntityOnScreen','GetEntityAlpha'})
+    if not ok or math.type(k)~='integer' or k==0 then finishViewer(s,'BLOCKED','Expected exact model or viewer visibility readbacks unavailable.');return end
+    local checked,loaded=pcall(HasModelLoaded,k)
+    if not checked or type(loaded)~='boolean' then finishViewer(s,'BLOCKED','Model residency readback unavailable.');return end
+    s.orbit=QAOrbit.new()
+    s.viewerPerf={actor=actor,key=k,initial=loaded,started=now(),resident=loaded and 0 or nil,samples=0,rev=s.rev}
+    s.fixtureStage=nil;s.canRun=false;s.report={status='RUNNING',runId='',metrics={}}
+    s.message='Timing private receiver from bind; waiting for matching model, actor and visibility flags (no prefill).';publish()
+end
+local function tickViewer(s)
+    local v=s.viewerPerf;if not v then return end
+    local dt=elapsed(now(),v.started)
+    if s.rev~=v.rev or not currentAllowed(s) or s.pausedForGuide or grantUntil.mode=='public-observer' then finishViewer(s,'ABORTED','Viewer grant or selection changed.');return end
+    local ok,reason=pcall(function()
+        local loaded=HasModelLoaded(v.key)
+        if type(loaded)~='boolean' then error('Model residency unreadable') end
+        if loaded and v.resident==nil then v.resident=dt end
+        local ped=resolveActor(v.actor)
+        if ped and ped==PlayerPedId() then error('Local ped is not a receiver actor') end
+        if ped and GetEntityModel(ped)~=v.key then error('Bound actor model differs from exact server identity') end
+        if v.actorHandle and ped~=v.actorHandle then error('Bound actor generation left scope before observation ended') end
+        if ped and not v.actorHandle then v.actorHandle=ped;v.resolved=dt end
+        if ped and loaded and not v.ped then
+            v.ped=ped
+            local accepted,why=setTarget(s,ped,'bound');if not accepted then error(why or 'Camera failed') end
+            s.boundActor=v.actor;s.boundHandle=ped
+        end
+        if v.ped then
+            if not loaded then error('Model residency lost before observation ended') end
+            if not s.cam or not DoesCamExist(s.cam) then error('Viewer camera unavailable') end
+            if IsCamRendering(s.cam)~=true then
+                if s.rendered or elapsed(now(),s.started)>1200 then error('Viewer camera stopped rendering') end
+                return
+            end
+            s.rendered=true
+            if not pose(s) then error('Viewer pose unavailable') end
+            local visible,onScreen,alpha=IsEntityVisible(ped),IsEntityOnScreen(ped),GetEntityAlpha(ped)
+            if type(visible)~='boolean' or type(onScreen)~='boolean' or type(alpha)~='number' or alpha~=alpha or alpha<0 or alpha>255 then error('Viewer visibility flags invalid') end
+            if visible and onScreen and alpha>0 then
+                if not v.visible then v.visible=dt end
+                v.samples=v.samples+1
+                if v.samples>=3 and dt-v.visible>=100 then finishViewer(s,'INCONCLUSIVE','Receiver baseline measured from bind to exact model/actor and sustained visibility flags; no prefill comparison, pixel or animation claim.') end
+            else v.samples=0;v.visible=nil end
+        end
+    end)
+    if not ok and s.viewerPerf==v then finishViewer(s,'BLOCKED','Viewer baseline blocked: '..tostring(reason):sub(1,120))
+    elseif s.viewerPerf==v and dt>=8000 then finishViewer(s,'BLOCKED','Viewer baseline timed out; no visibility evidence assumed.') end
+end
+RegisterNetEvent(E..'caseActor',function(case,rev,actor,key)
     if suite and suite.running then return end
     local s=active;if not s or s.headlessOnly or hostBusy(s) or s.pausedForGuide or not currentAllowed(s) or case~=s.id or rev~=s.rev or type(actor)~='number' or actor<=0 or actor%1~=0 or s.targetMode=='case' then return end
+    if case==viewerCase and grantUntil.mode~='public-observer' then if not s.viewerPerf and not s.viewerPerfDone then beginViewer(s,actor,key) end;return end
     local success,ped=pcall(resolveActor,actor)
     if not success or not ped then s.target=nil;s.targetMode='awaiting';s.waitSince=now();s.message='Assigned QA actor is not streamed in.';publish();return end
     local worked,ok,why=pcall(setTarget,s,ped,'bound')
@@ -382,7 +470,8 @@ RegisterNetEvent(E..'caseActor',function(case,rev,actor)
     s.fixtureStage=nil;s.localAdapter=false;s.boundActor=actor;s.boundHandle=ped;s.message='Lab actor bound to this case. Visual observation only; no runner result.';publish()
 end)
 RegisterNetEvent(E..'actorGone',function(case,actor)
-    local s=active;if s and s.id==case and s.boundActor==actor then cameraClose(s);s.boundActor=nil;s.boundHandle=nil;s.target=nil;s.targetMode='awaiting';s.message='Actor binding revoked or actor left scope.';publish() end
+    local s=active;if s and s.id==case and s.viewerPerf and s.viewerPerf.actor==actor then finishViewer(s,'ABORTED','Private actor binding revoked.');return end
+    if s and s.id==case and s.boundActor==actor then cameraClose(s);s.boundActor=nil;s.boundHandle=nil;s.target=nil;s.targetMode='awaiting';s.message='Actor binding revoked or actor left scope.';publish() end
 end)
 local function trusted() return type(GetInvokingResource)=='function' and GetInvokingResource()=='vimp-qa' end
 exports('GetSelection',function() if not trusted() or not active or not currentAllowed(active) then return nil end;return active.id,active.rev end)
@@ -462,6 +551,7 @@ CreateThread(function()
         if s then
             if not currentAllowed(s) then close('QA grant expired.')
             elseif not s.pausedForGuide and not gameplayAvailable() then close('Game pause/loading screen opened; QA released its camera and fixture.')
+            elseif s.viewerPerf then tickViewer(s)
             elseif s.cam then
                 local ok,keep,why=pcall(function()
                     if not DoesCamExist(s.cam) then return false,'Camera destroyed' end
@@ -489,7 +579,19 @@ CreateThread(function()
             if active==s and suite and suite.running and grantUntil and grantUntil.mode=='local-visual' then
                 local t=now()
                 local op,id=QASuite.next(suite,t)
-                if op=='select' then
+                if suite.snapshotPending and op~='expire' then
+                    -- Terminal local stimulus is latched. Snapshot failure cannot overwrite its verdict.
+                    local r=suite.snapshotPending;local evidence=QASnapshot.poll()
+                    if evidence then
+                        suite.snapshotPending=nil
+                        if QASuite.record(suite,t,s.id,s.rev,r.status,r.stage,r.message,r.metrics,'local',evidence) then
+                            if releaseFixture then releaseFixture() end
+                            if type(QAAppearance)=='table' and type(QAAppearance.cancel)=='function' then pcall(QAAppearance.cancel) end
+                            if not suite.running then cameraClose(s);s.target=nil;s.targetMode='awaiting';s.localAdapter=false;s.canRun=false end
+                            suiteReport()
+                        end
+                    end
+                elseif op=='select' then
                     selectCase(s,id,true,suite.headless);QASuite.selected(suite,id,s.rev,t);suiteReport()
                 elseif op=='expire' then
                     QASuite.stop(suite,t,'Grant window ending; renew and resume at the next case.');suiteReport()
@@ -519,7 +621,21 @@ CreateThread(function()
                     local r=s.report
                     local status=r.status
                     if s.fixtureStage=='UNIMPLEMENTED' then status='BLOCKED' end
-                    if QASuite.record(suite,t,s.id,s.rev,status,s.fixtureStage,s.message,r.metrics,'local') then
+                    local evidence
+                    if suite.snapshotConsent==true and QASuite.localReady(suite,t,status,s.fixtureStage) then
+                        local eligible=s.localAdapter==true and snapshotVisible(s) and (status=='PASS' or status=='FAIL' or status=='INCONCLUSIVE')
+                        if eligible and type(QASnapshot)=='table' then
+                            local owner=suite;local case,rev=s.id,s.rev
+                            owner.snapshotPending={status=status,stage=s.fixtureStage,message=s.message,metrics=r.metrics}
+                            -- No capture after navigation, lost target/camera, expired grant, host handoff or cancellation.
+                            QASnapshot.start({token=s.token,rev=rev,caseId=case,current=function()
+                                return active==s and suite==owner and owner.running and owner.snapshotConsent==true and owner.snapshotPending~=nil
+                                    and currentAllowed(s) and gameplayAvailable() and grantUntil.mode=='local-visual' and s.id==case and s.rev==rev
+                                    and snapshotVisible(s)
+                            end})
+                        else evidence={status='BLOCKED',reason='No confirmed owned local visual fixture or snapshot capability.',visual='NOT_CERTIFIED'} end
+                    end
+                    if not suite.snapshotPending and QASuite.record(suite,t,s.id,s.rev,status,s.fixtureStage,s.message,r.metrics,'local',evidence) then
                         if releaseFixture then releaseFixture() end
                         if type(QAAppearance)=='table' and type(QAAppearance.cancel)=='function' then pcall(QAAppearance.cancel) end
                         if not suite.running then cameraClose(s);s.target=nil;s.targetMode='awaiting';s.localAdapter=false;s.canRun=false end
@@ -610,7 +726,13 @@ AddEventHandler(E..'selected',function(id,rev)
     if not s or not currentAllowed(s) or s.id~=id or s.rev~=rev or sceneRevision==rev then return end
     sceneRevision=rev;releaseFixture()
     s.appearanceObject=nil
-    local captureCase=id=='QA.CLIENT.CAPTURE.NATIVE' or id=='QA.CLIENT.CAPTURE.OVERHEAD'
+    if id==viewerCase then
+        if grantUntil.mode=='public-observer' then return end
+        if suite and suite.running then fixtureReport(s,'Receiver timing needs a separately bound authorized actor; automatic local suite cannot supply it.','BLOCKED','BLOCKED');return end
+        cameraClose(s);s.target=nil;s.targetMode='awaiting';s.canRun=false
+        s.report={status='NOT_RUN',runId='',metrics={}};s.message='Bind an authorized lab actor, then reselect this case for receiver timing.';publish();return
+    end
+    local captureCase=id=='QA.CLIENT.CAPTURE.NATIVE' or id=='QA.CLIENT.CAPTURE.OVERHEAD' or id=='QA.EXT.VISE.CAMERA.PHOTO'
     local captureSuite=suite and suite.running and captureCase and suite or nil
     if captureSuite and captureSuite.captureConsent~=true then
         fixtureReport(s,'Game-only capture not authorized for this run; unattended case not executed.','BLOCKED','BLOCKED');return

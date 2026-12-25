@@ -7,7 +7,7 @@ local function setup(opts)
  opts=opts or {}
  local thread,reports=nil,{};local t=0;local live=true
  local pool={};local id=10;local model=0x1234567812345678;local resident=false
- local calls={create=0,delete=0,nativeDrop=0,request=0,release=0,freeze=0}
+ local calls={create=0,delete=0,nativeDrop=0,request=0,release=0,freeze=0,alpha=0}
  local p={x=10,y=20,z=30}
  function GetGameTimer()return t end
  function CreateThread(fn)thread=coroutine.create(fn)end
@@ -52,7 +52,11 @@ local function setup(opts)
  function HasCollisionLoadedAroundEntity(h)return pool[h] and not opts.missingColl end
  function IsEntityVisible(h)return pool[h]~=nil end
  function IsEntityOnScreen(h)return pool[h]~=nil end
- function GetEntityAlpha(h)return pool[h] and 255 end
+ function GetEntityAlpha(h)return pool[h] and (pool[h].alpha or 255) end
+ function SetEntityAlpha(h,value,skin)
+  assert(pool[h] and pool[h].disabled and skin==false and (value==102 or value==204));calls.alpha=calls.alpha+1
+  if not opts.noAlpha and not (opts.noRecreatedAlpha and calls.create>1) then pool[h].alpha=value end
+ end
  function GetEntitySpeed(h)return pool[h].speed end
  function vector3(x,y,z)return {x=x,y=y,z=z}end
  function SetEntityCoordsNoOffset(h,v,a,b,c,d)
@@ -66,7 +70,7 @@ local function setup(opts)
  end
  local function create(name,x,y,z,n,mission,dynamic)
   assert(name=='prop_bench_01a' and n==false and mission==false)
-  id=id+1;pool[id]={x=x,y=y,z=z,dynamic=dynamic,disabled=false,speed=0,frozen=not dynamic};calls.create=calls.create+1;return id
+  id=opts.recycle and 11 or id+1;pool[id]={x=x,y=y,z=z,dynamic=dynamic,disabled=false,speed=0,frozen=not dynamic};calls.create=calls.create+1;return id
  end
  function CreateObject(...)return create(...)end
  function CreateObjectNoOffset(...)return create(...)end
@@ -118,3 +122,20 @@ do local w=setup({remote=true})
  w.finish();check(w.report().status=='BLOCKED' and w.calls.create==0,'non-loopback no mutation')
 end
 print(('local placement + dynamic prop lifecycle: %d checks PASS'):format(count))
+
+do
+ local recreate='QA.EXT.TRAINER.STREAM.RECREATE';local before=count
+ for _,o in ipairs({{}, {recycle=true}})do
+  local w=setup(o);check(A.run(recreate,w.ctx),'stream-generation route')
+  w.finish();check(w.report().status=='INCONCLUSIVE' and w.report().stage=='LOCAL_DONE','local readback only')
+  check(w.calls.create==3 and w.calls.delete==3 and w.calls.alpha==4 and next(w.pool)==nil,'all generations removed; stale callbacks issued no writes')
+  local m={};for _,v in ipairs(w.report().metrics)do m[v.label]=v.value end
+  check(m['Unchanged alpha A/B']==102 and m['Current alpha B/C']==204 and m['Stale callbacks refused']==5,'same/current metadata and negative generation observations')
+ end
+ for _,o in ipairs({{remote=true},{large=true},{noAlpha=true},{noRecreatedAlpha=true}})do
+  local w=setup(o);check(A.run(recreate,w.ctx),'generation negative started')
+  w.finish();check(w.report().status=='BLOCKED' and next(w.pool)==nil,'generation failure cleanup')
+  if o.remote or o.large then check(w.calls.create==0 and w.calls.alpha==0,'preflight fails before writes') end
+ end
+ print(('local metadata generations: %d PASS (native boundary mocked)'):format(count-before))
+end

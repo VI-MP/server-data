@@ -129,3 +129,21 @@ convars.vimp_qa_automatic_suite='1';fullGrant();time=time+14400001;tick();check(
 convars.vimp_qa_profile='public-observer';convars.vimp_qa_public_observer='1';convars.sv_master='1';fullGrant();check(request(7).ok==false,'public profile refuses long grant')
 grant(7);r=request(7);check(r.ok==true and r.ttl<=900000 and r.longSuite==false,'public ordinary grant unchanged')
 print(('suite long-grant checks: %d PASS'):format(count-prior))
+do
+ local before=count;local perf='QA.PERF.VIEWER'
+ local key=0x09F52475B7518AE5
+ players={'7','9'};endpoints[9]='127.0.0.1:19999';bmap[7]=0;bmap[9]=0
+ convars={vimp_qa_inspector='1',vimp_qa_profile='local-visual',sv_master='0'}
+ function GetPlayerPed(id)return id end
+ function GetEntityModel(id)assert(id==9);return key end
+ grant(7);source=9;E['vimp-qa-inspector:volunteer'](true)
+ C.qa_inspector(0,{'bind','7',perf,'9'});askCase(perf,900);check(target[3]==9 and target[4]=='0x09F52475B7518AE5','hex64 exact model only on private authorized receiver')
+ bmap[9]=1;askCase(perf,901);check(target[3]==0 and target[4]==nil,'cross bucket no model disclosure');bmap[9]=0
+ function GetEntityModel(id)return 0 end
+ askCase(perf,902);check(target[3]==9 and target[4]==nil,'unknown model omitted')
+ convars.vimp_qa_profile='public-observer';convars.vimp_qa_public_observer='1';convars.sv_master='1'
+ function GetEntityCoords(id)return {x=id,y=0,z=0}end
+ function GetEntityModel(id)error('public must not read model')end
+ grant(7);grant(9);source=9;E['vimp-qa-inspector:volunteer'](true);C.qa_inspector(0,{'bind','7',perf,'9'});askCase(perf,903);check(target[3]==9 and target[4]==nil,'public observer receives no expected model')
+ print(('viewer private identity gate: %d PASS'):format(count-before))
+end

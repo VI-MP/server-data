@@ -4,7 +4,7 @@ QARuntimeState={}
 local A=QARuntimeState
 local routes={['QA.CLIENT.ZONES']='zone',['QA.CLIENT.PROMPT.NATIVE']='prompt',['QA.CLIENT.PROMPT.OPTIONS']='prompt-options',
  ['QA.CLIENT.SETTINGS']='settings',['QA.CLIENT.VOICE']='voice',['QA.CLIENT.STATE.PLAYER']='player-bag',['QA.CLIENT.STATE.ENTITY']='entity-bag',
- ['QA.CLIENT.MAP.HUD']='map',['QA.CLIENT.WAYPOINT']='waypoint',['QA.CLIENT.PHONE.POSE']='phone-pose',['QA.CLIENT.CAMERA.IDLE']='idle-camera',['QA.CLIENT.CAMERA.SCRIPT']='camera',['QA.CLIENT.NUI.FOCUS']='focus',['W7']='door',['QA.EXTRA.WORLD.DOOR-STATE']='door',['QA.CLIENT.DOOR.FIXTURE']='door'}
+ ['QA.CLIENT.MAP.HUD']='map',['QA.CLIENT.WAYPOINT']='waypoint',['QA.CLIENT.PHONE.POSE']='phone-pose',['QA.CLIENT.CAMERA.IDLE']='idle-camera',['QA.CLIENT.CAMERA.SCRIPT']='camera',['QA.CLIENT.CAMERA.INTERP']='camera-interp',['QA.CLIENT.NUI.FOCUS']='focus',['W7']='door',['QA.EXTRA.WORLD.DOOR-STATE']='door',['QA.CLIENT.DOOR.FIXTURE']='door'}
 function A.supports(id)return routes[id]~=nil end
 local registries={door=nil,entity=nil};local active=nil;local settingRegistered=false
 local function requiref(e,n)if type(e[n])~='function' then error('Missing verified API: '..n,0) end;return e[n] end
@@ -488,6 +488,97 @@ local function camera(e,c,m,cleanup,alive)
  assertq(restored,'Gameplay camera not restored; no further global camera action attempted')
  return 'Own camera activated; two exact coordinate/FOV readbacks, five rendering samples, deletion and return to gameplay verified locally. Visual flicker and remote evidence not assessed.'
 end
+-- Verify a bounded sampled transition between TWO own cameras. The actual
+-- native-camera easing ABI is not established: use only the typed coordinate,
+-- pointing and FOV primitives already exercised by this resource, and read
+-- the final rendered view rather than just the requested handle state.
+local function cameraInterp(e,c,m,cleanup,alive)
+ local required={'PlayerPedId','DoesEntityExist','IsEntityAPed','IsPedAPlayer','GetEntityCoords','GetGameTimer',
+ 'vector3','GetHashKey','CreateCamera','DoesCamExist','GetCamCoord','GetCamFov','SetCamCoord',
+ 'PointCamAtCoord','SetCamFov','SetCamActive','IsCamActive','IsCamRendering','GetFinalRenderedCamCoord',
+ 'IsGameplayCamRendering','RenderScriptCams','DestroyCam','Wait'}
+ for _,n in ipairs(required)do requiref(e,n)end
+ local cams={};local requested,seen,cleaned,clean=false,false,false,false
+ local function live()assertq(alive() and safeCurrent(c),'Camera interpolation cancelled')end
+ local function match(at,x,y,z,tol)return at and validN(at.x,x-tol,x+tol) and validN(at.y,y-tol,y+tol) and validN(at.z,z-tol,z+tol)end
+ local function poll(fn,n)
+  for i=1,n or 40 do live();if fn() then return true end;if i<(n or 40) then call(e,'Wait',50) end end
+  return false
+ end
+ local function release()
+  if cleaned then return clean end;cleaned=true
+  local all=true;local ownRender=false
+  local function safe(n,...)local ok,v=pcall(call,e,n,...);if not ok then all=false end;return ok and v or nil end
+  for _,h in ipairs(cams)do
+   if safe('DoesCamExist',h)==true and safe('IsCamRendering',h)==true then ownRender=true end
+  end
+  local gameplay=safe('IsGameplayCamRendering')
+  if ownRender or (requested and not seen and gameplay==true) then safe('RenderScriptCams',false,false,0,true,false,0) end
+  for _,h in ipairs(cams)do
+   local exists=safe('DoesCamExist',h)
+   if exists==true then safe('SetCamActive',h,false);safe('DestroyCam',h,false) end
+   local ok,remaining=pcall(call,e,'DoesCamExist',h)
+   if not ok or remaining~=false then all=false end
+  end
+  clean=all;return clean
+ end
+ cleanup(release)
+ live();assertq(call(e,'IsGameplayCamRendering')==true,'Gameplay view unavailable; no foreign camera touched')
+ local p=position(e,ownPlayer(e));local hash=call(e,'GetHashKey','DEFAULT_SCRIPTED_CAMERA')
+ assertq(type(hash)=='number' and math.type(hash)=='integer' and hash~=0,'Scripted camera hash unavailable')
+ local function make()
+  live();assertq(call(e,'IsGameplayCamRendering')==true,'Another camera acquired before preparation')
+  local h=call(e,'CreateCamera',hash,false)
+  assertq(int(h,1,0x7fffffff),'Camera create refused')
+  for _,other in ipairs(cams)do assertq(other~=h,'Camera handles are not distinct')end
+  cams[#cams+1]=h;assertq(call(e,'DoesCamExist',h)==true,'Camera allocation unreadable')
+  return h
+ end
+ local a,b=make(),make()
+ local target=call(e,'vector3',p.x,p.y,p.z+.8)
+ local first={x=p.x+3,y=p.y,z=p.z+1.5,fov=48}
+ local last={x=p.x,y=p.y+3,z=p.z+1.7,fov=64}
+ local function has(h)assertq(call(e,'DoesCamExist',h)==true,'Own camera vanished')end
+ local function pose(h,v)
+  live();has(h);call(e,'SetCamCoord',h,call(e,'vector3',v.x,v.y,v.z),false)
+  call(e,'PointCamAtCoord',h,target);call(e,'SetCamFov',h,v.fov)
+  assertq(match(call(e,'GetCamCoord',h),v.x,v.y,v.z,.1) and validN(call(e,'GetCamFov',h),v.fov-.5,v.fov+.5),'Own camera pose/FOV readback differs')
+ end
+ pose(a,first);pose(b,last)
+ assertq(call(e,'IsGameplayCamRendering')==true,'Foreign camera acquired')
+ call(e,'SetCamActive',a,true);requested=true;call(e,'RenderScriptCams',true,false,0,true,false,0)
+ local function rendering(h,v)
+  has(h)
+  if call(e,'IsCamRendering',h)==true then seen=true;return call(e,'IsGameplayCamRendering')==false and match(call(e,'GetFinalRenderedCamCoord'),v.x,v.y,v.z,.35) end
+  return false
+ end
+ assertq(poll(function()return rendering(a,first)end),'Initial rendered view not confirmed')
+ local start=call(e,'GetGameTimer');assertq(type(start)=='number' and math.type(start)=='integer','Monotonic game clock unavailable')
+ local sampleCount=0;local middle=0;local previous=-1
+ for i=1,32 do
+  live();has(a);has(b)
+  assertq(call(e,'IsCamRendering',a)==true and call(e,'IsGameplayCamRendering')==false,'Own camera lost rendering')
+  local now=call(e,'GetGameTimer');assertq(type(now)=='number' and math.type(now)=='integer','Invalid game clock')
+  local fraction=math.min(1,((now-start)&0xffffffff)/800)
+  local nextPose={x=first.x+(last.x-first.x)*fraction,y=first.y+(last.y-first.y)*fraction,z=first.z+(last.z-first.z)*fraction,fov=first.fov+(last.fov-first.fov)*fraction}
+  pose(a,nextPose)
+  call(e,'Wait',50);live()
+  assertq(rendering(a,nextPose),'Interpolated final rendered view differs or foreign camera took over')
+  if fraction>previous+.01 then sampleCount=sampleCount+1;if fraction>=.15 and fraction<=.85 then middle=middle+1 end end
+  previous=fraction
+  if fraction==1 then break end
+ end
+ assertq(previous==1 and sampleCount>=5 and middle>=3,'Transition missing distinct intermediate rendered samples')
+ live();assertq(rendering(a,last),'Endpoint view not attained before camera handoff')
+ call(e,'SetCamActive',b,true);call(e,'SetCamActive',a,false)
+ assertq(poll(function()return rendering(b,last)end),'Second own camera did not render endpoint')
+ metric(m,'interpolatedRenderedSamples',sampleCount);metric(m,'intermediateRenderedSamples',middle);metric(m,'secondCameraEndpoint',true)
+ assertq(release(),'Own camera deletion unverified')
+ assertq(poll(function()return call(e,'IsGameplayCamRendering')==true end),'Gameplay camera not restored')
+ metric(m,'gameplayRestored',true)
+ return 'Two own cameras: sampled scripted position/FOV interpolation confirmed by final rendered camera coordinates and endpoint handoff; own handles removed. Native easing ABI, flicker and pixels not certified.'
+end
+
 local function focus(e,c,m,cleanup,alive)
  for _,n in ipairs({'IsNuiFocused','IsNuiFocusKeepingInput','SetNuiFocus','SetNuiFocusKeepInput',
   'SetGameKeyboardBlocked','SetGameMouseBlocked','Wait'})do requiref(e,n)end
@@ -558,6 +649,7 @@ function A.run(id,c)
    elseif route=='map' then return map(e,c,m,cleanup) elseif route=='door' then return readDoor(e,c,m)
    elseif route=='focus' then return focus(e,c,m,cleanup,function()return active==s end)
    elseif route=='camera' then return camera(e,c,m,cleanup,function()return active==s end)
+   elseif route=='camera-interp' then return cameraInterp(e,c,m,cleanup,function()return active==s end)
    elseif route=='idle-camera' then return idleCamera(e,c,m,cleanup,function()return active==s end)
    elseif route=='waypoint' then return waypoint(e,c,m,cleanup,function()return active==s end)
    elseif route=='phone-pose' then return phonePose(e,c,m,cleanup,function()return active==s end) end

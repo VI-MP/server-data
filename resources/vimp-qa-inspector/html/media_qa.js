@@ -2,7 +2,7 @@
 (() => {
   // Private test panel only. No screen/audio API, JPEG data, storage, external request or typed input collection.
   let session=null,lastClosed=-1,lastNonce=0,suspended=false,probe=null,panel=null;
-  const allowed=new Set(['ready','overlay','input','capture','overhead','phone','locale','role']);
+  const allowed=new Set(['ready','overlay','input','capture','overhead','photo','phone','locale','role']);
   function clear(){ if(panel)panel.remove();panel=null;probe=null; }
   function matches(d){return session&&d.token===session.token&&d.rev===session.rev&&d.caseId===session.caseId;}
   async function ack(p,details){
@@ -30,9 +30,9 @@
       const el=fixturePanel('QA · entrada voluntaria');const note=document.createElement('p');note.textContent='Pulsa una vez el botón. No se leen teclas, texto ni entradas del juego.';el.append(note);
       button(el,'Pulsar prueba',()=>ack(p,{action:'voluntary_button',clickCount:1}));return;
     }
-    if(p.kind==='capture'||p.kind==='overhead'){
-      const el=fixturePanel('QA · captura del juego');const note=document.createElement('p');note.textContent='Solo búfer del juego, sin escritorio ni audio. Una captura de hasta 320 px; se descarta la imagen, no se guarda ni envía.';el.append(note);
-      button(el,'Autorizar esta captura',()=>ack(p,{action:'confirm_game_capture',accept:true}));return;
+    if(p.kind==='capture'||p.kind==='overhead'||p.kind==='photo'){
+      const el=fixturePanel('QA · captura del juego');const note=document.createElement('p');note.textContent=p.kind==='photo'?'Dos capturas del juego, hasta 320 px, con distinto FOV. Solo metadatos; no escritorio, audio, almacenamiento ni envío.':'Solo búfer del juego, sin escritorio ni audio. Una captura de hasta 320 px; se descarta la imagen, no se guarda ni envía.';el.append(note);
+      button(el,p.kind==='photo'?'Autorizar ambas capturas':'Autorizar esta captura',()=>ack(p,{action:'confirm_game_capture',accept:true}));return;
     }
     if(p.kind==='locale'||p.kind==='role'){
       const fn=window.QAInspectorChecks?.[p.kind];

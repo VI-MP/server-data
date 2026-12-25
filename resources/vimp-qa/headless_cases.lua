@@ -1,6 +1,7 @@
 -- Generated from the pinned VI:MP bot/server source and matrix. No native execution.
 QAHeadlessCases = {}
 local modes = {
+  ["QA.EXT.SPECTATE.SCOPE"] = "scope_fixture",
   ["F1"] = "bot_socket",
   ["F2"] = "bot_socket",
   ["F3"] = "bot_socket",
@@ -180,6 +181,12 @@ local modes = {
   ["EXT.DIST.L03"] = "candidate_tests",
   ["EXT.SRV.O02"] = "candidate_tests",
   ["EXT.DIST.M01"] = "real_fixture",
+  ["QA.EXT.META.REENTRY.UNCHANGED"] = "sim_tests",
+  ["QA.EXT.ZONE.DIMENSION.STATIONARY"] = "sim_tests",
+  ["QA.EXT.STREAM.BUDGET.MIXED"] = "sim_tests",
+  ["QA.EXT.SCOPE.OVERRIDE"] = "sim_tests",
+  ["QA.EXT.VOICE.CROSSROUTE"] = "sim_tests",
+  ["QA.CLIENT.NUI.LOADSCREEN"] = "resource_loadscreen",
 }
 function QAHeadlessCases.describe(id)
   local mode=modes[id]

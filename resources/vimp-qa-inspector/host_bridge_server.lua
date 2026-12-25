@@ -36,7 +36,7 @@ function A:registry()
     if not m or type(m.cases)~='table' then return nil end
     local out,complete={},{};local count=0
     for id,c in pairs(m.cases) do
-        if type(id)~='string' or not self.env.catalog[id] or type(c)~='table' or (c.mode~='bot_socket' and c.mode~='sim_tests' and c.mode~='real_fixture' and c.mode~='bot_scenario' and c.mode~='cpp_mapper' and c.mode~='candidate_tests') then return nil end
+        if type(id)~='string' or not self.env.catalog[id] or type(c)~='table' or (c.mode~='bot_socket' and c.mode~='sim_tests' and c.mode~='real_fixture' and c.mode~='bot_scenario' and c.mode~='cpp_mapper' and c.mode~='candidate_tests' and c.mode~='scope_fixture' and c.mode~='resource_loadscreen') then return nil end
         count=count+1;if count>1000 then return nil end
         out[id]=c.mode
         if c.complete_server==true and c.mode=='real_fixture' and completeServerCases[id] then complete[id]=true end
@@ -84,7 +84,7 @@ function A:start(id,case,rev,tag)
     if not nonce then self:notify(j,'BLOCKED');return false end
     j.nonce=nonce;j.session=session;j.path=base..'requests/'..nonce;j.report=base..'reports/'..nonce..'.json'
     j.completeServer=complete and complete[case]==true
-    j.limit=(m[case]=='bot_socket' or m[case]=='bot_scenario') and 185000 or (m[case]=='real_fixture' or m[case]=='cpp_mapper' or m[case]=='candidate_tests') and 240000 or 930000
+    j.limit=(m[case]=='bot_socket' or m[case]=='bot_scenario') and 185000 or (m[case]=='real_fixture' or m[case]=='cpp_mapper' or m[case]=='candidate_tests' or m[case]=='resource_loadscreen') and 240000 or 930000
     local ok,raw=pcall(self.env.encode,{caseId=case,nonce=nonce,session=session})
     -- A ready marker is written LAST; the host will never consume an incomplete request document.
     if not ok or type(raw)~='string' or #raw>512 or not self:write(j.path..'.json',raw) or

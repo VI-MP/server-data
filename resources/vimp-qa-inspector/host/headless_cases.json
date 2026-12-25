@@ -2,6 +2,14 @@
   "schema": 1,
   "reference_commit": "8ad6933f62c604020bf4eb75e937ad7e924cb946",
   "cases": {
+    "QA.EXT.SPECTATE.SCOPE": {
+      "mode": "scope_fixture",
+      "scope": "Private actual player-replica scope transitions over normal UDP with four ordinary-granted synthetic peers; voice, visual, entity classes and rejoin remain separate.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.EXT.SPECTATE.SCOPE",
+      "title": "Spectate scope",
+      "requires": "explicit Stable v0.3.9 server digest and exact clean own Stable source checkout; offline build and private IPv4 loopback"
+    },
     "F1": {
       "mode": "bot_socket",
       "checks": [
@@ -3010,6 +3018,125 @@
       "id": "EXT.SRV.O02",
       "title": "EXT.SRV.O02",
       "requires": "Explicit hash-pinned first-party candidate directory supplied by operator, Python3 and Node v24+. No network except loopback."
+    },
+    "QA.EXT.META.REENTRY.UNCHANGED": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "entity_state_goes_only_to_who_sees_it"
+        },
+        {
+          "target": "server-lib",
+          "name": "script::tests::state_bag_handle_resolvers_follow_the_live_entity_registry"
+        },
+        {
+          "target": "server-lib",
+          "name": "script::tests::a_state_bag_dies_with_its_entity_and_its_player"
+        }
+      ],
+      "scope": "Actual scoped state write/delete recipient assertions, live bag-handle resolution and state readback, deleted/reused entity bag contains no stale value. This does NOT test unchanged value across remote scope-out and reentry, no new callback/visual representation recovery.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.EXT.META.REENTRY.UNCHANGED",
+      "title": "EXT / META / REENTRY / UNCHANGED",
+      "requires": "operator-owned VI:MP source checkout and installed offline Cargo; reviewed exact tests exist at 8ad6933f and Stable 0.3.9; no public server."
+    },
+    "QA.EXT.ZONE.DIMENSION.STATIONARY": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "new_identity_is_not_sent_to_seers_in_the_previous_bucket"
+        },
+        {
+          "target": "server-sim",
+          "name": "instant_pose_relay_stops_before_next_tick_when_a_player_switches_buckets"
+        },
+        {
+          "target": "server-sim",
+          "name": "queued_pose_batch_is_rechecked_after_a_bucket_switch"
+        }
+      ],
+      "scope": "Authoritative stationary routing bucket B return-to-A and current identity scope-in, immediate and buffered pose rejection in old bucket then delivery after return. No actual zone/colshape membership, activity eligibility, zone deletion or duplicate activity application witness.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.EXT.ZONE.DIMENSION.STATIONARY",
+      "title": "EXT / ZONE / DIMENSION / STATIONARY",
+      "requires": "operator-owned VI:MP source checkout and installed offline Cargo; reviewed exact tests exist at 8ad6933f and Stable 0.3.9; no public server."
+    },
+    "QA.EXT.STREAM.BUDGET.MIXED": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-lib",
+          "name": "entities::tests::saturated_pose_budget_reaches_every_id"
+        },
+        {
+          "target": "server-sim",
+          "name": "snapshot_budget::snapshot_budget_first_pose_scope"
+        },
+        {
+          "target": "server-sim",
+          "name": "snapshot_budget::snapshot_budget_wire_matrix"
+        },
+        {
+          "target": "server-sim",
+          "name": "people_are_shared_after_hello_npcs_within_their_own_limit"
+        },
+        {
+          "target": "server-sim",
+          "name": "traffic_claims_expand_vehicle_quota"
+        }
+      ],
+      "scope": "Actual per-client pose scheduler under one-pose budget reaches all 32 IDs including wraparound; first-pose range scope and quantitative 32-client wire measurement; independent NPC and traffic per-peer claim quota witnesses. These are separate tests, not mixed prop/NPC/vehicle physical streaming competition or native visibility/subject preservation.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.EXT.STREAM.BUDGET.MIXED",
+      "title": "EXT / STREAM / BUDGET / MIXED",
+      "requires": "operator-owned VI:MP source checkout and installed offline Cargo; reviewed exact tests exist at 8ad6933f and Stable 0.3.9; no public server."
+    },
+    "QA.EXT.SCOPE.OVERRIDE": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "culling_radius_is_directional_and_the_entity_wins_over_the_observer"
+        }
+      ],
+      "scope": "Exact actual Core range precedence in grid and non-grid: observer 500 m, hysteresis 550/551, entity override 900 m with 950/951 band, directional non-reciprocal view, bucket isolation, invalid argument refusal and resetting both to zero. No simultaneous two non-player entities, ID reuse or real client rendering.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.EXT.SCOPE.OVERRIDE",
+      "title": "EXT / SCOPE / OVERRIDE",
+      "requires": "operator-owned VI:MP source checkout and installed offline Cargo; reviewed exact tests exist at 8ad6933f and Stable 0.3.9; no public server."
+    },
+    "QA.EXT.VOICE.CROSSROUTE": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "proximity_voice_stays_in_the_routing_bucket"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_speaker_learns_who_hears_them"
+        },
+        {
+          "target": "server-lib",
+          "name": "script::tests::client_voice_channel_and_target_removals"
+        }
+      ],
+      "scope": "Synthetic voice datagrams (no recorded or played audio): proximity delivers within bucket only, explicitly named player receives across bucket; server acknowledgements/rate/mute and no recipient, client Lua target/channel add/remove/clear configuration. Not combined three-way channel+target+proximity overlap/dedup or native playback.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.EXT.VOICE.CROSSROUTE",
+      "title": "EXT / VOICE / CROSSROUTE",
+      "requires": "operator-owned VI:MP source checkout and installed offline Cargo; reviewed exact tests exist at 8ad6933f and Stable 0.3.9; no public server."
+    },
+    "QA.CLIENT.NUI.LOADSCREEN": {
+      "mode": "resource_loadscreen",
+      "checks": [],
+      "scope": "Actual vimp-loadscreen script lifecycle in Lua scheduler/native doubles; actual page messages and fade in standalone Chromium; no embedded game NUI or input routing proof.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.CLIENT.NUI.LOADSCREEN",
+      "title": "CLIENT / NUI / LOADSCREEN",
+      "requires": "sibling own vimp-loadscreen resource, installed Lua 5.4 and Node/Playwright Chromium; offline only"
     }
   }
 }

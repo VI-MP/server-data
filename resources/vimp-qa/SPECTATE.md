@@ -28,18 +28,20 @@ IsCamRendering, and IsGameplayCamRendering. The separate local camera case
 already demonstrated these API argument shapes in a mock. No unknown native
 rotation convention is assumed.
 
-## Scope extension explicitly not implemented
+## Scope extension: separate real-server headless route
 
 The project's SERVER-API.md documents the server-only VimpSpectate(id,target)
 API (nil/0 ends): additional target-area scope and proximity voice while
 retaining viewer-area scope, same routing bucket only, automatically ends when
-target leaves. That is not the script camera. QA.EXT.SPECTATE.SCOPE remains
-guided because the next safe test needs a dedicated, authorized private lab
-with three real actors, controlled scene distances/entity IDs at both
-locations, actor consent, baseline membership and membership deltas at
-start/target change/stop/disconnect, same-bucket rejection, and a restoration
-oracle. This camera observer never calls VimpSpectate, SetFocusEntity, culling
-overrides, voice or routing mutations to manufacture that evidence.
+target leaves. That is not the script camera. QA.EXT.SPECTATE.SCOPE now has
+a separate partial host recipe with an explicitly configured Stable binary
+digest and exact clean Stable source checkout. Four synthetic ordinary-granted
+loopback peers independently measure player replica memberships across nine
+phases; the Windows standalone run observed all 45 membership sets. The
+host-integrated wrapper has its own mocked dispatch/cancellation tests.
+Voice, camera/pixels, mixed entity classes, fresh rejoin and rate remain
+separate. See tests/qa-inspector/scope_lab/README.md. This I5 camera observer
+itself never calls VimpSpectate, SetFocusEntity, culling or routing mutations.
 
 Run mocks from repository root:
 

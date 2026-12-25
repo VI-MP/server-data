@@ -7,7 +7,7 @@ class Batch(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp)/"new"
             a=argparse.Namespace(out=str(path),kind="all",start_at=None,repo=None,server_bin=None,bot_bin=None)
-            with contextlib.redirect_stdout(io.StringIO()):
+            with contextlib.redirect_stdout(io.StringIO()),patch.object(runner.qa_loadscreen,"loadscreen_case",side_effect=runner.Blocked("resource toolchain unavailable in fixture")):
                 self.assertEqual(runner.run_all(a),2)
             s=json.loads((path/"summary.json").read_text())
             self.assertEqual(s["completed"],len(runner.CASES))

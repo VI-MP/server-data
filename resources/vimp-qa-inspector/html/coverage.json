@@ -3059,6 +3059,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "local",
+      "runner": "inspector finite local NPC or prop contact",
+      "partial": true
     }
   ],
   "X3": [
@@ -3405,6 +3410,11 @@
     }
   ],
   "QA.PERF.VIEWER": [
+    {
+      "mode": "lab",
+      "runner": "inspector private bound receiver visibility timing",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",
@@ -3973,6 +3983,11 @@
   ],
   "QA.CLIENT.NUI.LOADSCREEN": [
     {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
@@ -4016,6 +4031,11 @@
   ],
   "QA.CLIENT.CAMERA.INTERP": [
     {
+      "mode": "local",
+      "runner": "inspector runtime state",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
@@ -4034,6 +4054,11 @@
     }
   ],
   "QA.CLIENT.COLLISION.SUPPORT": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",
@@ -5033,6 +5058,11 @@
   ],
   "QA.EXT.TRAINER.STREAM.RECREATE": [
     {
+      "mode": "local",
+      "runner": "inspector actual local metadata generations and stale callbacks",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
@@ -5100,6 +5130,11 @@
   ],
   "QA.EXT.VISE.CAMERA.PHOTO": [
     {
+      "mode": "local",
+      "runner": "inspector actual two-FOV game-only photo metadata",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
@@ -5138,6 +5173,11 @@
   ],
   "QA.EXT.SPECTATE.SCOPE": [
     {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
@@ -5148,6 +5188,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
     }
   ],
   "QA.EXT.META.REENTRY.UNCHANGED": [
@@ -5155,6 +5200,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
     }
   ],
   "QA.EXT.ZONE.DIMENSION.STATIONARY": [
@@ -5162,6 +5212,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
     }
   ],
   "QA.EXT.ATTACH.REPARENT": [
@@ -5181,6 +5236,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
     }
   ],
   "QA.EXT.NUI.STACK.OWNERSHIP": [
@@ -5207,6 +5267,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
     }
   ],
   "QA.EXT.ANIM.PHASE.CALIBRATION": [

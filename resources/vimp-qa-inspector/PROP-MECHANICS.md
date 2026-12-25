@@ -1,6 +1,6 @@
 # Local script-prop mechanics (partial routes)
 
-These three cases run automatically in the private local-visual loopback
+These four cases run automatically in the private local-visual loopback
 Inspector. All models are checked with `IsModelValid`, `IsModelAnObject` and
 `GetModelDimensions`; the primary model name is the repository-owned mapdemo
 default `prop_barrier_windsock_01a`. It is not assumed to exist in every build.
@@ -15,6 +15,15 @@ source object. A clear, flat scene and local entity pools are required.
   prop, detach, re-attach and detach, then delete all own fixtures. This is NOT a
   natural pickup/hand/hat/bag or locomotion animation and does not prove observer
   replication or bone-specific appearance.
+- `QA.EXT.ATTACH.REPARENT`: create two distinct local peds and one unique local
+  child, verify both parent relationships are exclusive (A → detached → B),
+  move each parent independently and observe the expected child's relative
+  transform and unaffected other parent across four consecutive reads. Delete
+  detached A only after B owns the child and confirm B and child are unchanged
+  across another four reads. Finally detach and remove the remaining own
+  fixtures. The fixed graph does not accept arbitrary handles or cyclic links;
+  no unsafe engine calls on foreign entities. This covers local script-root
+  reparenting only, not bone-specific mounts/carry animation or network handover.
 - `QA.EXTRA.PROP.DYNAMIC`: spawn one local dynamic and one local frozen control;
   keep collisions disabled, request a bounded low-speed velocity, measure actual
   translation/speed, check the frozen control did not move, restore freeze and
@@ -48,6 +57,25 @@ and `SetEntityVelocity(entity,vector)`. The committed SDK docs give the
 `L3` needs a verified hand bone/prop pair, while true bag/hat/wardrobe/pickup
 Interaction cases require their own real engine task and item/model IDs. This
 module deliberately does not stand in for them. Their blocked status is retained.
+
+Other unresolved composite cases:
+
+- `QA.EXTRA.STATE.SURFACE`: direct wetness setters/clear calls are listed, but
+  neither a natural traversable wet/dirty/clean scene nor an independent ped
+  surface-state getter is verified. Require a build-specific, reproducible safe
+  terrain/material route and an independent surface-state or visual witness.
+  Vehicle dirt APIs do not establish ped clothing surface state.
+- `QA.EXTRA.WORLD.BREAKABLE`: a fragment-bone break callable is listed, but
+  no confirmed owned breakable fixture with bounded debris lifetime and
+  independent fragment-state readback exists here. Require an authorized
+  model/hash, local-only fragmentation semantics, observable intact/broken
+  oracle and own debris enumeration/cleanup, before stimulating such effects.
+- `QA.EXTRA.STREAM.SCENE`: individual local ped/prop/vehicle creation is not
+  evidence of streamed composite scene correctness. Local ped clothes are not
+  settable by the documented local-player wardrobe API. Require a real
+  owner/observer pair, verified shared fixture/model/outfit identities and
+  ordered enter/exit/late-join observations; avoid altering the viewer's
+  appearance to pretend a shared NPC outfit is supported.
 
 Run from repo root:
 

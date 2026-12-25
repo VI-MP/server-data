@@ -439,6 +439,45 @@ A['QA.EXT.VISE.SCENARIO.CATALOG']={required=req(scenarioReq,'IsPedHuman','IsPedM
         return true,why,catalogMetrics(s),false
     end}
 
+-- Rig incompatibility guard: exercise the actual own male-only scenario
+-- eligibility check on an actual female human fixture, without invoking
+-- the rejected engine task. Positive control demonstrates compatible
+-- scenario start/exit on the very same model, not a blanket deny.
+local function rigMetrics(s)
+    return {m('Fixture rig','verified female human'),m('Male-only scenario',s.rejectedRig and 'rejected before task' or 'not verified'),
+        m('Model/anchor preserved',s.identityPreserved and 'observed' or 'not verified'),
+        m('Compatible start',s.starts and s.starts>0 and 'observed' or 'not observed'),
+        m('Compatible exit',s.stops and s.stops>0 and 'observed' or 'not observed')}
+end
+A['QA.EXT.TRAINER.MODEL.INCOMPATIBLE']={required=req(scenarioReq,'IsPedHuman','IsPedMale','GetEntityModel'),description='Verify real rig eligibility rejection and compatible scenario positive control. No forced incompatible engine clip.',coverage='partial',sequence=true,privateOnly=true,
+    action=function(c)
+        if c.mode~='local-visual' or not own(c) then return false,'Rig guard requires private loopback owned fixture' end
+        if read(c,'IsPedHuman')~=true or read(c,'IsPedMale')~=false then return false,'Require a verified female human fixture to exercise male-only guard; other rigs not forced.' end
+        local before=read(c,'GetEntityModel');local p=coords(c)
+        if not p or type(before)~='number' or math.type(before)~='integer' or before==0 or read(c,'IsPedUsingAnyScenario',true)~=false then return false,'Exact fixture identity and inactive scenario required' end
+        -- Reuse actual production scenarioAction's male-only guard; it must
+        -- reject before stop/task logic, and no engine clip is forced.
+        local ok,why=scenarioAction(c,{scenarios.binocular},750,false)
+        if ok~=false or why~='Binocular scenario requires confirmed male fixture' then return false,'Own rig eligibility guard did not reject as expected' end
+        local after=coords(c)
+        if not after or distance(p,after)>.05 or read(c,'GetEntityModel')~=before or read(c,'IsPedUsingAnyScenario',true)~=false then return false,'Rejected scenario changed fixture identity, pose anchor or active task' end
+        local started,err=scenarioAction(c,{scenarios.phone},750,false)
+        if not started then return false,err end
+        local s=c.state;s.rejectedRig=true;s.identityPreserved=true;s.rigModel=before
+        return true,'Actual female rig rejected the male-only catalog task; starting compatible positive control.',rigMetrics(s)
+    end,
+    tick=function(c)
+        local s=c.state;local p=coords(c)
+        if not p or distance(p,s.origin)>1.5 or read(c,'GetEntityModel')~=s.rigModel or read(c,'IsPedHuman')~=true or read(c,'IsPedMale')~=false then return false,'Fixture model/rig changed during positive control',rigMetrics(s) end
+        local ok,why=scenarioTick(c)
+        if not ok then return false,why,rigMetrics(s) end
+        if s.phase=='done' then
+            if s.starts~=1 or s.stops~=1 or read(c,'IsPedUsingAnyScenario',true)~=false then return false,'Compatible control start/exit not observed',rigMetrics(s),true end
+            return true,'Own catalog rig guard rejected male-only task and compatible native scenario started/exited on same female model. Actual engine clip incompatibility/deformation still unverified.',rigMetrics(s),true
+        end
+        return true,why,rigMetrics(s),false
+    end}
+
 -- Existing local primitives are reused as actual stimuli with case-specific honest scope,
 -- not as arbitrary substitutes. Their readbacks already sample locomotion, root heading and height.
 local function reuse(id,base,description)

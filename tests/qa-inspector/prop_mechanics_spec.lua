@@ -37,6 +37,7 @@ function HasModelLoaded(k)return k==P or k==O end
 function RequestModel(k)error('unnecessary request')end
 function SetModelAsNoLongerNeeded(k)end
 local function create(kind,key,x,y,z,dyn)
+ if opts.duplicatePed and kind=='ped' and nextId==21 then return 21 end
  nextId=nextId+1;local h=nextId;entities[h]={kind=kind,key=key,pos=xyz(x,y,z),collision=true,network=false,dynamic=dyn,freeze=false,vel=xyz(0,0,0)}
  calls[#calls+1]={'create',h,kind,dyn};witness.created=(witness.created or 0)+1;return h
 end
@@ -49,7 +50,9 @@ function SetEntityCollision(h,v,a,b)assert(v==false and a==false and b==false);l
 function GetEntityCollisionDisabled(h)return entities[h].collision==false end
 function IsEntityAttached(h)return entities[h].to~=nil end
 function GetEntityAttachedTo(h)return entities[h].to or 0 end
-function IsEntityAttachedToEntity(h,k)return entities[h].to==k end
+function IsEntityAttachedToEntity(h,k)
+ return entities[h].to==k or (opts.doubleRelationship==true and entities[h].to==22 and k==21)
+end
 function AttachEntityToEntity(h,k,bone,offset,rot,a,b,c,d,order)
  assert(own(h).kind=='prop' and own(k).kind=='ped' and bone==0 and a==false and b==false and c==false and d==true and order==2)
  log('attach',h,k);witness.attach=(witness.attach or 0)+1
@@ -60,13 +63,15 @@ end
 function DetachEntity(h,a,b)assert(a==true and b==true and own(h).to~=nil);log('detach',h);witness.detach=(witness.detach or 0)+1;if not opts.noDetach then own(h).to=nil end end
 function SetEntityCoordsNoOffset(h,v,a,b,c,d)
  assert(own(h).kind=='ped' and a==false and b==false and c==false and d==-1.0);log('move',h);own(h).pos=copy(v)
+ if opts.oldParentInfluences and h==21 and witness.attach==2 then for _,e in pairs(entities)do if e.to==22 then e.pos.x=e.pos.x+1 end end end
  if not opts.noFollow then for _,e in pairs(entities)do if e.to==h then e.pos=xyz(v.x+e.off.x,v.y+e.off.y,v.z+e.off.z)end end end
  if opts.controlMoved then for _,e in pairs(entities)do if e.kind=='prop' and e.to==nil then e.pos.x=e.pos.x+1 end end end
 end
 function SetEntityVelocity(h,v)assert(own(h).kind=='prop' and own(h).dynamic==true);assert(not own(h).collision);log('velocity',h,v.x);own(h).vel=copy(v)end
 function IsEntityStatic(h)return not entities[h].dynamic or entities[h].freeze end
 function GetEntitySpeed(h)local e=entities[h];return e.freeze and 0 or math.sqrt(e.vel.x^2+e.vel.y^2+e.vel.z^2)end
-local function delete(kind,h)assert(own(h).kind==kind);log('delete',h,kind);entities[h]=nil;witness.deleted=(witness.deleted or 0)+1 end
+local function delete(kind,h)assert(own(h).kind==kind);
+ if opts.oldParentRemovalInfluences and h==21 then for _,e in pairs(entities)do if e.to==22 then e.pos.x=e.pos.x+1 end end end;log('delete',h,kind);entities[h]=nil;witness.deleted=(witness.deleted or 0)+1 end
 function DeleteObject(h)delete('prop',h)end
 function DeletePed(h)delete('ped',h)end
 local function advance(ms)
@@ -104,4 +109,21 @@ init();ep='example.invalid:7791';QAAppearance.run(C,ctx());finish('BLOCKED');che
 init();entities[77]={kind='car',pos=xyz(3,-1.5,1),network=true};QAAppearance.run(C,ctx());finish('BLOCKED');check(not witness.created,'nearby vehicle preflight')
 -- Cancel mid-velocity window: controller deletes owned children/props immediately.
 init();QAAppearance.run(D,ctx());step();check(witness.created==2 and coroutine.status(thread)=='suspended','motion in progress');granted=false;QAAppearance.cancel();drain();check(witness.created==witness.deleted and #reportRows==2 and reportRows[2].status=='RUNNING','cancel no terminal success/leak')
+local R='QA.EXT.ATTACH.REPARENT'
+init();check(QAAppearance.supports(R) and QAAppearance.run(R,ctx()),R);finish('INCONCLUSIVE')
+check(witness.attach==2 and witness.detach==2 and witness.created==3,'two parents and one unique child')
+local expected={'attach:23:21','move:21','detach:23','attach:23:22','move:21','move:22','delete:21','detach:23','delete:23','delete:22'}
+local actual={}
+for _,r in ipairs(calls) do
+ if r[1]=='attach' then actual[#actual+1]=r[1]..':'..r[2]..':'..r[3]
+ elseif r[1]=='move' or r[1]=='detach' or r[1]=='delete' then actual[#actual+1]=r[1]..':'..r[2] end
+end
+check(table.concat(actual,',')==table.concat(expected,','),'exclusive transition, independent motion and old-parent retirement order')
+for _,bad in ipairs({'noAttach','noDetach','noFollow','doubleRelationship','oldParentInfluences','oldParentRemovalInfluences','duplicatePed'})do
+ init({[bad]=true});QAAppearance.run(R,ctx());finish('BLOCKED')
+end
+init();profile='public-observer';QAAppearance.run(R,ctx());finish('BLOCKED');check(not witness.created,'reparent public refused')
+init();entities[77]={kind='car',pos=xyz(5,2,1),network=true};QAAppearance.run(R,ctx());finish('BLOCKED');check(not witness.created,'reparent destination clearance preflight')
+init({noFollow=true});QAAppearance.run(R,ctx());step();check(witness.created==3 and coroutine.status(thread)=='suspended','reparent pending movement')
+granted=false;QAAppearance.cancel();drain();check(witness.created==witness.deleted,'reparent cancellation removes all owned objects')
 print(('prop mechanics: %d PASS (local API mocks)'):format(count))

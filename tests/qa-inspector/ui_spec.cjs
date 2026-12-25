@@ -58,6 +58,21 @@ const types={'.html':'text/html','.js':'application/javascript','.css':'text/css
  await push();await page.waitForFunction(()=>!document.getElementById('suiteStop').disabled);
 
  await page.locator('#suiteStop').click();await page.waitForTimeout(50);check(calls.some(c=>c.name==='qaSuiteStop'),'stop callback');
+ status={...status,suite:{running:false,done:1,total:421,phase:'STOPPED',nextId:'F2',combined:true,counts:{INCONCLUSIVE:1},localCounts:{PASS:1},headlessCounts:{PASS:1}},resumeSuite:{nextId:'F2'}};await push();await page.waitForFunction(()=>!document.getElementById('suiteResume').disabled);
+ check((await page.locator('#suiteStatus').textContent()).includes('F2'),'explicit combined continuation');
+ await page.locator('#suiteScope').selectOption('combined');await page.locator('#suiteResume').click();await page.waitForTimeout(50);
+ check(calls.some(c=>c.name==='qaSuiteResume'&&c.body.captureConsent===false),'resume NUI callback fresh consent off');
+ await page.locator('#suiteStart').click();await page.waitForTimeout(50);check(calls.some(c=>c.name==='qaSuiteStart'&&c.body.scope==='combined'),'combined scope actual NUI callback');
+ status={...status,resumeSuite:null,suite:{...status.suite,running:true,phase:'SELECT'}};await push();await page.waitForFunction(()=>document.getElementById('suiteStatus').textContent.includes('LOCAL PASS 1'));
+ check((await page.locator('#suiteStatus').textContent()).includes('HEADLESS PASS 1')&&(await page.locator('#suiteStatus').textContent()).includes('Visual remoto NOT_RUN'),'separate lanes and remote visual disclaimer');
+ await page.evaluate(t=>window.postMessage({type:'qa:suite-snapshot',token:t,summary:{done:1,total:421,combined:true},results:[{id:'F1',status:'INCONCLUSIVE',scope:'combined',visual:'NOT_RUN',lanes:{local_fixture:{status:'PASS',metrics:[{label:'local metric',value:1}]},headless:{status:'PASS',metrics:[{label:'Headless',value:'PASS'}]}}}]},'*'),status.token);
+ await page.waitForFunction(()=>document.getElementById('suiteExport').value.includes('local_fixture'));const combined=JSON.parse(await page.locator('#suiteExport').inputValue());check(combined.results.length===1&&combined.results[0].lanes.headless.status==='PASS'&&combined.results[0].visual==='NOT_RUN','one aggregate checkpoint row with both lanes');
+ status={...status,hostAvailable:true,host:{status:'PASS',completeServer:true,nonce:'f'.repeat(32)}};await push();
+ await page.waitForFunction(()=>document.getElementById('hostStatus').textContent.includes('Visual no aplica'));check((await page.locator('#hostStatus').textContent()).includes('Caso completo de servidor'),'pure-server independent label');
+ await page.evaluate(t=>window.postMessage({type:'qa:suite-snapshot',token:t,summary:{done:1,total:421,combined:true},results:[{id:'EXT.SRV.D04',status:'PASS',scope:'server',visual:'NOT_RUN',visualApplicable:false,lanes:{local_fixture:{status:'BLOCKED',metrics:[]},headless:{status:'PASS',complete_server:true,metrics:[]}}}]},'*'),status.token);
+ await page.waitForFunction(()=>document.getElementById('suiteExport').value.includes('EXT.SRV.D04'));check(JSON.parse(await page.locator('#suiteExport').inputValue()).results[0].scope==='server','exact pure-server checkpoint accepted');
+ await page.evaluate(t=>window.postMessage({type:'qa:suite-snapshot',token:t,summary:{done:1,total:421,combined:true},results:[{id:'F1',status:'PASS',scope:'combined',visual:'NOT_RUN',lanes:{local_fixture:{status:'PASS',metrics:[]},headless:{status:'PASS',metrics:[]}}}]},'*'),status.token);
+ await page.waitForTimeout(35);check(JSON.parse(await page.locator('#suiteExport').inputValue()).results[0].id==='EXT.SRV.D04','reject bogus aggregate visual case PASS');
  status={...status,suiteAllowed:false,suite:null};
  // Create a clearly-labeled interface-only preview. This does not represent game footage or test results.
  status={...status,runId:'',status:'NOT_RUN',metrics:[],targetMode:'preview',message:'Vista previa de interfaz; el juego no está abierto.',canRun:false};await push();await page.waitForFunction(()=>document.querySelector('#runStatus').textContent.includes('NO EJECUTADO'));

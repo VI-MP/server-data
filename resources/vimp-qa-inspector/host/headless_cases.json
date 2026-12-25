@@ -2608,22 +2608,24 @@
       "checks": [
         "EXT.SRV.D04"
       ],
-      "scope": "Actual VI:MP server writes two committed rows, opens a second transaction and modifies both without committing; host observes prior snapshot, force-kills owned server, relaunches same DB, verifies rollback, commits a new transaction and independently checks integrity. Only disposable SQLite; not arbitrary host/power failure.",
-      "result_scope": "headless only; no visual certification",
+      "scope": "Actual VI:MP server writes two committed rows, opens a second transaction and modifies both without committing; host observes prior snapshot, force-kills owned server, relaunches same DB, verifies rollback, commits a new transaction and independently checks integrity. Only disposable SQLite; not arbitrary host/power failure. Online SQLite backup while recovered server is running; restore replaces a distinct disposable DB containing deliberately different data and a sentinel table; third actual server opens the restored DB, verifies snapshot and integrity; original remains unchanged.",
+      "result_scope": "server-only catalog criteria; no visual certification",
       "id": "EXT.SRV.D04",
       "title": "EXT / SRV / D04",
-      "requires": "explicit trusted local vimp-server binary; disposable IPv4 loopback resources and database. No public server."
+      "requires": "explicit trusted local vimp-server binary; disposable IPv4 loopback resources and database. No public server.",
+      "complete_server": true
     },
     "EXT.SRV.D06": {
       "mode": "real_fixture",
       "checks": [
         "EXT.SRV.D06"
       ],
-      "scope": "Real server resource executes failed schema migration in VimpDbTransaction, verifies DDL/data/version rollback, applies migration once and runs same migration idempotently. Host independently verifies account rows, one migration and unrelated witness table. Fixture migration policy only.",
-      "result_scope": "headless only; no visual certification",
+      "scope": "Real server resource executes failed schema migration in VimpDbTransaction, verifies DDL/data/version rollback, applies migration once and runs same migration idempotently. Host independently verifies account rows, one migration and unrelated witness table. Fixture migration policy only. Account count, version, integrity and unrelated table schema independently verified.",
+      "result_scope": "server-only catalog criteria; no visual certification",
       "id": "EXT.SRV.D06",
       "title": "EXT / SRV / D06",
-      "requires": "explicit trusted local vimp-server binary; disposable IPv4 loopback resources and database. No public server."
+      "requires": "explicit trusted local vimp-server binary; disposable IPv4 loopback resources and database. No public server.",
+      "complete_server": true
     },
     "EXT.SRV.D07": {
       "mode": "real_fixture",

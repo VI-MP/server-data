@@ -112,6 +112,22 @@ class BridgeTests(unittest.TestCase):
             self.dispatch(a);p=Path(a.out)/'result.json';r=json.loads(p.read_text());r['case']='F2';r['visual_status']='PASS';p.write_text(json.dumps(r));return 0
         self.b.dispatcher=wrong;n=self.request();self.assertTrue(self.b.claim_one());self.assertEqual(self.report(n)['headless_status'],'BLOCKED')
 
+    def test_complete_case_requires_exact_server_fixture_witness(self):
+        # Synthetic result boundary test; real fixture implementation is tested separately.
+        def complete(a):
+            self.dispatch(a);p=Path(a.out)/'result.json';r=json.loads(p.read_text())
+            r.update(status='PASS',complete_server=True,visual_applicable=False,
+                     subchecks=[{'status':'PASS','complete_server':True,'evidence':'real-loopback-resource','server_sha256':'a'*64}])
+            p.write_text(json.dumps(r));return 0
+        self.b.dispatcher=complete
+        n=self.request('EXT.SRV.D04');self.assertTrue(self.b.claim_one());self.assertEqual(self.report(n)['headless_status'],'PASS')
+        self.assertIs(self.report(n)['complete_server'],True);self.assertEqual(self.report(n)['visual_status'],'NOT_RUN')
+        n=self.request('F1');self.assertTrue(self.b.claim_one());self.assertEqual(self.report(n)['headless_status'],'BLOCKED')
+        def empty(a):
+            complete(a);p=Path(a.out)/'result.json';r=json.loads(p.read_text());r['subchecks']=[];p.write_text(json.dumps(r));return 0
+        self.b.dispatcher=empty
+        n=self.request('EXT.SRV.D06');self.assertTrue(self.b.claim_one());self.assertEqual(self.report(n)['headless_status'],'BLOCKED')
+
     def test_session_restart_cancels_old_and_does_not_replay(self):
         n=self.request()
         b2=bridge.Bridge(self.resource,self.root/'evidence',self.args,self.dispatch)

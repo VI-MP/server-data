@@ -73,7 +73,7 @@ if type(QAHostBridge)=='table' and type(LoadResourceFile)=='function' and type(S
         read=function(path) return LoadResourceFile(GetCurrentResourceName(),path) end,
         write=function(path,value) return SaveResourceFile(GetCurrentResourceName(),path,value,#value) end,
         decode=json.decode,encode=json.encode,
-        notify=function(id,case,rev,tag,status,nonce) TriggerClientEvent(event..'headlessUpdate',id,case,rev,tag,status,nonce) end})
+        notify=function(id,case,rev,tag,status,nonce,completeServer) TriggerClientEvent(event..'headlessUpdate',id,case,rev,tag,status,nonce,completeServer==true) end})
 end
 RegisterNetEvent(event..'headlessStart',function(case,rev,tag)
     local id=tonumber(source);if hostBridge and id then hostBridge:start(id,case,rev,tag) end

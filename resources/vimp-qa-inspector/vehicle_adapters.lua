@@ -17,6 +17,10 @@ local verifiedModels={
 }
 
 Q.byId={
+    V14={adapter='contact',target='vehicle',coverage='PARTIAL',detail='Owned local NPC-driven car physically pushes exact empty unfrozen local target car; contact and forward displacement measured. Pushing by hand and shared ownership remain untested.'},
+    X2={adapter='contact',target='vehicle',coverage='PARTIAL',detail='Exact local driven/parked car contact and target displacement; another player owning the target and remote collision replication untested.'},
+    X7={adapter='contact',target='prop',coverage='PARTIAL',detail='Owned local car and documented dynamic prop exact pair contact plus forward displacement while both unfrozen. Remote collision replication untested.'},
+    ['QA.EXTRA.VEHICLE.VELOCITY-COLLISION']={adapter='contact',target='vehicle',coverage='PARTIAL',detail='Exact local car pair contact, measured driver speed and target displacement with no injected impulse. Remote convergence remains untested.'},
     D18={adapter='mechanic',mechanic='D18',model='lowline',coverage='PARTIAL',detail='Own vehicle actual fuel capacity/litres/fraction getter; set quarter and three-quarter tank, verify and restore original litres. Battery and fuel synchronization/persistence remain unverified.'},
     T1={adapter='traffic',traffic='moving',coverage='PARTIAL',detail='Read-only local nonmission, nonshared NPC-driven vehicle trajectory measured near viewer; remote population ownership not certified.'},
     T2={adapter='traffic',traffic='parked',coverage='PARTIAL',detail='Read-only local nonmission empty stopped vehicle sampled continuously; latejoin persistence remains unverified.'},
@@ -64,24 +68,19 @@ local reasons={
     V8='Passenger shooting is a separate multi-actor combat test, not a local parked preview.',
     V11='Owner disconnect needs two game clients, server leases and isolated fixture entities.',
     V12='Two game clients plus controlled network impairment and logs; not local playback.',
-    V14='Requires real actor and isolated collision area; no ambient or foreign vehicle mutation.',
     K4='Requires verified helicopter model, launch area and flight pilot.',
     K6='Requires consenting test actor and verified aircraft/parachute task sequence.',
     K7='Requires verified train track/rolling stock and known spawn/occupant semantics; not normal vehicle creation.',
     K8='Requires compatible hydraulic/special model and confirmed mechanism contract.',
     X1='Two real players and a bounded, isolated collision track; no public collision stimulus.',
-    X2='Two consenting actors and tracked fixture vehicles; never target parked ambient cars.',
     X3='Consenting test actor and controlled nonlethal collision stimulus in private lab.',
     X4='WorldSync-owned test NPC and server identity observer required; never target ambient NPCs.',
     X5='Two real consenting actors required.',
     X6='Two real consenting actors and known owned vehicle; needs passenger/standing physics observation.',
-    X7='Requires verified prop and isolated contact track; generic collision getter does not identify pair.',
     X8='Requires private lab explosion fixture and verified participants/prop ownership.',
     ['QA.EXTRA.VEHICLE.TRAIN']='Verified train compositional/track fixtures plus real observers required.',
     ['QA.EXTRA.VEHICLE.PARKED-HANDOVER']='Requires server migration/late join real runner; local stationary preview cannot prove it.',
-    ['QA.EXTRA.VEHICLE.VELOCITY-COLLISION']='Needs controlled two-game contact scene with measured convergence.',
     ['QA.EXTRA.VEHICLE.DENSITY-MIX']='Requires multiple approved classes, isolated server, and measured entity generation/ownership.',
-    ['QA.CLIENT.BLIP.ENTITY']='BlipAddForEntity ABI is listed, but extra parameters meaning not verified in local API docs. Do not guess.',
 }
 Q.blocked=reasons
 
@@ -123,12 +122,13 @@ end
 -- release callback MUST call cleanup. A late asynchronous result is independently
 -- disposed after it is returned; a cancelled state may never publish a result.
 local function ledger(ctx,e)
-    local s={closed=false,peds={},vehicles={},markers={},blips={},claims={},cleanupProblems=0,beforeVehicles={},protectedVehicles={}}
+    local s={closed=false,peds={},vehicles={},props={},markers={},blips={},claims={},cleanupProblems=0,beforeVehicles={},protectedVehicles={}}
     local function localEntity(ent,kind)
         local h=ent.handle
         if not handle(h) or e.DoesEntityExist(h)~=true then return false end
         if kind=='ped' and (e.IsEntityAPed(h)~=true or e.IsPedAPlayer(h)~=false or h==e.PlayerPedId()) then return false end
         if kind=='vehicle' and e.IsEntityAVehicle(h)~=true then return false end
+        if kind=='prop' and (e.IsEntityAnObject(h)~=true or e.IsEntityAttached(h)~=false)then return false end
         return key(e.GetEntityModel(h))==ent.key and e.NetworkGetEntityIsNetworked(h)==false
     end
     s.localEntity=localEntity
@@ -145,7 +145,7 @@ local function ledger(ctx,e)
             end)
             if not good or not empty then s.cleanupProblems=s.cleanupProblems+1;return false end
         end
-        local removed=pcall(kind=='ped' and e.DeletePed or e.DeleteVehicle,ent.handle)
+        local removed=pcall(kind=='ped' and e.DeletePed or kind=='prop' and e.DeleteObject or e.DeleteVehicle,ent.handle)
         if not removed then s.cleanupProblems=s.cleanupProblems+1 end
         return removed
     end
@@ -193,6 +193,7 @@ local function ledger(ctx,e)
         for _,fn in ipairs(s.beforeVehicles)do
             local ok,done=pcall(fn);if not ok or done~=true then s.cleanupProblems=s.cleanupProblems+1 end
         end
+        for _,p in ipairs(s.props)do deleteEntity(p,'prop')end
         for _,p in ipairs(s.peds)do deleteEntity(p,'ped')end
         for _,v in ipairs(s.vehicles)do deleteEntity(v,'vehicle')end
     end
@@ -202,7 +203,7 @@ local function ledger(ctx,e)
         local ok,owned=pcall(localEntity,ent,kind)
         if not ok or not owned then bad('Created entity identity or local-only status unconfirmed; do not mutate it') end
         if s.closed or not ctx.isCurrent() then deleteEntity(ent,kind);bad('Selection cancelled after async creation') end
-        local list=kind=='ped' and s.peds or s.vehicles
+        local list=kind=='ped' and s.peds or kind=='prop' and s.props or s.vehicles
         list[#list+1]=ent
         return ent
     end
@@ -966,11 +967,15 @@ local function runTraffic(id,ctx,e,s,metrics)
         if id.traffic=='parked' then return o.driver==0 and o.passengers==0 and o.speed<=0.15 and o.stopped end
         return o.driver~=0 and o.speed<=0.2 and o.stopped and o.light==true
     end
-    local chosen=nil
+    local chosen=nil;local cursor=1
     local function selectCandidate()
         local list=e.GetGamePool('CVehicle');if type(list)~='table' or #list>1024 then bad('Traffic pool unavailable or exceeds bounded observation budget')end
         local candidates={}
-        for _,h in ipairs(list)do
+        if #list==0 then return nil end
+        cursor=(cursor-1)%#list+1
+        local budget=math.min(#list,128)
+        for _=1,budget do
+            local h=list[cursor];cursor=cursor%#list+1
             if #candidates>=32 then break end
             local o=sample(h);if o and matching(o) then candidates[#candidates+1]=o end
         end
@@ -1007,6 +1012,167 @@ local function runTraffic(id,ctx,e,s,metrics)
     -- Read-only sample finished. Never manipulate or delete ambient handles.
 end
 
+-- Controlled local physical contact. No weapon, explosion, artificial impulse,
+-- networked target, player target, or mutation of an ambient entity is used.
+local function runContact(id,ctx,e,s,metrics)
+    if not (ctx.config and ctx.config.allowDriving==true)then bad('Physical fixture contact requires explicit grant-suite in isolated loopback lab')end
+    requireFns(e,functions.vehicle)
+    requireFns(e,{'GetEntityForwardVector','GetModelDimensions','IsEntityFrozen','GetEntityCollisionDisabled','IsEntityTouchingEntity',
+        'TaskVehicleDriveToCoord','OverrideVehicleMaxSpeed','TaskEnterVehicle','ClearPedTasks','GetVehiclePedIsIn','SetVehicleDoorsLocked','vector3'})
+    if id.target=='prop' then requireFns(e,{'CreateObject','DeleteObject','IsEntityAnObject','IsEntityAttached','IsModelAnObject'})end
+    if type(e.Citizen)~='table' or type(e.Citizen.PointerValueVector)~='function' then bad('Verified model bounds pointer API unavailable')end
+    local p,v=playerOrigin(e);if e.IsPedInAnyVehicle(v,false)~=false then bad('Viewer on foot required')end
+    local carKey=verifiedVehicleKey(e,'lowline')
+    -- The same full-key GetModelDimensions pointer contract as the existing
+    -- VI:MP appearance/prop fixtures; measured bounds gate our safety corridor.
+    local function dimensions(k,limit)
+        local lo,hi=e.GetModelDimensions(k,e.Citizen.PointerValueVector(),e.Citizen.PointerValueVector())
+        if not point(lo) or not point(hi) or hi.x<=lo.x or hi.y<=lo.y or hi.z<=lo.z then bad('Exact fixture model bounds unavailable')end
+        local rx,ry=math.max(math.abs(lo.x),math.abs(hi.x)),math.max(math.abs(lo.y),math.abs(hi.y))
+        local r=math.sqrt(rx*rx+ry*ry)
+        if r<0.15 or r>limit or hi.z-lo.z>4 then bad('Fixture dimensions exceed conservative lab envelope')end
+        return r
+    end
+    local carAt=ground(e,p,p.x+9,p.y)
+    nearbyClear(e,carAt,{[v]=true},6)
+    local carClaim=loadModel(ctx,e,s,carKey,metrics,'Driver model ready')
+    local carRadius=dimensions(carKey,3.8)
+    local car=spawnOwnedVehicle(ctx,e,s,metrics,carKey,carAt,0,true,'Driver vehicle',function()
+        if d2(e.GetEntityCoords(v,false),p)>9 then bad('Viewer left contact preparation')end
+        nearbyClear(e,carAt,{[v]=true},carRadius+2)
+    end)
+    s.releaseClaim(carClaim)
+    local ch=car.handle
+    if e.GetEntityCollisionDisabled(ch)~=false or e.IsEntityFrozen(ch)~=true then bad('Driver fixture collision/frozen state unavailable')end
+    -- Route follows the game's actual forward vector, not a guessed heading
+    -- conversion. Reject a route aimed toward the viewer or blocked corridor.
+    local forward=e.GetEntityForwardVector(ch)
+    if not point(forward) or math.abs(forward.z)>0.2 then bad('Driver forward vector unavailable or slope too steep')end
+    local len=math.sqrt(forward.x^2+forward.y^2)
+    if len<0.5 or len>1.5 then bad('Invalid driver forward vector')end
+    local dx,dy=forward.x/len,forward.y/len
+    local function offset(t,side)local a=ground(e,p,carAt.x+dx*t-dy*(side or 0),carAt.y+dy*t+dx*(side or 0));if math.abs(a.z-carAt.z)>0.35 then bad('Contact corridor not level')end;return a end
+    local targetKey,targetRadius,targetClaim
+    if id.target=='vehicle'then targetKey=carKey;targetRadius=carRadius
+    else
+        -- CLIENT-API.md/MAPS.md's documented local dynamic prop example. A
+        -- runtime class/bounds check must succeed; no replacement model is guessed.
+        targetKey=modelKey(e.GetModelKey('prop_bench_01a'))
+        if not targetKey or e.IsModelValid(targetKey)~=true or e.IsModelAnObject(targetKey)~=true then bad('Documented dynamic prop model unavailable')end
+        targetClaim=loadModel(ctx,e,s,targetKey,metrics,'Prop model ready');targetRadius=dimensions(targetKey,1.8)
+    end
+    local gap=carRadius+targetRadius+3
+    local targetAt,dest=offset(gap,0),offset(gap+6,0)
+    local clearance=math.max(carRadius,targetRadius)+1.8
+    local function corridor(extra)
+        local n=math.ceil((gap+7)/2);local skip={[v]=true,[ch]=true}
+        if extra then for h in pairs(extra)do skip[h]=true end end
+        for i=0,n do
+            local q=offset((gap+7)*i/n,0)
+            if d2(q,p)<(clearance+2)^2 or d2(q,p)>30^2 then bad('Contact corridor approaches viewer or exceeds bounded scene')end
+            nearbyClear(e,q,skip,clearance)
+        end
+    end
+    corridor()
+    local target
+    if id.target=='vehicle' then
+        target=spawnOwnedVehicle(ctx,e,s,metrics,targetKey,targetAt,0,true,'Parked target',function()
+            if not emptyVehicle(e,s,car) or d2(e.GetEntityCoords(v,false),p)>9 then bad('Driver scene changed before target creation')end
+            corridor()
+        end)
+    else
+        still(ctx);corridor()
+        local at=time(e);local h=e.CreateObject(targetKey,targetAt.x,targetAt.y,targetAt.z,false,false,true)
+        target=s.addEntity(h,targetKey,'prop');s.releaseClaim(targetClaim)
+        still(ctx);if not s.localEntity(target,'prop') then bad('Prop identity changed')end
+        metric(metrics,'Dynamic target create',elapsed(e,at),'ms')
+    end
+    local th=target.handle
+    local function targetOwned()
+        if id.target=='vehicle'then return emptyVehicle(e,s,target)end
+        return s.localEntity(target,'prop')
+    end
+    if not targetOwned() or e.GetEntityCollisionDisabled(th)~=false then bad('Target ownership or collider unavailable')end
+    -- Own NPC natural driver entry. Its camera target remains distinct from
+    -- the human viewer, who is never moved by this scenario.
+    local npcAt=offset(-2,carRadius+1.5)
+    if d2(npcAt,p)<2^2 then bad('Driver staging too close to viewer')end
+    nearbyClear(e,npcAt,{[v]=true,[ch]=true,[th]=true},1.8)
+    local pc=loadModel(ctx,e,s,modelPed,metrics,'Driver ped model ready')
+    still(ctx);nearbyClear(e,npcAt,{[v]=true,[ch]=true,[th]=true},1.8)
+    if not emptyVehicle(e,s,car) or not targetOwned() then bad('Contact fixture identity changed during model load')end
+    local ph=e.CreatePed(4,modelPed,npcAt.x,npcAt.y,npcAt.z,0,false,false)
+    local actor=s.addEntity(ph,modelPed,'ped');s.releaseClaim(pc);e.SetBlockingOfNonTemporaryEvents(ph,true)
+    if not ctx.track(ph,'ped')then bad('Camera target unavailable')end
+    local ds=e.GetDriverSeatIndex(ch)
+    if not integer(ds) or ds< -1 or ds>31 or e.IsVehicleSeatFree(ch,ds)~=true then bad('Local driver seat unavailable')end
+    local function baseGuard()
+        still(ctx)
+        if not s.localEntity(car,'vehicle') or not s.localEntity(actor,'ped') or not targetOwned() then bad('Contact fixture identity or target occupancy changed')end
+        local driver=e.GetPedInVehicleSeat(ch,ds)
+        if (driver~=0 and driver~=ph) or e.GetVehicleNumberOfPassengers(ch)~=0 or e.GetEntityCollisionDisabled(ch)~=false or e.GetEntityCollisionDisabled(th)~=false then bad('Contact collider or driver occupancy changed')end
+        if d2(e.GetEntityCoords(v,false),p)>9 then bad('Viewer moved during contact fixture')end
+        local cp,tp=e.GetEntityCoords(ch,false),e.GetEntityCoords(th,false)
+        if not point(cp) or not point(tp) or d2(cp,p)<(carRadius+2)^2 or d2(tp,p)<(targetRadius+2)^2 or d2(tp,targetAt)>25 then bad('Contact fixtures outside bounded scene')end
+        local x,y=cp.x-carAt.x,cp.y-carAt.y;local along=x*dx+y*dy;local across=x*dy-y*dx
+        if along< -1 or along>gap+8 or math.abs(across)>3 or math.abs(cp.z-carAt.z)>1.5 then bad('Driver left bounded contact corridor')end
+        local skip={[v]=true,[ch]=true,[th]=true,[ph]=true}
+        nearbyClear(e,cp,skip,carRadius+1.8);nearbyClear(e,tp,skip,targetRadius+1.8)
+        return cp,tp
+    end
+    baseGuard();report(ctx,'Natural entry on owned collision-test driver','PLAYBACK','RUNNING',metrics)
+    e.SetVehicleDoorsLocked(ch,1);e.TaskEnterVehicle(ph,ch,10000,ds,1.0,1)
+    expect(ctx,e,baseGuard,10000,function()return e.GetPedInVehicleSeat(ch,ds)==ph and e.GetVehiclePedIsIn(ph,false)==ch end,'Owned driver natural entry not observed; no warp fallback')
+    baseGuard();if not targetOwned() then bad('Target ownership changed')end
+    -- Unfreeze the target and observe it settled BEFORE issuing the driver's
+    -- native task. No setter changes either target velocity or coordinates.
+    e.FreezeEntityPosition(th,false)
+    expect(ctx,e,baseGuard,2000,function()
+        local speed=e.GetEntitySpeed(th);local q=e.GetEntityCoords(th,false)
+        return finite(speed) and speed<=0.1 and speed>=0 and e.IsEntityFrozen(th)==false and d2(q,targetAt)<=1.0
+    end,'Target did not settle unfrozen at the fixture location')
+    local cp,origin=baseGuard()
+    local startPos={x=cp.x,y=cp.y,z=cp.z};local targetStart={x=origin.x,y=origin.y,z=origin.z}
+    if e.IsEntityTouchingEntity(ch,th)~=false then bad('Pair already touching before drive task')end
+    if e.GetPedInVehicleSeat(ch,ds)~=ph or e.GetVehiclePedIsIn(ph,false)~=ch then bad('Driver identity lost before motion')end
+    corridor({[th]=true,[ph]=true})
+    e.OverrideVehicleMaxSpeed(ch,2.0);s.moving=car;e.FreezeEntityPosition(ch,false)
+    report(ctx,'Low-speed owned driver approaching exact physical target','PLAYBACK','RUNNING',metrics)
+    e.TaskVehicleDriveToCoord(ph,ch,e.vector3(dest.x,dest.y,dest.z),2.0,0,0,786603,4.0,-1.0)
+    local at=time(e);local touchedAt=nil;local peak,impactSpeed,targetMoved,driverTravel=0,0,0,0;local success=false
+    repeat
+        local carPos,targetPos=baseGuard()
+        if e.GetPedInVehicleSeat(ch,ds)~=ph or e.GetVehiclePedIsIn(ph,false)~=ch or e.IsEntityFrozen(ch)~=false or e.IsEntityFrozen(th)~=false then bad('Driver/target no longer unfrozen and controlled')end
+        local speed,targetSpeed=e.GetEntitySpeed(ch),e.GetEntitySpeed(th)
+        if not finite(speed) or speed<0 or speed>3.5 or not finite(targetSpeed) or targetSpeed<0 or targetSpeed>3.5 then bad('Velocity exceeded bounded local contact fixture')end
+        peak=math.max(peak,speed);driverTravel=math.max(driverTravel,math.sqrt(d2(carPos,startPos)))
+        local moved=(targetPos.x-targetStart.x)*dx+(targetPos.y-targetStart.y)*dy
+        local touching=e.IsEntityTouchingEntity(ch,th)
+        if type(touching)~='boolean' then bad('Exact pair touching readback unavailable')end
+        if touching and not touchedAt then touchedAt=time(e);impactSpeed=speed end
+        if not touchedAt and d2(targetPos,targetStart)>0.18^2 then bad('Target moved before exact pair contact; cannot attribute displacement')end
+        if touchedAt then
+            targetMoved=math.max(targetMoved,moved)
+            success=peak>0.2 and driverTravel>=1 and targetMoved>=0.12
+            if elapsed(e,touchedAt)>=1500 and not success then bad('Exact contact produced no observed forward target displacement')end
+        end
+        if not success then e.Wait(20)end
+    until success or elapsed(e,at)>=7000
+    if not success then bad('No exact physical pair contact plus measured forward displacement within deadline')end
+    -- Physical evidence was collected while both fixtures were unfrozen. Stop
+    -- only the own driver task now, then freeze verified fixtures for inspection.
+    baseGuard();if e.GetPedInVehicleSeat(ch,ds)~=ph or e.GetVehiclePedIsIn(ph,false)~=ch then bad('Driver ownership lost before cleanup')end
+    e.ClearPedTasks(ph,false,false);e.FreezeEntityPosition(ch,true);s.moving=nil
+    if not targetOwned() then bad('Target ownership changed before stop')end
+    e.FreezeEntityPosition(th,true)
+    -- Key metrics first, so the narrow inspector displays them before setup timings.
+    local result={}
+    metric(result,'Exact pair touching','observed');metric(result,'Driver peak velocity',peak,'m/s');metric(result,'Contact sample velocity',impactSpeed,'m/s');metric(result,'Target forward displacement',targetMoved,'m');metric(result,'Driver displacement',driverTravel,'m')
+    for _,m in ipairs(metrics)do result[#result+1]=m end
+    report(ctx,'LOCAL PREVIEW · '..id.detail,'PLAYBACK','INCONCLUSIVE',result)
+    while ctx.isCurrent() and not s.closed do e.Wait(250);if ctx.isCurrent() then baseGuard()end end
+end
+
 function Q.run(case,ctx)
     local id=Q.byId[case]
     if not id then return false,Q.blocked[case] or 'No vehicle adapter for this case' end
@@ -1024,6 +1190,7 @@ function Q.run(case,ctx)
         elseif id.adapter=='tow' then runTow(id,ctx,e,s,metrics)
         elseif id.adapter=='water' then runWater(id,ctx,e,s,metrics)
         elseif id.adapter=='traffic' then runTraffic(id,ctx,e,s,metrics)
+        elseif id.adapter=='contact' then runContact(id,ctx,e,s,metrics)
         else runVehicle(id,ctx,e,s,metrics) end
     end,function(x)return x end)
     s.cleanup()

@@ -7,7 +7,17 @@ let suiteRows=new Map(),captureChosen=false;
 const checkpointKey='vimp-qa-inspector:last-local-suite:v1',checkpointMax=1024*1024;
 let checkpointText='';
 function validSummary(s){return s&&Number.isInteger(s.done)&&s.done>=0&&s.done<=421&&Number.isInteger(s.total)&&s.total>=s.done&&s.total<=421}
-function validRow(r){return r&&typeof r.id==='string'&&index.has(r.id)&&['PASS','FAIL','BLOCKED','INCONCLUSIVE','ABORTED'].includes(r.status)}
+function validRow(r){
+  if(!r||typeof r.id!=='string'||!index.has(r.id)||!['PASS','FAIL','BLOCKED','INCONCLUSIVE','ABORTED'].includes(r.status))return false;
+  if(r.scope==='server'){
+    if(!['EXT.SRV.D04','EXT.SRV.D06'].includes(r.id)||r.visual!=='NOT_RUN'||r.visualApplicable!==false)return false;
+    if(!r.lanes)return ['PASS','FAIL'].includes(r.status);
+    return r.lanes.headless?.complete_server===true&&['PASS','FAIL'].includes(r.lanes.headless.status)&&r.lanes.local_fixture&&Array.isArray(r.lanes.local_fixture.metrics)&&Array.isArray(r.lanes.headless.metrics);
+  }
+  if(r.scope!=='combined')return !r.lanes;
+  const validLane=l=>l&&['PASS','FAIL','BLOCKED','INCONCLUSIVE','ABORTED','NOT_RUN'].includes(l.status)&&Array.isArray(l.metrics)&&l.metrics.length<=80;
+  return r.status!=='PASS'&&r.visual==='NOT_RUN'&&validLane(r.lanes?.local_fixture)&&validLane(r.lanes?.headless);
+}
 function suiteCheckpoint(summary){
   const report={schema:1,summary,results:[...suiteRows.values()],complete:summary.done===suiteRows.size&&summary.done===summary.total};
   const serialized=JSON.stringify(report);$('suiteExport').value=JSON.stringify(report,null,2);
@@ -21,6 +31,7 @@ function restoreCheckpoint(){
     // Display previous evidence, NOT a live run. Never resume without an explicit consent/start.
     const unique=new Set(r.results.map(x=>x.id));if(unique.size!==r.results.length||r.results.length>r.summary.done)return;
     checkpointText=raw;$('suiteExport').value=JSON.stringify({...r,recovered:true},null,2);
+    if(r.summary.nextId&&index.has(r.summary.nextId))text('suiteStatus','Checkpoint anterior: siguiente '+r.summary.nextId+'. Si se reinició el recurso, seleccione ese caso y el alcance Desde este caso; conserve este JSON.');
   }catch(_){/* unavailable or malformed checkpoint */}
 }
 let guides=new Map(),guideSession=null,guideObservations=new Map(),coverage=new Map(),guidedRuntime=null;
@@ -81,13 +92,17 @@ function renderState(s){
   $('hostControls').classList.toggle('hidden',s.hostAvailable!==true);
   $('hostStart').disabled=running||hostRunning||s.hostAvailable!==true;$('hostCancel').disabled=running||!hostRunning;
   const hs=['RUNNING','PASS','FAIL','BLOCKED','INCONCLUSIVE','ABORTED'].includes(s.host?.status)?s.host.status:'NO EJECUTADO';
-  text('hostStatus',hs+' · Headless únicamente · Visual NOT_RUN'+(s.host?.nonce?' · '+truncate(s.host.nonce,32):''));
+  text('hostStatus',hs+(s.host?.completeServer===true?' · Caso completo de servidor · Visual no aplica':' · Headless únicamente · Visual NOT_RUN')+(s.host?.nonce?' · '+truncate(s.host.nonce,32):''));
   for(const opt of $('suiteScope').querySelectorAll('.host-scope')){opt.disabled=s.hostSupported!==true;opt.hidden=s.hostSupported!==true;}
   if(s.hostSupported!==true&&$('suiteScope').value.startsWith('headless'))$('suiteScope').value='all';
   $('suiteStart').disabled=running||hostRunning;$('suiteScope').disabled=running||hostRunning;$('suiteStop').disabled=!running;
   $('suiteCaptureConsent').disabled=running||hostRunning||$('suiteScope').value.startsWith('headless');
   if(running||$('suiteScope').value.startsWith('headless')){$('suiteCaptureConsent').checked=false;captureChosen=false;}
-  if(s.suite?.headless){const z=s.suite.headlessCounts||{};text('suiteStatus',`${s.suite.done}/${s.suite.total} · HEADLESS PASS ${z.PASS||0} · FAIL ${z.FAIL||0} · bloqueados ${z.BLOCKED||0} · no concluyentes ${z.INCONCLUSIVE||0} · Visual NOT_RUN${s.suite.nextId?' · siguiente '+s.suite.nextId:''}`)}else if(s.suite){const z=s.suite.counts||{};text('suiteStatus',`${s.suite.done}/${s.suite.total} · bloqueados ${z.BLOCKED||0} · no concluyentes ${z.INCONCLUSIVE||0} · fallos ${z.FAIL||0}${s.suite.nextId?' · siguiente '+s.suite.nextId:''}`)}
+  const resumable=s.resumeSuite?.nextId||(!running&&s.suite?.phase==='STOPPED'&&s.suite?.nextId);
+  $('suiteResume').classList.toggle('hidden',!resumable||running);$('suiteResume').disabled=running||hostRunning||!resumable;
+  if(s.suite?.combined){const h=s.suite.headlessCounts||{},l=s.suite.localCounts||{};text('suiteStatus',`${s.suite.done}/${s.suite.total} · LOCAL PASS ${l.PASS||0} / FAIL ${l.FAIL||0} / bloqueados ${l.BLOCKED||0} / no concluyentes ${l.INCONCLUSIVE||0} · HEADLESS PASS ${h.PASS||0} / FAIL ${h.FAIL||0} / bloqueados ${h.BLOCKED||0} / sin receta ${h.NOT_RUN||0} · servidor completo PASS ${s.suite.counts?.PASS||0} · Visual remoto NOT_RUN${s.suite.nextId?' · siguiente '+s.suite.nextId:''}`)}
+  else if(s.suite?.headless){const z=s.suite.headlessCounts||{};text('suiteStatus',`${s.suite.done}/${s.suite.total} · HEADLESS PASS ${z.PASS||0} · FAIL ${z.FAIL||0} · bloqueados ${z.BLOCKED||0} · no concluyentes ${z.INCONCLUSIVE||0} · Visual NOT_RUN${s.suite.nextId?' · siguiente '+s.suite.nextId:''}`)}else if(s.suite){const z=s.suite.counts||{};text('suiteStatus',`${s.suite.done}/${s.suite.total} · bloqueados ${z.BLOCKED||0} · no concluyentes ${z.INCONCLUSIVE||0} · fallos ${z.FAIL||0}${s.suite.nextId?' · siguiente '+s.suite.nextId:''}`)}
+  if(!running&&resumable)text('suiteStatus','Pausada · reanudar desde '+resumable+' con autorización vigente.');
   if(running||hostRunning){$('run').disabled=true;$('replay').disabled=true;$('guide').disabled=true;$('preview').disabled=true}else $('preview').disabled=false;
   navState();
   text('runHelp',s.canRun?'El runner de QA validará roles y requisitos.':s.canReplay?'La escena local se prepara al seleccionar; no certifica sincronización.':hasGuide?'Consulta los pasos de prueba y los requisitos. La ejecución de red requiere un laboratorio.':'No hay runner autorizado para este caso.');$('resetCam').disabled=s.camera==='unavailable';
@@ -121,6 +136,7 @@ $('hostStart').addEventListener('click',async()=>{if(current?.hostAvailable&&!cu
 $('hostCancel').addEventListener('click',async()=>{if(current?.host?.status==='RUNNING'){const r=await send('qaHostCancel');if(!r.ok)text('hostStatus',truncate(r.reason,160));}});
 $('suiteCaptureConsent').addEventListener('change',e=>{captureChosen=e.isTrusted&&$('suiteCaptureConsent').checked===true;});
 $('suiteStart').addEventListener('click',async()=>{if(current?.suiteAllowed&&!current.suite?.running){const captureConsent=!$('suiteScope').value.startsWith('headless')&&captureChosen&&$('suiteCaptureConsent').checked===true;captureChosen=false;$('suiteCaptureConsent').checked=false;const r=await send('qaSuiteStart',{scope:$('suiteScope').value,captureConsent});if(!r.ok)text('suiteStatus',truncate(r.reason,160));}});
+$('suiteResume').addEventListener('click',async()=>{if(current?.suiteAllowed&&!current.suite?.running){const captureConsent=captureChosen&&$('suiteCaptureConsent').checked===true;captureChosen=false;$('suiteCaptureConsent').checked=false;const r=await send('qaSuiteResume',{captureConsent});if(!r.ok)text('suiteStatus',truncate(r.reason,160));}});
 $('suiteScope').addEventListener('change',()=>{if(current)renderState(current)});
 $('suiteStop').addEventListener('click',async()=>{if(current?.suite?.running){const r=await send('qaSuiteStop');if(!r.ok)text('suiteStatus',truncate(r.reason,160));}});
 function guideLive(){return guideSession&&current&&guideSession.token===current.token&&guideSession.rev===current.rev}

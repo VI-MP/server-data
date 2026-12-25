@@ -5,8 +5,9 @@ local catalogue, byId=QAInspectorCatalog,{}
 local volunteered=false
 local invitation,lastOffer=nil,0
 local releaseFixture
-local suite
+local suite, resumeSuite
 local hostSeq=0
+local cameraSeq=0
 local hostTerminal={PASS=true,FAIL=true,BLOCKED=true,INCONCLUSIVE=true,ABORTED=true}
 local function hostBusy(s)return s and s.host and s.host.status=='RUNNING' end
 local function cancelHost(s)
@@ -28,9 +29,9 @@ local function publish()
         targetMode=s.targetMode,publicObserver=grantUntil and grantUntil.mode=='public-observer' or false,camera=s.cam and s.target and (s.rendered and 'tracking' or 'starting') or 'unavailable',
         fixtureStage=s.fixtureStage,status=s.report.status,runId=s.report.runId,metrics=s.report.metrics,canRun=s.canRun==true,
         message=s.message,zoom=s.orbit.radius,canReplay=s.localAdapter==true,
-        suiteAllowed=grantUntil and grantUntil.mode=='local-visual' or false,suite=suite and QASuite.summary(suite) or nil,
+        suiteAllowed=grantUntil and grantUntil.mode=='local-visual' or false,suite=suite and QASuite.summary(suite) or nil,resumeSuite=grantUntil and grantUntil.mode=='local-visual' and resumeSuite and QASuite.summary(resumeSuite) or nil,
         hostAvailable=grantUntil and grantUntil.headless and grantUntil.headless[s.id]==true or false,
-        hostSupported=grantUntil and grantUntil.headless~=nil or false,host=s.host and {status=s.host.status,nonce=s.host.nonce} or nil})
+        hostSupported=grantUntil and grantUntil.headless~=nil or false,host=s.host and {status=s.host.status,nonce=s.host.nonce,completeServer=s.host.completeServer==true} or nil})
 end
 local function printReason(msg) print('[qa-inspector] '..msg) end
 -- VI:MP wraps its pause hook as IsPauseMenuActive (CLIENT-API.md).
@@ -65,6 +66,7 @@ local function close(reason)
     dismissOffer()
     local s=active;cancelHost(s);active=nil;awaiting=nil
     if suite and suite.running then QASuite.stop(suite,now(),reason or "Inspector closed.");pcall(SendNUIMessage,{type="qa:suite-result",token=s and s.token,result=suite.results[#suite.results],summary=QASuite.summary(suite)}) end
+    if suite and suite.phase=='STOPPED' and suite.ids[suite.index] then resumeSuite=suite end
     suite=nil
     if releaseFixture then releaseFixture() end
     if type(QAAppearance)=='table' and type(QAAppearance.cancel)=='function' then pcall(QAAppearance.cancel) end
@@ -101,6 +103,7 @@ local function cameraOpen(s)
     if IsGameplayCamRendering()~=true then return false,'Another camera is active; inspector did not take it.' end
     local c=CreateCamera(GetHashKey('DEFAULT_SCRIPTED_CAMERA'),false)
     if type(c)~='number' or c<=0 or c%1~=0 or c>2147483647 then return false,'Camera creation failed.' end
+    cameraSeq=cameraSeq+1;s.cameraGeneration=cameraSeq
     s.cam=c;s.rendered=false;s.requested=false;s.started=now()
     if not DoesCamExist(c) or not pose(s) then cameraClose(s);return false,'Camera pose unavailable.' end
     SetCamFov(c,48.0);SetCamActive(c,true);s.requested=true
@@ -128,7 +131,8 @@ local function open()
     if IsNuiFocused() then printReason('Other NUI page holds focus; close it first.');return end
     if IsGameplayCamRendering()~=true then printReason('Another camera is active.');return end
     sessionSeq=sessionSeq+1;stateRev=stateRev+1
-    local s={token=sessionSeq,rev=stateRev,id=catalogue[1].id,orbit=QAOrbit.new(),report={status='NOT_RUN',runId='',metrics={}},
+    local nextCase=grantUntil and grantUntil.mode=='local-visual' and resumeSuite and resumeSuite.combined and resumeSuite.ids[resumeSuite.index]
+    local s={token=sessionSeq,rev=stateRev,id=nextCase or catalogue[1].id,orbit=QAOrbit.new(),report={status='NOT_RUN',runId='',metrics={}},
         targetMode='preview',canRun=false,focus=false,message='Local ped preview only. No QA runner attached; changing case does not execute it.'}
     active=s
     local worked,success,why=pcall(setTarget,s,PlayerPedId(),'preview')
@@ -136,7 +140,7 @@ local function open()
     local focusOk=pcall(function() s.focus=true;SetNuiFocusKeepInput(false);SetNuiFocus(true,true) end)
     if not focusOk then close('NUI focus failed.');return end
     publish()
-    TriggerEvent(E..'selected',s.id,s.rev) -- local, selection notice only; not an execution command.
+    if not nextCase then TriggerEvent(E..'selected',s.id,s.rev) end -- no implicit repeat of pending checkpoint case.
     TriggerServerEvent(E..'caseRequest',s.id,s.rev)
 end
 RegisterCommand('qa_inspect',function()
@@ -234,13 +238,15 @@ local function startHost(s)
     s.report={status='NOT_RUN',runId='',metrics={}};s.message='Headless protocol test requested; no game-native/visual certification.'
     publish();TriggerServerEvent(E..'headlessStart',s.id,s.rev,hostSeq);return true
 end
-RegisterNetEvent(E..'headlessUpdate',function(case,rev,tag,status,nonce)
+RegisterNetEvent(E..'headlessUpdate',function(case,rev,tag,status,nonce,completeServer)
     local s=active;local h=s and s.host
     if not s or not currentAllowed(s) or not h or h.status~='RUNNING' or h.case~=case or h.rev~=rev or h.tag~=tag or s.rev~=rev or s.id~=case then return end
     if status~='RUNNING' and not hostTerminal[status] then return end
     local validNonce=type(nonce)=='string' and #nonce==32 and nonce:match('^[0-9a-f]+$')~=nil
     if not validNonce and not (status=='BLOCKED' and nonce=='') then return end
     if h.nonce and h.nonce~=nonce then return end
+    h.completeServer=completeServer==true and (case=='EXT.SRV.D04' or case=='EXT.SRV.D06') and grantUntil.headless and grantUntil.headless[case]==true
+        and validNonce and h.nonce==nonce and (status=='PASS' or status=='FAIL') or false
     h.status=status;h.nonce=validNonce and nonce or nil;publish()
 end)
 register('qaHostStart',function(d)
@@ -262,22 +268,36 @@ register('qaSuiteStart',function(d)
     local remaining=grantUntil.duration-elapsed(now(),grantUntil.start)
     if remaining<3000 then return false,'Renew the private lab grant.' end
     local ids={}
+    local combined=d.scope=='combined' or d.scope=='combined_remaining' or d.scope=='combined_group'
     local headless=d.scope=='headless' or d.scope=='headless_remaining' or d.scope=='headless_group'
-    if d.scope~='all' and d.scope~='remaining' and d.scope~='group' and not headless then return false,'Invalid suite scope.' end
+    if d.scope~='all' and d.scope~='remaining' and d.scope~='group' and not headless and not combined then return false,'Invalid suite scope.' end
     if headless and not grantUntil.headless then return false,'Explicit private host bridge is required.' end
-    local from=(d.scope=='remaining' or d.scope=='headless_remaining') and byId[s.id] or 1
+    local from=(d.scope=='remaining' or d.scope=='headless_remaining' or d.scope=='combined_remaining') and byId[s.id] or 1
     local group=catalogue[byId[s.id]].group
-    local byGroup=d.scope=='group' or d.scope=='headless_group'
+    local byGroup=d.scope=='group' or d.scope=='headless_group' or d.scope=='combined_group'
     for i=from,#catalogue do local c=catalogue[i];if (not byGroup or c.group==group) and (not headless or grantUntil.headless[c.id]) then ids[#ids+1]=c.id end end
     if #ids==0 then return false,'No recipes in this scope.' end
     -- A full 421-case run must fit even if every case reaches its deadline.
-    if not headless and #ids*26000+1000>remaining then return false,'Not enough grant time for this scope. In a private lab, use qa_inspector grant-suite <id> and reopen.' end
-    suite=QASuite.new(ids,now(),{limit=remaining-1000,headless=headless,timeout=headless and 950000 or nil});suite.captureConsent=not headless and d.captureConsent==true;suiteReport();return true
+    if not headless and not combined and #ids*26000+1000>remaining then return false,'Not enough grant time for this scope. In a private lab, use qa_inspector grant-suite <id> and reopen.' end
+    resumeSuite=nil
+    suite=QASuite.new(ids,now(),{limit=remaining-1000,headless=headless,combined=combined,hostIds=grantUntil.headless,hostEnabled=grantUntil.headless~=nil,timeout=headless and 950000 or nil});suite.scope=d.scope;suite.captureConsent=not headless and d.captureConsent==true;suiteReport();return true
+end)
+register('qaSuiteResume',function(d)
+    local s=active
+    if not same(d,s,true) or not grantUntil or grantUntil.mode~='local-visual' or suite and suite.running or hostBusy(s) then return false,'Private local QA grant required.' end
+    local old=resumeSuite or suite
+    local remaining=grantUntil.duration-elapsed(now(),grantUntil.start)
+    if not old or old.phase~='STOPPED' or not old.ids[old.index] or remaining<3000 then return false,'No resumable suite with fresh grant.' end
+    if old.headless and not grantUntil.headless then return false,'Private host bridge required for headless resume.' end
+    if not QASuite.resume(old,now(),{limit=remaining-1000,hostIds=grantUntil.headless,hostEnabled=grantUntil.headless~=nil,captureConsent=d.captureConsent==true}) then return false,'Unable to resume suite.' end
+    suite=old;resumeSuite=nil
+    pcall(SendNUIMessage,{type='qa:suite-snapshot',token=s.token,summary=QASuite.summary(suite),results=suite.results})
+    publish();return true
 end)
 register('qaSuiteStop',function(d)
     local s=active
     if not same(d,s,false) or not suite or not suite.running then return false,'No suite running.' end
-    cancelHost(s);QASuite.stop(suite,now(),'Operator stopped suite.');if releaseFixture then releaseFixture() end
+    cancelHost(s);QASuite.stop(suite,now(),'Operator stopped suite.');resumeSuite=suite.ids[suite.index] and suite or nil;if releaseFixture then releaseFixture() end
     if type(QAAppearance)=='table' and type(QAAppearance.cancel)=='function' then pcall(QAAppearance.cancel) end
     cameraClose(s);s.target=nil;s.targetMode='awaiting';s.canRun=false;s.localAdapter=false;s.fixtureStage='BLOCKED'
     s.report={status='ABORTED',runId='',metrics={}};s.message='Automatic suite stopped; fixtures released.'
@@ -373,6 +393,51 @@ exports('GetCaseActor',function(id,rev)
     if not ok or ped~=s.boundHandle or not pedValid(ped) or ped==PlayerPedId() then return nil end
     return ped,s.boundActor
 end)
+-- Private script-camera observation only. This never invokes VimpSpectate,
+-- changes routing/culling/focus, or exposes the raw camera handle.
+local function boundCameraCase(id,rev)
+    local s=active
+    if id~='I5' or not trusted() or not s or s.headlessOnly or hostBusy(s) or s.pausedForGuide or not currentAllowed(s)
+       or (grantUntil.mode~='local-visual' and grantUntil.mode~='remote-visual') or id~=s.id or rev~=s.rev
+       or (suite and suite.running) or s.targetMode~='bound' or not s.boundActor or not s.boundHandle or not s.cam
+       or s.target~=s.boundHandle then return nil end
+    local ok,ped=pcall(resolveActor,s.boundActor)
+    if not ok or ped~=s.boundHandle or not pedValid(ped) or ped==PlayerPedId() then return nil end
+    return s,ped
+end
+local function cameraVector(v)
+    if not v or not QAOrbit.finite(v.x) or not QAOrbit.finite(v.y) or not QAOrbit.finite(v.z) then return nil end
+    return {x=v.x,y=v.y,z=v.z}
+end
+exports('GetBoundCameraState',function(id,rev)
+    local s,ped=boundCameraCase(id,rev)
+    if not s then return nil,'Requires private live bound actor' end
+    local ok,n=available({'DoesCamExist','IsCamActive','IsCamRendering','GetCamCoord','GetCamFov','GetEntityCoords'})
+    if not ok then return nil,'Missing camera read capability: '..n end
+    local good,value=pcall(function()
+        if DoesCamExist(s.cam)~=true or IsCamActive(s.cam)~=true or IsCamRendering(s.cam)~=true then return nil end
+        local actor=cameraVector(GetEntityCoords(ped,false))
+        if not actor then return nil end
+        local expected=QAOrbit.pose(s.orbit,actor.x,actor.y,actor.z)
+        local actual=cameraVector(GetCamCoord(s.cam));local fov=GetCamFov(s.cam)
+        if not actual or not expected or not QAOrbit.finite(fov) then return nil end
+        return {generation=s.cameraGeneration,actor=actor,expected=expected,actual=actual,fov=fov}
+    end)
+    if not good or not value then return nil,'Camera render/pose readback unavailable' end
+    return value
+end)
+-- Finish only the exact camera that this private observation sampled. Returning
+-- to gameplay does not revoke permission or modify actor/spectator scope.
+exports('FinishBoundCameraObservation',function(id,rev,generation,actor)
+    local s=boundCameraCase(id,rev)
+    if not s or generation~=s.cameraGeneration or actor~=s.boundActor then return nil,'Observation moved or expired' end
+    local c=s.cam
+    cameraClose(s)
+    s.target=nil;s.targetMode='awaiting';s.boundActor=nil;s.boundHandle=nil;s.canRun=false
+    local ok,gone,restored=pcall(function()return DoesCamExist(c)==false,IsGameplayCamRendering()==true end)
+    publish()
+    return {removed=ok and gone==true,gameplay=ok and restored==true}
+end)
 exports('SetCaseTarget',function(id,rev,ped)
     if suite and suite.running then return false,'Automatic local suite owns the case' end
     local s=active;if not trusted() or not s or s.headlessOnly or hostBusy(s) or s.pausedForGuide or not currentAllowed(s) or id~=s.id or rev~=s.rev or grantUntil.mode=='public-observer' then return false,'Stale/unauthorized case' end
@@ -428,20 +493,26 @@ CreateThread(function()
                 elseif op=='expire' then
                     QASuite.stop(suite,t,'Grant window ending; renew and resume at the next case.');suiteReport()
                     close('QA suite reached grant limit.')
-                elseif op=='timeout' then
+                elseif op=='host' then
+                    -- Local stimulus is terminal and saved. Do not replay it while waiting for the independent host lane.
+                    if QASuite.hostStarted(suite,s.id,s.rev,t) then
+                        local ok=startHost(s);if not ok then s.host={status='BLOCKED'};publish() end
+                    end
+                elseif op=='timeout' or op=='host_timeout' then
                     cancelHost(s);QASuite.timeout(suite,t);if releaseFixture then releaseFixture() end
                     if type(QAAppearance)=='table' and type(QAAppearance.cancel)=='function' then pcall(QAAppearance.cancel) end
                     if not suite.running then cameraClose(s);s.target=nil;s.targetMode='awaiting';s.localAdapter=false;s.canRun=false end
                     suiteReport()
-                elseif s.id==suite.ids[suite.index] and s.rev==suite.rev and suite.headless then
+                elseif s.id==suite.ids[suite.index] and s.rev==suite.rev and (suite.headless or suite.combined and suite.phase=='WAIT_HOST') then
                     -- The server selection notice precedes the start request; allow it time to arrive.
                     if not s.host and elapsed(t,suite.caseStarted)>=500 then
                         local ok=startHost(s);if not ok then s.host={status='BLOCKED'};publish() end
                     elseif s.host and hostTerminal[s.host.status] then
-                        local h=s.host;local status=h.status=='PASS' and 'INCONCLUSIVE' or h.status
+                        local h=s.host;local status=not suite.combined and not h.completeServer and h.status=='PASS' and 'INCONCLUSIVE' or h.status
                         local metrics={{label='Headless',value=h.status,unit=''},{label='Visual',value='NOT_RUN',unit=''}}
+                        if h.completeServer then metrics[#metrics+1]={label='Server full case',value=h.status,unit=''} end
                         if h.nonce then metrics[#metrics+1]={label='Host nonce',value=h.nonce,unit=''} end
-                        if QASuite.record(suite,t,s.id,s.rev,status,'HEADLESS','Host-only result; visual/network-native behavior NOT_RUN.',metrics,'headless') then suiteReport() end
+                        if QASuite.record(suite,t,s.id,s.rev,status,'HEADLESS',h.completeServer and 'Full verified pure-server case; visual not applicable.' or 'Host protocol/simulator result; visual/network-native behavior NOT_RUN.',metrics,h.completeServer and 'server' or 'headless') then suiteReport() end
                     end
                 elseif s.id==suite.ids[suite.index] and s.rev==suite.rev then
                     local r=s.report

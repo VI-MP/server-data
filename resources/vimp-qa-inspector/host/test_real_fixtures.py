@@ -5,6 +5,8 @@ import io
 import json
 from pathlib import Path
 import tempfile
+import sqlite3
+from contextlib import closing
 import unittest
 from unittest.mock import patch
 
@@ -20,7 +22,7 @@ class FixtureBoundary(unittest.TestCase):
         self.assertEqual(ids,set(F.FIXTURES))
         for k in ids:
             self.assertEqual(R.CASES[k]["checks"],[k])
-            self.assertIn({"mode":"headless","runner":"qa_host_runner.py","partial":True},coverage[k])
+            self.assertIn({"mode":"headless","runner":"qa_host_runner.py","partial":k not in F.COMPLETE_SERVER_CASES},coverage[k])
             self.assertIn("no visual certification",R.CASES[k]["result_scope"])
 
     def test_all_five_blocked_without_explicit_binary(self):
@@ -40,6 +42,29 @@ class FixtureBoundary(unittest.TestCase):
             with patch.object(F,"fixture_case") as launch, redirect_stdout(io.StringIO()):
                 self.assertEqual(R.dispatch(args),2)
                 launch.assert_not_called()
+
+    def test_complete_scope_only_for_d04_d06(self):
+        self.assertEqual({k for k,v in R.CASES.items() if v.get("complete_server")},F.COMPLETE_SERVER_CASES)
+        self.assertEqual(F.COMPLETE_SERVER_CASES,{"EXT.SRV.D04","EXT.SRV.D06"})
+
+    def test_actual_sqlite_backup_and_restore_replaces_only_destination(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); source=root/"source.sqlite"; backup=root/"backup.sqlite"; restored=root/"restored.sqlite"
+            with closing(sqlite3.connect(source)) as conn:
+                conn.execute("CREATE TABLE witness(v INTEGER)")
+                conn.execute("INSERT INTO witness VALUES (42)")
+                conn.commit()
+            F.backup_owned_db(source,backup,R)
+            with closing(sqlite3.connect(restored)) as conn:
+                conn.execute("CREATE TABLE stale(v INTEGER)")
+                conn.commit()
+            F.backup_owned_db(backup,restored,R,replace_existing=True)
+            for path in (source,backup,restored):
+                with closing(sqlite3.connect(path)) as conn:
+                    self.assertEqual(conn.execute("SELECT v FROM witness").fetchall(),[(42,)])
+                    self.assertIsNone(conn.execute("SELECT name FROM sqlite_master WHERE name='stale'").fetchone())
+            with self.assertRaises(F.FixtureBlocked):F.backup_owned_db(source,backup,R)
+            with self.assertRaises(F.FixtureBlocked):F.backup_owned_db(source,source,R)
 
     def test_heartbeat_reads_consecutive_not_stale_duplicate_or_skipped(self):
         beat=F.Heartbeat("nonce")

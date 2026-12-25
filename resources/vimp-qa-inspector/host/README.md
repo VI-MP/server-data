@@ -107,3 +107,13 @@ Use `--once` to process at most one pending request, return 0 if no request. The
 ## Validation in this candidate
 
 `python -m unittest -v test_runner` → 29 checks passed. Tests exercised strict judge/summary and Rust exact parsing, partner closure, inventory, missing binary, existing-output refusal, actual isolated UDP loopback handshake between synthetic child doubles (terminated owned PID; suspicious immediate fake PASS refused), reverse socket ownership and wrong wildcard, exact Cargo CLI via test double and continued whole-case INCONCLUSIVE, valid queue request, duplicate nonce, malformed/mismatched/unknown/extra field, duplicate key, symlink rejection. **No real vimp-server/vimp-bot binaries or complete VI:MP Cargo checkout existed in this cloud workspace**, so runtime integration against the actual binary remains unverified. No game, public server, or external repo touched. No binary included and no dependencies added.
+
+### Complete server-only fixtures
+
+The audited `EXT.SRV.D04` crash/recovery plus online backup/restore and
+`EXT.SRV.D06` schema rollback/migration fixtures satisfy all of their measurable
+server-only criteria. They return a whole-case `PASS` only when their real
+server fixture subcheck explicitly verifies every criterion and reports an
+actual binary hash. `visual_status` remains `NOT_RUN` and
+`visual_applicable=false`: no gameplay or animation proof is implied. All other
+headless recipes continue to report only scoped headless success.

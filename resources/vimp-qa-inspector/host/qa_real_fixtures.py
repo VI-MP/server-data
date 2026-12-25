@@ -16,6 +16,7 @@ CASE_IDS = ("EXT.SRV.D04", "EXT.SRV.D06", "EXT.SRV.D07", "EXT.SRV.H03", "EXT.SRV
 RESOURCE = "qa_fixture"
 DB = "qa-fixture.sqlite"
 MAX_WAIT = 35.0
+COMPLETE_SERVER_CASES = frozenset(('EXT.SRV.D04', 'EXT.SRV.D06'))
 
 class FixtureBlocked(RuntimeError): pass
 class FixtureMismatch(RuntimeError): pass
@@ -75,6 +76,11 @@ eq('SELECT v FROM qa_data ORDER BY id',{10,20},'recovered_rows')
 check(VimpDbTransaction({'UPDATE qa_data SET v=12 WHERE id=1','UPDATE qa_data SET v=22 WHERE id=2'})==true,'post_restart_transaction')
 eq('SELECT v FROM qa_data ORDER BY id',{12,22},'post_restart_rows')
 mark('done','recovered_and_committed')
+'''
+D04_C = r'''
+if not api(true,true,false,false) then return end
+eq('SELECT v FROM qa_data ORDER BY id',{12,22},'restored_rows')
+mark('restore_done','restored_database_opened')
 '''
 D06 = r'''
 if not api(true,true,false,false) then return end
@@ -209,6 +215,8 @@ class Lab:
         source=PRELUDE.replace("%TOKEN%",json.dumps(self.nonce))
         for key,value in (extra or {}).items():
             script=script.replace(key,json.dumps(value))
+        if self.db.parent != self.lab or self.db.name not in (DB,"qa-restored.sqlite"):
+            raise FixtureBlocked("fixture database must stay inside its disposable lab")
         path=self.resource/"fixture.lua"
         content=source+"\nCreateThread(function()\n"+script+"\nend)\n"
         path.write_text(content,encoding="utf-8")
@@ -221,7 +229,7 @@ class Lab:
         cfg=self.lab/"server.cfg"
         cfg.write_text(
             f'endpoint_add_udp "{target}"\nset sv_master 0\nset sv_hostname "VI-MP disposable QA"\n'
-            'set sv_maxclients 2\nset vimp_db qa-fixture.sqlite\nset vimp_db_strict 1\n'
+            f'set sv_maxclients 2\nset vimp_db {self.db.name}\nset vimp_db_strict 1\n'
             'set vimp_autoreload 0\nset vimp_resources ./resources\nensure qa_fixture\n',
             encoding="utf-8")
         log=self.out/f"fixture-{label}.log"
@@ -229,10 +237,12 @@ class Lab:
         with log.open("xb",buffering=0) as f:
             p=None
             try:
+                self.host.check_cancel()
                 p=self.host.launch([self.binary,"--cfg",cfg,"--bind",target,"--resources",self.lab/"resources"],self.lab,f,keep_stdin=True)
                 self.proc=p; self.log=log; self.port=port
                 until=time.monotonic()+12
                 while p.poll() is None and not self.host.owns_listener(p.pid,port) and time.monotonic()<until:
+                    self.host.check_cancel()
                     if log.stat().st_size>self.host.MAX_LOG: raise FixtureBlocked("fixture log exceeded cap")
                     time.sleep(.1)
                 self.live()
@@ -304,6 +314,22 @@ class Lab:
         self.report["phases"].append({"readback":key,"observed":observed})
         if observed!=expected: raise FixtureMismatch("database readback differs: "+key)
 
+def backup_owned_db(source, target, host, *, replace_existing=False):
+    """SQLite online backup/restore in the already created, single-use lab directory."""
+    if source.parent != target.parent or source == target or source.is_symlink() or target.is_symlink():
+        raise FixtureBlocked("backup/restore must use distinct owned lab databases")
+    if not source.is_file() or (target.exists() and not replace_existing):
+        raise FixtureBlocked("disposable backup/restore path precondition failed")
+    start=time.monotonic()
+    def progress(status,remaining,total):
+        host.check_cancel()
+        if time.monotonic()-start>10: raise FixtureBlocked("SQLite backup deadline exceeded")
+    with closing(sqlite3.connect(source.resolve().as_uri()+"?mode=ro",uri=True,timeout=1)) as src:
+        with closing(sqlite3.connect(target,timeout=1)) as dst:
+            src.backup(dst,pages=16,progress=progress,sleep=.025)
+            if dst.execute("PRAGMA integrity_check").fetchall()!=[("ok",)]:
+                raise FixtureMismatch("backup/restore integrity check failed")
+
 def run_d04(lab):
     with lab.start(D04_A,"a"):
         lab.marker("pending","uncommitted")
@@ -314,12 +340,34 @@ def run_d04(lab):
         lab.marker("done","recovered_and_committed")
         lab.expect_db("SELECT v FROM qa_data ORDER BY id",[(12,),(22,)],"after_reopen")
         lab.expect_db("PRAGMA integrity_check",[("ok",)],"integrity")
+        backup=lab.lab/"qa-backup.sqlite"
+        original=lab.db
+        backup_owned_db(original,backup,lab.host)
+        lab.report["phases"].append({"backup_created":True,"source_running":True})
+    # A distinct disposable restore target starts with deliberately different data.
+    restored=lab.lab/"qa-restored.sqlite"
+    with closing(sqlite3.connect(restored,timeout=1)) as c:
+        c.execute("CREATE TABLE qa_data(id INTEGER PRIMARY KEY,v INTEGER NOT NULL)")
+        c.executemany("INSERT INTO qa_data VALUES (?,?)",[(1,-1),(2,-2)])
+        c.execute("CREATE TABLE restore_only_sentinel(v INTEGER)")
+        c.commit()
+    backup_owned_db(backup,restored,lab.host,replace_existing=True)
+    lab.db=restored
+    with lab.start(D04_C,"restore"):
+        lab.marker("restore_done","restored_database_opened")
+        lab.expect_db("SELECT id,v FROM qa_data ORDER BY id",[(1,12),(2,22)],"restored_snapshot")
+        lab.expect_db("SELECT COUNT(*) FROM sqlite_master WHERE name='restore_only_sentinel'",[(0,)],"old_restore_target_replaced")
+        lab.expect_db("PRAGMA integrity_check",[("ok",)],"restored_integrity")
+    lab.db=original
+    lab.expect_db("SELECT id,v FROM qa_data ORDER BY id",[(1,12),(2,22)],"original_untouched_by_restore")
 def run_d06(lab):
     with lab.start(D06,"migration"):
         lab.marker("done","rollback_then_one_migration")
         lab.expect_db("SELECT id,v,state FROM qa_account ORDER BY id",[(1,10,"active"),(2,20,"active")],"account_rows")
+        lab.expect_db("SELECT COUNT(*) FROM qa_account",[(2,)],"account_count")
         lab.expect_db("SELECT v FROM qa_schema",[(2,)],"schema_version")
         lab.expect_db("SELECT v FROM qa_witness",[(77,)],"unrelated_table")
+        lab.expect_db("PRAGMA table_info(qa_witness)",[(0,"v","INTEGER",1,None,0)],"unrelated_schema")
         lab.expect_db("SELECT v FROM qa_audit",[(2,)],"one_apply")
         lab.expect_db("PRAGMA integrity_check",[("ok",)],"integrity")
 class Heartbeat:
@@ -466,4 +514,6 @@ def fixture_case(case_id, out, server_bin, host):
         lab.report.update(status="BLOCKED",reason=str(e))
     else:
         lab.report.update(status="PASS",reason="bounded real server fixture and independent readback; scope is not whole-case or visual certification")
+        if case_id in COMPLETE_SERVER_CASES:
+            lab.report.update(complete_server=True,reason="all narrow server-only catalog criteria observed in the disposable fixture; visual certification not applicable")
     return lab.report

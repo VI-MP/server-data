@@ -1336,6 +1336,11 @@
   "QA.EXTRA.VEHICLE.VELOCITY-COLLISION": [
     {
       "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
       "runner": "qa_state_adapter sample",
       "partial": true
     },
@@ -1902,6 +1907,11 @@
   ],
   "V14": [
     {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
       "mode": "headless",
       "runner": "qa_host_runner.py",
       "partial": true
@@ -1913,6 +1923,11 @@
     }
   ],
   "X2": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
     {
       "mode": "headless",
       "runner": "qa_host_runner.py",
@@ -2926,6 +2941,11 @@
   ],
   "X7": [
     {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
       "mode": "headless",
       "runner": "qa_host_runner.py",
       "partial": true
@@ -3072,6 +3092,11 @@
     }
   ],
   "I5": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private bound script camera observation",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",
@@ -4228,6 +4253,11 @@
   ],
   "VIS.ANIM.RETARG": [
     {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
@@ -4419,7 +4449,7 @@
     {
       "mode": "headless",
       "runner": "qa_host_runner.py",
-      "partial": true
+      "partial": false
     },
     {
       "mode": "guided",
@@ -4443,7 +4473,7 @@
     {
       "mode": "headless",
       "runner": "qa_host_runner.py",
-      "partial": true
+      "partial": false
     },
     {
       "mode": "guided",
@@ -4715,6 +4745,11 @@
   ],
   "QA.EXT.TRAINER.MODEL.INCOMPATIBLE": [
     {
+      "mode": "local",
+      "runner": "inspector verified female-rig eligibility and compatible control (private loopback only)",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
@@ -4920,6 +4955,11 @@
     }
   ],
   "QA.EXT.ATTACH.REPARENT": [
+    {
+      "mode": "local",
+      "runner": "inspector local prop reparent mechanics",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",

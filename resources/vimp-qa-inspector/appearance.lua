@@ -18,6 +18,7 @@ local routes={
  ['QA.PROP.LOCAL.SPAWN']={'spawn',PROP},
  ['QA.CLIENT.MAP.PLACEMENT']={'map-placement',PROP},
  ['QA.CLIENT.BLIP.ENTITY']={'entity-blip',PED},
+ ['VIS.ANIM.RETARG']={'retarget-turn',PED},
  ['QA.CLIENT.COLLISION.DYNAMIC']={'dynamic-drop',PROP},
  ['QA.PERF.PED.BATCH']={'batch',PED},
  ['QA.PERF.PROP.BATCH']={'batch',PROP},
@@ -29,6 +30,7 @@ local routes={
  ['QA.EXT.TRAINER.SCENE.REPLAY']={'scene-replay',PROP},
  ['QA.EXT.VISE.PROP.SET']={'scene-set',PROP},
  ['QA.EXTRA.PROP.COMPOUND']={'prop-compound',PROP_SMALL},
+ ['QA.EXT.ATTACH.REPARENT']={'prop-reparent',PROP_SMALL},
  ['QA.EXTRA.PROP.DYNAMIC']={'prop-dynamic',PROP_SMALL},
  ['QA.EXTRA.PROP.LIFECYCLE']={'prop-lifecycle',PROP_SMALL},
  ['QA.EXTRA.NPC.GROUP']={'npc-group',PED},
@@ -254,11 +256,20 @@ local function createAt(s,spec,key,origin,offset)
  local x,y=origin.x+offset.x,origin.y+offset.y
  local found,z=GetGroundZFor_3dCoord(x,y,origin.z+1.5)
  if found~=true or not finite(z) or math.abs(z-origin.z)>1.5 then return nil,'Clear, flat loaded ground required.' end
+ local before={}
+ if spec.requireFresh then
+  -- A returned handle that existed before this creation is not an owned fixture.
+  local pool=GetGamePool(spec.kind=='ped' and 'CPed' or 'CObject')
+  if type(pool)~='table' or #pool>512 then return nil,'Fresh entity pool unavailable.' end
+  for _,existing in ipairs(pool) do before[existing]=true end
+  for _,existing in ipairs(s.entities) do before[existing.handle]=true end
+ end
  local started=GetGameTimer()
  local ok,h
  if spec.kind=='ped' then ok,h=pcall(CreatePed,4,spec.model,x,y,z,0.0,false,false)
  else ok,h=pcall(CreateObject,spec.model,x,y,z,false,false,spec.dynamic==true) end
  if not ok or math.type(h)~='integer' or h<=0 then return nil,'Entity creation failed.' end
+ if spec.requireFresh and before[h] then return nil,'Creation returned a pre-existing handle; refusing mutation.' end
  local e={handle=h,key=key,kind=spec.kind}
  -- A native can yield across navigation. Never leak its completed old-generation result.
  if not own(e) then return nil,'New entity local/model/type identity could not be confirmed; refusing mutation.' end
@@ -439,7 +450,7 @@ local function runPropMechanics(s,mode,spec)
   'GetModelKey','IsModelValid','IsModelAPed','IsModelAnObject','GetModelDimensions','HasModelLoaded','RequestModel','SetModelAsNoLongerNeeded',
   'DoesEntityExist','GetEntityModel','NetworkGetEntityIsNetworked','NetworkGetNetworkIdFromEntity','IsEntityAnObject','CreateObject','DeleteObject',
   'FreezeEntityPosition','SetEntityCollision','GetEntityCollisionDisabled','IsEntityAttached','GetEntitySpeed','GetEntityRotation'}
- if mode=='prop-compound' then required=names(required,{'CreatePed','DeletePed','IsEntityAPed','IsPedAPlayer','SetBlockingOfNonTemporaryEvents','SetEntityInvincible',
+ if mode=='prop-compound' or mode=='prop-reparent' then required=names(required,{'CreatePed','DeletePed','IsEntityAPed','IsPedAPlayer','SetBlockingOfNonTemporaryEvents','SetEntityInvincible',
   'AttachEntityToEntity','DetachEntity','GetEntityAttachedTo','IsEntityAttachedToEntity','SetEntityCoordsNoOffset','vector3'}) end
  if mode=='prop-dynamic' then required=names(required,{'SetEntityVelocity','vector3','IsEntityStatic'}) end
  local ok,why=check(required);if not ok then fail(s,why);return end
@@ -463,6 +474,7 @@ local function runPropMechanics(s,mode,spec)
  end
  local points={{x=3,y=-1.5},{x=3,y=1.5}}
  if mode=='prop-compound' then points[#points+1]={x=4.3,y=-1.5};points[#points+1]={x=5.3,y=-1.5} end
+ if mode=='prop-reparent' then points={{x=3,y=-2},{x=3,y=2},{x=4.3,y=-2},{x=5,y=-2},{x=5,y=2}} end
  if mode=='prop-dynamic' then points[#points+1]={x=4.5,y=-1.5} end
  local function pointClear(v)
   local x,y=p.x+v.x,p.y+v.y
@@ -491,7 +503,7 @@ local function runPropMechanics(s,mode,spec)
   if not sceneScope(s,p) or not pointClear(where) then return nil,'Scene scope or clearance changed' end
   local loaded,why=load(s,key,'scene');if not loaded then return nil,why end
   if not sceneScope(s,p) or not pointClear(where) then return nil,'Scene scope changed during model load' end
-  local clone={kind=model.kind,model=model.model,key=key,dynamic=dynamic==true}
+  local clone={kind=model.kind,model=model.model,key=key,dynamic=dynamic==true,requireFresh=mode=='prop-reparent'}
   local e,why=createAt(s,clone,key,p,where);if not e then return nil,why end
   if not releaseClaim(s) then return nil,'Model release unverified' end
   if not sceneScope(s,p) or not own(e) or NetworkGetNetworkIdFromEntity(e.handle)~=0 or GetEntityCollisionDisabled(e.handle)~=true then return nil,'Local identity/collision-disabled control unverified' end
@@ -583,6 +595,86 @@ local function runPropMechanics(s,mode,spec)
   if not attachOwned() or not detachOwned() then stopWhy('Owned reattach/final detach not observed');return end
   addmetrics(s,'Root attach/detach cycles',2);addmetrics(s,'Parent translation','child followed');addmetrics(s,'Independent prop','unchanged')
   finish('Scripted ped-root attachment, bounded parent translation, detach/reattach; no hand bone, natural pickup, locomotion, or remote observation.')
+  return
+ end
+ if mode=='prop-reparent' then
+  local pedKey=resolve(s,PED);if not pedKey then stopWhy('Known QA ped model unavailable');return end
+  local parentA,why=new(PED,pedKey,points[1],false);if not parentA then stopWhy(why);return end
+  local parentB,why=new(PED,pedKey,points[2],false);if not parentB then stopWhy(why);return end
+  local child,why=new(spec,k,points[3],false);if not child then stopWhy(why);return end
+  local a,b,c=parentA.handle,parentB.handle,child.handle
+  -- Never build a graph with foreign handles, duplicate parents, cycles, or a ped as child.
+  if a==b or a==c or b==c or not scope() or IsEntityAttached(a)~=false or IsEntityAttached(b)~=false then
+   stopWhy('Distinct unattached local parent/child fixtures required');return end
+  local function unattached()
+   return IsEntityAttached(c)==false and GetEntityAttachedTo(c)==0 and
+      IsEntityAttachedToEntity(c,a)==false and IsEntityAttachedToEntity(c,b)==false
+  end
+  local function attached(parent,other)
+   if not scope() or not own(parent) or IsEntityAttached(parent.handle)~=false then return false end
+   return IsEntityAttached(c)==true and IsEntityAttachedToEntity(c,parent.handle)==true and
+      GetEntityAttachedTo(c)==parent.handle and (not other or
+       (own(other) and IsEntityAttached(other.handle)==false and IsEntityAttachedToEntity(c,other.handle)==false))
+  end
+  local function attach(parent,other)
+   if not scope() or not own(parent) or not own(other) or parent==other or parent.kind~='ped' or child.kind~='prop' or not unattached() then return false end
+   FreezeEntityPosition(c,false)
+   AttachEntityToEntity(c,parent.handle,0,vector3(.7,0,.1),vector3(0,0,0),false,false,false,true,2)
+   return waitFor(function()return attached(parent,other) and nearVec(GetEntityCoords(c,false),GetEntityCoords(parent.handle,false),2) end,1200)
+  end
+  local function detach(parent,other)
+   if not attached(parent,other) then return false end
+   DetachEntity(c,true,true);FreezeEntityPosition(c,true)
+   return waitFor(unattached,1200)
+  end
+  local function stableReadback(pred,ms)
+   local consecutive=0
+   return waitFor(function()
+    if pred() then consecutive=consecutive+1 else consecutive=0 end
+    return consecutive>=4
+   end,ms)
+  end
+  local function move(parent,dest,childParent,other)
+   if not attached(childParent,childParent==parentA and parentB or parentA) or not own(parent) or not own(other) then return false end
+   local old,oldChild,oldOther=GetEntityCoords(parent.handle,false),GetEntityCoords(c,false),GetEntityCoords(other.handle,false)
+   local rot=GetEntityRotation(parent.handle,2)
+   if not old or not oldChild or not oldOther or not rot or not finite(rot.x) or not finite(rot.y) or not finite(rot.z) then return false end
+   local clear,z=pointClear(dest);if not clear then return false end
+   local target=vector3(p.x+dest.x,p.y+dest.y,z)
+   if nearVec(old,target,.8) then return false end
+   SetEntityCoordsNoOffset(parent.handle,target,false,false,false,-1.0)
+   return stableReadback(function()
+    local now,cc,oo=GetEntityCoords(parent.handle,false),GetEntityCoords(c,false),GetEntityCoords(other.handle,false)
+    local rr=GetEntityRotation(parent.handle,2)
+    if not attached(childParent,childParent==parentA and parentB or parentA) or not now or not cc or not rr or
+       not nearVec(now,target,.35) or not nearVec(oo,oldOther,.15) or
+       not sameAngle(rot.x,rr.x) or not sameAngle(rot.y,rr.y) or not sameAngle(rot.z,rr.z) then return false end
+    if parent~=childParent then return nearVec(cc,oldChild,.15) end
+    return nearVec({x=cc.x-now.x,y=cc.y-now.y,z=cc.z-now.z},
+      {x=oldChild.x-old.x,y=oldChild.y-old.y,z=oldChild.z-old.z},.30)
+   end,1500)
+  end
+  if not unattached() then stopWhy('Initial unattached child readback unavailable');return end
+  track(child)
+  report(s,'PLAYBACK','RUNNING','One local child: attach to A, verify movement, detach, then attach to B and move each parent independently.')
+  if not attach(parentA,parentB) or not move(parentA,points[4],parentA,parentB) or not detach(parentA,parentB) then
+   stopWhy('Parent A attach, movement, or detach not independently observed');return end
+  if not attach(parentB,parentA) or not move(parentA,points[1],parentB,parentB) or not move(parentB,points[5],parentB,parentA) then
+   stopWhy('Parent B transfer or independent parent movement not observed');return end
+  local atB,atC=GetEntityCoords(b,false),GetEntityCoords(c,false)
+  if not attached(parentB,parentA) or not release(parentA) then stopWhy('Old parent removal not verified');return end
+  table.remove(s.entities,1) -- retire only this verified removed handle; do not mutate it again.
+  local alive=stableReadback(function()
+   return DoesEntityExist(a)==false and attached(parentB,nil) and nearVec(GetEntityCoords(b,false),atB,.15) and nearVec(GetEntityCoords(c,false),atC,.15)
+  end,1000)
+  if not alive then stopWhy('Child or new parent changed after old parent removal');return end
+  if not attached(parentB,nil) then stopWhy('Transferred relationship no longer valid');return end
+  DetachEntity(c,true,true);FreezeEntityPosition(c,true)
+  if not waitFor(function()
+   return IsEntityAttached(c)==false and GetEntityAttachedTo(c)==0 and IsEntityAttachedToEntity(c,b)==false
+  end,1200) then stopWhy('Final detach not verified');return end
+  addmetrics(s,'Parent transitions','A -> none -> B -> none');addmetrics(s,'A movement after transfer','child unchanged');addmetrics(s,'B movement after transfer','child followed');addmetrics(s,'Old parent removal','B and child unchanged')
+  finish('One local child transferred between two owned ped roots with exclusive relationship readbacks and independent motion; deleting detached A leaves B and child unchanged.')
   return
  end
  -- Dynamic vs frozen local object, low-speed horizontal stimulus in a clear area.
@@ -1042,8 +1134,82 @@ local function runEntityBlip(s,spec,k)
  report(s,'LOCAL_DONE','INCONCLUSIVE','Two actual entity-blip generations: attachment, ped translation and coordinate following, old marker removed before recreating, new marker verified and deleted. Real map pixels and network stream-out not certified.')
  if active==s then active=nil end
 end
+-- Compare the exact same finite native motion recipe on two distinct own
+-- appearance-resource model keys (vimp-appearance/catalog.lua). This checks
+-- action/heading/rest compatibility, not skeletal joint or garment fidelity.
+local function runRetarget(s)
+ local models={
+  {kind='ped',model='0x6B13B6B43F959856',key=0x6B13B6B43F959856},
+  {kind='ped',model='0xFBF1DAE41545B75D',key=0xFBF1DAE41545B75D}
+ }
+ local recipe=type(QAPlaybackAdapters)=='table' and QAPlaybackAdapters.F1 and QAPlaybackAdapters.F1.privateSequence
+ if type(recipe)~='table' or recipe.sequence~=true or type(recipe.action)~='function' or type(recipe.tick)~='function' then fail(s,'Verified finite local turn recipe unavailable');return end
+ local required=names({'GetGameTimer','Wait','GetCurrentServerEndpoint','PlayerPedId','IsPedInAnyVehicle','GetEntityCoords','GetGroundZFor_3dCoord',
+ 'IsModelValid','IsModelAPed','RequestModel','HasModelLoaded','SetModelAsNoLongerNeeded','CreatePed','DeletePed','GetEntityModel',
+ 'DoesEntityExist','IsEntityAPed','IsPedAPlayer','NetworkGetEntityIsNetworked','NetworkGetNetworkIdFromEntity','SetBlockingOfNonTemporaryEvents',
+ 'SetEntityInvincible','FreezeEntityPosition','SetEntityCollision','GetGamePool','IsEntityVisible','IsEntityOnScreen','GetEntityAlpha'},recipe.required or {})
+ local ok,why=check(required);if not ok then fail(s,why);return end
+ local p,why=origin();if not p then fail(s,why);return end
+ if s.ctx.mode~='local-visual' or not sceneScope(s,p) then fail(s,'Retarget comparison requires private local scene');return end
+ for _,model in ipairs(models)do if not resolve(s,model)then fail(s,'One of the two verified rig model keys is unavailable in this build');return end end
+ local visibleModels=0
+ for i,model in ipairs(models)do
+  if not sceneScope(s,p) then fail(s,'Viewer scope changed before rig '..i);return end
+  local point=flatPoint(p,p.x+3,p.y)
+  if not point or not clearPoint(point,1.5) then fail(s,'Retarget fixture needs a clear nearby turn point');return end
+  report(s,'LOADING_MODEL','RUNNING','Loading verified rig '..i..' of 2...')
+  local loaded,why=load(s,model.key,'scene');if not loaded then if current(s)then fail(s,why)end;return end
+  local e,why=createAt(s,model,model.key,p,{x=3,y=0})
+  if not e then if current(s) then fail(s,why)end;return end
+  if not own(e) or NetworkGetNetworkIdFromEntity(e.handle)~=0 then fail(s,'Retarget rig is not an owned local ped');return end
+  if not releaseClaim(s) then fail(s,'Retarget model release unverified');return end
+  FreezeEntityPosition(e.handle,false)
+  local c={mode='local-visual',handle=e.handle,state={},now=GetGameTimer,anchor=p,
+   own=function()return current(s) and sceneScope(s,p) and own(e) end}
+  if type(s.ctx.track)=='function' then local good,res=pcall(s.ctx.track,e.handle,e.kind);if good and res==true then s.tracked=e end end
+  if not c.own() then fail(s,'Retarget rig scope changed');return end
+  local accepted,reason=recipe.action(c)
+  if accepted~=true then fail(s,'Rig '..i..' turn request blocked: '..tostring(reason));return end
+  report(s,'PLAYBACK','RUNNING','Rig '..i..' executing identical finite stationary-turn recipe...')
+  local done,metrics=false,nil
+  local start=GetGameTimer()
+  for _=1,120 do
+   if not c.own() then fail(s,'Retarget rig left private scope');return end
+   local yes,why,observed,finished=recipe.tick(c);metrics=observed
+   if yes~=true then
+    local explanation='Rig '..i..' local motion/readback failed: '..tostring(why)
+    if why=='Requested heading was never reached within angular tolerance.' or why=='Turn recovery did not settle' then
+     local clean=cleanup(s)
+     report(s,'LOCAL_DONE',clean and 'FAIL' or 'BLOCKED',explanation..(clean and '' or '; cleanup unverified'))
+     if active==s then active=nil end
+    else fail(s,explanation) end
+    return
+   end
+   if IsEntityVisible(e.handle)==true and GetEntityAlpha(e.handle)==255 and IsEntityOnScreen(e.handle)==true then c.state.sawVisible=true end
+   if finished==true then done=true;break end
+   if elapsed(GetGameTimer(),start)>=6000 then break end
+   Wait(50)
+  end
+  if not done or type(metrics)~='table' then fail(s,'Rig '..i..' finite action did not reach completion');return end
+  local turns,stops
+  for _,v in ipairs(metrics) do
+   if v.label=='Turns observed' then turns=v.value elseif v.label=='Stops observed' then stops=v.value end
+  end
+  if turns~=2 or stops~=2 then fail(s,'Rig '..i..' actual two-turn/rest counters unavailable');return end
+  addmetrics(s,'Rig '..i..' key',('0x%016X'):format(model.key))
+  addmetrics(s,'Rig '..i..' turns',turns);addmetrics(s,'Rig '..i..' rests',stops)
+  if c.state.sawVisible then visibleModels=visibleModels+1 end
+  untrack(s,e)
+  if not release(e) then fail(s,'Retarget rig deletion unverified');return end
+  s.entities={}
+ end
+ addmetrics(s,'Rigs with visibility flags',visibleModels);addmetrics(s,'Own rig cleanup',2)
+ report(s,'LOCAL_DONE','INCONCLUSIVE','Same finite native two-turn/rest action completed on two exact distinct appearance models, with independent heading/rest readbacks and cleanup. No joint/garment/pixel fidelity or remote animation claim.')
+ if active==s then active=nil end
+end
 local function run(s)
  local mode,spec=s.route[1],s.route[2]
+ if mode=='retarget-turn' then runRetarget(s);return end
  if mode=='npc-group' then runNPCGroup(s);return end
  if mode=='prop-contact' then runPropContact(s,spec);return end
  if mode:match('^prop%-') then runPropMechanics(s,mode,spec);return end

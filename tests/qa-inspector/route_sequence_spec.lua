@@ -133,3 +133,16 @@ reset();humanFlag=true;maleFlag=true;c=ctx();Catalog.action(c);maleFlag=false;lo
 check(not tick(Catalog,c,100) and #calls==n,'rig change cancels before mutation')
 reset();maleFlag=true;check(not Catalog.action(ctx('public-observer')) and #calls==0,'catalog private only')
 print(('native scenario catalog checks: %d PASS; mocks only'):format(count-prior))
+local Rig=A['QA.EXT.TRAINER.MODEL.INCOMPATIBLE'];local model=0x1234567890
+function GetEntityModel(h)assert(h==actor);return model end
+local prev=count
+reset();humanFlag=true;maleFlag=false;c=ctx()
+check(Rig.action(c) and c.state.rejectedRig and c.state.identityPreserved and currentScenario==0x924F0761,'actual female guard rejected and compatible control starts')
+for _,entry in ipairs(calls) do check(not (entry[1]=='scenario' and entry[2]==0x9DFF1839),'rejected male-only task never invoked') end
+local ok,_,_,done=tick(Rig,c,100);check(ok and not done,'positive control starts but not terminal')
+tick(Rig,c,850);tick(Rig,c,100);ok,_,_,done=tick(Rig,c,550)
+check(ok and done and c.state.rigModel==model and not scenario,'positive compatible control exits and exact model remains')
+reset();maleFlag=true;c=ctx();check(not Rig.action(c) and #calls==0,'wrong fixture rig not forced')
+reset();maleFlag=false;c=ctx();Rig.action(c);model=0x1234567891;local n=#calls
+check(not tick(Rig,c,100) and #calls==n,'changed model blocks before another action')
+print(('rig eligibility positive control: %d PASS; mocks only'):format(count-prev))

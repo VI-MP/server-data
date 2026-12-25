@@ -263,6 +263,24 @@ def simulator_case(checks,out,repo,timeout=900):
     return {"evidence":"simulator-rust-exact","status":"FAIL" if "FAIL" in statuses else "PASS" if statuses=={"PASS"} else "INCONCLUSIVE",
             "source":meta,"tests":reports,"reason":"source-level exact test assertions; not visual coverage"}
 
+def verified_complete_server(case_id, result):
+    """A whole-case PASS is possible only for the audited, purely server-side fixtures.
+
+    A manifest declaration alone or a bot/simulator PASS is insufficient. The
+    real fixture itself must have recorded every required criterion.
+    """
+    meta=CASES.get(case_id,{})
+    checks=result.get("subchecks")
+    return (meta.get("mode")=="real_fixture" and meta.get("complete_server") is True
+            and case_id in qa_real_fixtures.COMPLETE_SERVER_CASES
+            and isinstance(checks,list) and len(checks)==1 and isinstance(checks[0],dict)
+            and checks[0].get("evidence")=="real-loopback-resource"
+            and checks[0].get("status")=="PASS" and checks[0].get("complete_server") is True
+            and isinstance(checks[0].get("server_sha256"),str)
+            and len(checks[0]["server_sha256"])==64
+            and all(c in "0123456789abcdef" for c in checks[0]["server_sha256"].lower())
+            and result.get("headless_status")=="PASS")
+
 def dispatch(args):
     case=CASES[args.case]
     if args.cmd=="plan":
@@ -298,8 +316,12 @@ def dispatch(args):
     result["ended_at"]=timestamp()
     statuses={r["status"] for r in result["subchecks"]}
     result["headless_status"]="FAIL" if "FAIL" in statuses else "PASS" if statuses=={"PASS"} else "ABORTED" if statuses=={"ABORTED"} else "BLOCKED" if statuses=={"BLOCKED"} else "INCONCLUSIVE"
-    # Fail evidence matters, but a PASS headless is not whole-case/visual success.
-    result["status"]="FAIL" if result["headless_status"]=="FAIL" else "INCONCLUSIVE"
+    # A PASS headless is not whole-case/visual success except for an explicit,
+    # validated complete server-only fixture whose catalog requires no game image.
+    complete=mode=="real_fixture" and verified_complete_server(args.case,result)
+    if complete:
+        result["complete_server"]=True;result["visual_applicable"]=False
+    result["status"]="FAIL" if result["headless_status"]=="FAIL" else "PASS" if complete else "INCONCLUSIVE"
     (out/"result.json").write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(result,ensure_ascii=False,indent=2))
     return {"PASS":0,"FAIL":1,"BLOCKED":2,"INCONCLUSIVE":2,"ABORTED":130}[result["headless_status"]]
@@ -333,6 +355,8 @@ def run_all(args):
             result=json.loads((target/"result.json").read_text(encoding="utf8"))
             row={"case":case,"headless_status":result["headless_status"],"status":result["status"],
                  "visual_status":"NOT_RUN","evidence":str(Path(target.name)/"result.json")}
+            if result.get("complete_server") is True:
+                row.update(complete_server=True,visual_applicable=False)
         except (OSError,Blocked,ValueError,KeyError,subprocess.SubprocessError) as e:
             rc=2
             row={"case":case,"headless_status":"BLOCKED","status":"INCONCLUSIVE",

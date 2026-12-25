@@ -10,6 +10,7 @@ local function fixture(overrides)
     e.GetGameTimer=function()return f.now end
     e.Wait=function(ms)
         f.now=f.now+ms
+        if f.pushPending then local q=f.entities[f.pushPending];q.at.x=q.at.x+0.4;q.speed=0.3;f.pushPending=nil end
         for _,obj in pairs(f.entities)do if obj.ambient and obj.kind=='vehicle' and obj.speed and obj.speed>0 then obj.at.x=obj.at.x+obj.speed*ms/1000 end;if obj.ambient and obj.light and f.now>700 then obj.light=false;obj.speed=2 end;if obj.drivePending then obj.speed=0;obj.drivePending=nil end;if obj.tuningPending then obj.tuningItem=obj.tuningPending;obj.tuningPending=nil end end
         if f.waitHook then f.waitHook(ms)end
         coroutine.yield()
@@ -20,6 +21,11 @@ local function fixture(overrides)
     e.GetGroundZFor_3dCoord=function(x,y,z)if (f.case=='K2' or f.case=='K3' or f.case=='QA.EXTRA.VEHICLE.WATER') and math.abs(x)>=6 then return true,7 end;return true,10 end
     e.DoesEntityExist=function(h)return f.entities[h]~=nil end
     e.IsEntityAVehicle=function(h)return E(h).kind=='vehicle'end
+    e.IsEntityAnObject=function(h)return E(h).kind=='object'end
+    e.IsEntityAttached=function(h)return E(h).attached==true end
+    e.GetEntityCollisionDisabled=function(h)return E(h).collisionDisabled==true end
+    e.GetEntityForwardVector=function(h)return {x=1,y=0,z=0}end
+    e.IsEntityTouchingEntity=function(a,b)return f.contact and f.contact.car==a and f.contact.target==b or false end
     e.IsEntityAPed=function(h)return E(h).kind=='ped'end
     e.IsPedAPlayer=function(h)return E(h).player==true end
     e.GetEntityModel=function(h)return E(h).key end
@@ -33,9 +39,11 @@ local function fixture(overrides)
         for h,v in pairs(f.entities) do if v.kind==kind then out[#out+1]=h end end
         return out
     end
-    e.GetModelKey=function(n)assert(n=='lowline');return 0x123456789ABA0012 end
-    local verified={['0xAB8A9425D879B1C4']=true,['0x123456789ABA0012']=true,['0x09F52475B7518AE5']=true,['0x70D54E4D43616BCB']=true,['0x10D323D555AC74DB']=true,['0xCA0D7CD291657C2A']=true,['0x22E9AE3CD4DC5EFF']=true,['0x30034415462A23E1']=true,['0xA12D0ADFB58E0BC1']=true,['0x3B0670BEA7102573']=true,['0xA2D98D0BFF75BABB']=true,['0x1D8B67FC5923E749']=true}
+    e.GetModelKey=function(n)assert(n=='lowline' or n=='prop_bench_01a');return n=='lowline' and 0x123456789ABA0012 or 0x9988776655443322 end
+    local verified={['0xAB8A9425D879B1C4']=true,['0x123456789ABA0012']=true,['0x09F52475B7518AE5']=true,['0x70D54E4D43616BCB']=true,['0x10D323D555AC74DB']=true,['0xCA0D7CD291657C2A']=true,['0x22E9AE3CD4DC5EFF']=true,['0x30034415462A23E1']=true,['0xA12D0ADFB58E0BC1']=true,['0x3B0670BEA7102573']=true,['0xA2D98D0BFF75BABB']=true,['0x1D8B67FC5923E749']=true,['0x9988776655443322']=true}
     e.IsModelValid=function(k)return verified[k]==true end
+    e.IsModelAnObject=function(k)return k=='0x9988776655443322' end
+    e.GetModelDimensions=function(k,a,b)assert(a=='vector-pointer' and b=='vector-pointer');if k=='0x9988776655443322' then return {x=-0.7,y=-0.4,z=0},{x=0.7,y=0.4,z=1} end;assert(k=='0x123456789ABA0012');return {x=-1,y=-2,z=-0.5},{x=1,y=2,z=1} end
     e.HasModelLoaded=function(k)return f.loaded~=false end
     e.RequestModel=function(k)f.requests=f.requests+1 end
     e.SetModelAsNoLongerNeeded=function()f.releases=f.releases+1 end
@@ -45,6 +53,8 @@ local function fixture(overrides)
         return h
     end
     e.CreateVehicle=function(k,x,y,z,heading,plate)local h=spawn(k,x,y,z,'vehicle');local x=E(h);x.plate=plate;x.lock=1;x.body=1;x.engine=1;x.engineRunning=false;x.dirt=0;x.roof=0;x.gear=0;x.siren=false;x.sirenAudio=false;x.alarm=false;x.door={};x.broken={};x.tyre={};x.window={};x.tuningItem=11;x.fuelCapacity=60;x.fuelLevel=18;return h end
+    e.CreateObject=function(k,x,y,z,net,host,dynamic)assert(k=='0x9988776655443322' and net==false and host==false and dynamic==true);return spawn(k,x,y,z,'object')end
+    e.DeleteObject=function(h)assert(E(h).kind=='object' and not E(h).net and not E(h).attached);f.deleted[#f.deleted+1]=h;f.entities[h]=nil end
     e.CreatePed=function(t,k,x,y,z,heading,net,host)assert(net==false and host==false);return spawn(k,x,y,z,'ped')end
     e.DeleteVehicle=function(h)assert(not E(h).net and not E(h).driver and not E(h).passengers);f.deleted[#f.deleted+1]=h;f.entities[h]=nil end
     e.DeletePed=function(h)assert(h~=1 and not E(h).player and not E(h).net);f.deleted[#f.deleted+1]=h;for _,v in pairs(f.entities)do if v.driver==h then v.driver=nil end;if v.passenger==h then v.passenger=nil end end;f.entities[h]=nil end
@@ -59,7 +69,7 @@ local function fixture(overrides)
     e.SetVehicleDoorsLocked=function(h,v)assert((v==1 or v==2) and h~=1);E(h).lock=v;record('lock-'..v)end
     e.GetVehicleDoorLockStatus=function(h)return E(h).lock end
     e.TaskEnterVehicle=function(ph,vh,timeout,seat,speed,flag)
-        assert(ph~=1 and (seat==-1 or seat==0) and timeout==12000 and speed==1.0 and flag==1)
+        assert(ph~=1 and (seat==-1 or seat==0) and (timeout==12000 or timeout==10000) and speed==1.0 and flag==1)
         if seat==-1 then E(vh).driver=ph else E(vh).passenger=ph end;E(ph).veh=vh;record('natural-enter')
     end
     e.TaskLeaveAnyVehicle=function(ph,a,b)assert(ph~=1 and a==0 and b==0)
@@ -71,7 +81,10 @@ local function fixture(overrides)
     e.TaskVehicleDriveToCoord=function(ph,vh,dest,sp,a,b,style,stop,rest)
         assert(ph~=1 and E(vh).driver==ph and sp==2.0 and a==0 and b==0 and style==786603 and stop==4.0 and rest==-1.0)
         assert(not E(vh).frozen,'a frozen car must never count as a driving stimulus')
-        E(vh).at={x=dest.x-3,y=dest.y,z=dest.z};E(vh).speed=1.5;E(vh).drivePending=true;record('drive')
+        if f.case=='V14' or f.case=='X2' or f.case=='X7' or f.case=='QA.EXTRA.VEHICLE.VELOCITY-COLLISION' then
+            local target=f.created[2];local q=E(target);assert(not q.frozen,'target must remain unfrozen during collision')
+            E(vh).at={x=q.at.x-2,y=q.at.y,z=q.at.z};E(vh).speed=1.5;f.contact={car=vh,target=target};f.pushPending=target;record('drive-contact')
+        else E(vh).at={x=dest.x-3,y=dest.y,z=dest.z};E(vh).speed=1.5;E(vh).drivePending=true;record('drive')end
     end
     e.GetEntitySpeed=function(h)return E(h).speed or 0 end
     e.IsVehicleStopped=function(h)return e.GetEntitySpeed(h)<0.2 end
@@ -125,7 +138,7 @@ local function fixture(overrides)
     e.SetVehicleFuelFraction=function(h,w)local x=mech(h);if w<0 or w>1 then return false end;x.fuelLevel=w*x.fuelCapacity;record('fuel-fraction-'..w);return true end
     e.ControlLandingGear=function(h,order)assert(order==0 or order==3);mech(h).gear=order;record('gear-'..order)end
     e.GetLandingGearState=function(h)return E(h).gear end
-    e.Citizen={PointerValueEntity=function()return 'entity-pointer' end}
+    e.Citizen={PointerValueEntity=function()return 'entity-pointer' end,PointerValueVector=function()return 'vector-pointer' end}
     e.GetVehicleTrailerVehicle=function(h,pointer)assert(pointer=='entity-pointer');local r=E(h).tow;return r~=nil,r or 0 end
     e.IsVehicleAttachedToTrailer=function(h)return E(h).tow~=nil end
     e.AttachVehicleToTrailer=function(th,rh,tolerance)assert(tolerance==10 and mech(th).key==0xA2D98D0BFF75BABB and mech(rh).key==0x1D8B67FC5923E749);mech(th).tow=rh;record('hitch')end
@@ -244,7 +257,7 @@ local noStyle=fixture();noStyle.ctx.config={blipStyle=0};noStyle.start('QA.CLIEN
 check(noStyle.result==false and next(noStyle.blips)==nil,'unknown style not guessed')
 local blipWrong=fixture(function(f,e)e.SetBlipCoords=function()return false end end).start('QA.CLIENT.BLIP.COORDS').tick(2)
 check(blipWrong.result==false and next(blipWrong.blips)==nil,'blip coordinate failure cleanup')
-for _,id in ipairs({'V2','V3','K4','X7'})do
+for _,id in ipairs({'V2','V3','K4','X3'})do
   local t=fixture().start(id).tick();check(t.result==false and t.why==QAVehicleAdapters.blocked[id] and #t.created==0,id..' explicit unverified requirement')
 end
 local driveDenied=fixture();driveDenied.ctx.config.allowDriving=false;driveDenied.start('V5').tick()
@@ -362,4 +375,29 @@ check(changedTraffic.result==false and changedTraffic.why:find('identity'),'traf
 local falseLight=fixture(function(f,e)f.waitHook=function()f.entities[6].light=true;f.entities[6].speed=0 end end).start('T5').tick(80)
 check(falseLight.result==false and falseLight.why:find('not observed'),'traffic light getter stuck true does not count')
 print('wave3 A fuel/traffic tests: '..(count-wave3Before)..' additional action/negative assertions')
+local wave3B=count
+local propContact=fixture().start('X7').tick(35);local pm=values(propContact)
+check(pm['Exact pair touching']=='observed' and pm['Target forward displacement']>=0.39 and pm['Driver peak velocity']>0.2,'X7 exact prop contact and actual unfrozen movement evidence')
+check(propContact.entities[propContact.created[2]].kind=='object','X7 target is exact dynamic local prop');propContact.stop()
+local carContact=fixture().start('V14').tick(35);local cm=values(carContact)
+check(cm['Target forward displacement']>=0.39 and cm['Exact pair touching']=='observed' and carContact.entities[carContact.created[2]].kind=='vehicle','V14 exact local parked car push and motion');carContact.stop()
+local noTouch=fixture(function(f,e)e.IsEntityTouchingEntity=function()return false end end).start('X7').tick(30)
+check(noTouch.result==false and noTouch.why:find('before exact pair contact'),'generic target movement is not exact pair collision evidence')
+local noDisplace=fixture(function(f,e)local original=e.TaskVehicleDriveToCoord;e.TaskVehicleDriveToCoord=function(...)original(...);f.pushPending=nil end end).start('X7').tick(100)
+check(noDisplace.result==false and noDisplace.why:find('no observed forward'),'exact contact without displacement not a push result')
+local badBounds=fixture(function(f,e)e.GetModelDimensions=function()return nil,nil end end).start('X7').tick(10)
+check(badBounds.result==false and #badBounds.created==0,'model dimensions gate physical scene before spawn')
+local deniedContact=fixture();deniedContact.ctx.config.allowDriving=false;deniedContact.start('X7').tick()
+check(deniedContact.result==false and #deniedContact.created==0,'ordinary grant refuses physical contact fixture')
+local occupiedCorridor=fixture(function(f,e)f.entities[8]={kind='vehicle',key=0x44,at={x=17,y=0,z=10}} end).start('X7').tick(20)
+check(occupiedCorridor.result==false and occupiedCorridor.entities[8]~=nil and not table.concat(occupiedCorridor.logs,','):find('drive-contact'),'foreign car in route prevents collision action')
+local preTouch=fixture(function(f,e)e.IsEntityTouchingEntity=function()return true end end).start('X7').tick(20)
+check(preTouch.result==false and preTouch.why:find('already touching') and not table.concat(preTouch.logs,','):find('drive-contact'),'pre-touching pair cannot count as driven contact')
+local wrongForward=fixture(function(f,e)e.GetEntityForwardVector=function()return {x=-1,y=0,z=0}end end).start('X7').tick(15)
+check(wrongForward.result==false and wrongForward.why:find('approaches viewer'),'actual forward direction toward viewer blocks route')
+local targetShared=fixture(function(f,e)f.waitHook=function()if f.contact then f.entities[f.contact.target].net=true end end end).start('X7').tick(20)
+check(targetShared.result==false and targetShared.entities[targetShared.created[2]]~=nil and not targetShared.entities[targetShared.created[2]].frozen,'late shared target remains untouched by stop/cleanup')
+local contactCancel=fixture().start('X7').tick(1)
+check(contactCancel.contact~=nil,'driver action in flight at cancellation');contactCancel.stop();check(#contactCancel.deleted==3,'cancel stops owned moving car and releases owned target/driver')
+print('wave3 B contact tests: '..(count-wave3B)..' additional action/negative assertions')
 print('vehicle_spec: '..count..' checks passed')

@@ -133,10 +133,14 @@ class Bridge:
         return (self.stopping or not self.current_session() or self.marker(nonce,".cancel")
                 or not self.lease_live(nonce))
 
-    def report(self, nonce, case, status):
+    def report(self, nonce, case, status, complete_server=False):
         assert HEX.fullmatch(nonce) and case in runner.CASES and status in STATUS | {"RUNNING"}
-        atomic(self.reports / (nonce + ".json"), {"schema": 1, "session": self.session, "nonce": nonce,
-              "caseId": case, "headless_status": status, "visual_status": "NOT_RUN"})
+        summary={"schema": 1, "session": self.session, "nonce": nonce,
+                 "caseId": case, "headless_status": status, "visual_status": "NOT_RUN"}
+        if complete_server:
+            assert status=="PASS" and runner.CASES[case].get("complete_server") is True
+            summary["complete_server"]=True
+        atomic(self.reports / (nonce + ".json"), summary)
 
     def claim_one(self):
         if not self.current_session():
@@ -186,7 +190,7 @@ class Bridge:
                     rc=2
                 finally:
                     runner.CANCEL_CHECK=previous
-                status = "BLOCKED"
+                status = "BLOCKED";complete_server=False
                 if self.cancelled(nonce) or rc==130:
                     status="ABORTED"
                 else:
@@ -194,13 +198,16 @@ class Bridge:
                         raw_result,_=safe_read(result/"result.json",1024*1024)
                         r=strict_json(raw_result); outcome=r["headless_status"]
                         correct_rc={"PASS":0,"FAIL":1,"BLOCKED":2,"INCONCLUSIVE":2,"ABORTED":130}
+                        complete=runner.verified_complete_server(case,r)
                         if (r["schema"]==runner.SCHEMA and r["case"]==case and r["run_id"]==nonce
                             and r["visual_status"]=="NOT_RUN" and outcome in STATUS and rc==correct_rc[outcome]
-                            and r["status"]==("FAIL" if outcome=="FAIL" else "INCONCLUSIVE")):
-                            status=outcome
+                            and r["status"]==("FAIL" if outcome=="FAIL" else "PASS" if complete else "INCONCLUSIVE")
+                            and (r.get("complete_server") is True)==complete
+                            and (not complete or r.get("visual_applicable") is False)):
+                            status=outcome;complete_server=complete
                     except (OSError, KeyError, TypeError, ValueError, runner.Blocked):
                         pass
-                self.report(nonce,case,status)
+                self.report(nonce,case,status,complete_server)
                 # dispatch consumes KeyboardInterrupt itself; a real Ctrl+C with live lease ends the operator bridge.
                 if rc==130 and not self.cancelled(nonce):
                     self.stopping=True

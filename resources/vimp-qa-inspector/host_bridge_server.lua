@@ -7,6 +7,7 @@ local function validInt(n) return type(n)=='number' and n%1==0 and n>=1 and n<=2
 local function hex(s) return type(s)=='string' and #s==32 and s:match('^[0-9a-f]+$')~=nil end
 local function elapsed(t,old) return (t-old)&0xffffffff end
 local terminal={PASS=true,FAIL=true,BLOCKED=true,INCONCLUSIVE=true,ABORTED=true}
+local completeServerCases={['EXT.SRV.D04']=true,['EXT.SRV.D06']=true}
 local function exact(o,keys,n)
     if type(o)~='table' then return false end
     local c=0;for k in pairs(o) do if not keys[k] then return false end;c=c+1 end
@@ -33,13 +34,14 @@ function A:registry()
     -- Parsed from the exact manifest the Python runner uses. Never accept catalog-only or client-supplied recipes.
     local m=self:decode(self:read('host/headless_cases.json'),1024*1024)
     if not m or type(m.cases)~='table' then return nil end
-    local out={};local count=0
+    local out,complete={},{};local count=0
     for id,c in pairs(m.cases) do
         if type(id)~='string' or not self.env.catalog[id] or type(c)~='table' or (c.mode~='bot_socket' and c.mode~='sim_tests' and c.mode~='real_fixture' and c.mode~='bot_scenario') then return nil end
         count=count+1;if count>1000 then return nil end
         out[id]=c.mode
+        if c.complete_server==true and c.mode=='real_fixture' and completeServerCases[id] then complete[id]=true end
     end
-    return out
+    return out,complete
 end
 function A:available(id)
     if not self.env.authorize(id) or not self:session() then return nil end
@@ -47,8 +49,8 @@ function A:available(id)
     local ids={};for _,c in ipairs(self.env.ordered) do if m[c.id] then ids[#ids+1]=c.id end end
     if #ids>0 then return ids end
 end
-function A:notify(j,status)
-    self.env.notify(j.id,j.case,j.rev,j.tag,status,j.nonce)
+function A:notify(j,status,completeServer)
+    self.env.notify(j.id,j.case,j.rev,j.tag,status,j.nonce,completeServer==true)
 end
 function A:cancelJob(j,notify)
     self:write(j.path..'.cancel',j.nonce)
@@ -71,7 +73,7 @@ function A:start(id,case,rev,tag)
     if not selected or selected.case~=case or selected.rev~=rev or tag<=(self.lastTag[id] or 0) then return false end
     self.lastTag[id]=tag
     local j={id=id,case=case,rev=rev,tag=tag,at=self.env.now(),seen=self.env.now(),nonce=''}
-    local m=self:registry();local session=self:session()
+    local m,complete=self:registry();local session=self:session()
     if self.job or not session or not m or not m[case] then self:notify(j,'BLOCKED');return false end
     local base=prefix..'sessions/'..session..'/';local nonce
     for _=1,4 do
@@ -81,6 +83,7 @@ function A:start(id,case,rev,tag)
     end
     if not nonce then self:notify(j,'BLOCKED');return false end
     j.nonce=nonce;j.session=session;j.path=base..'requests/'..nonce;j.report=base..'reports/'..nonce..'.json'
+    j.completeServer=complete and complete[case]==true
     j.limit=(m[case]=='bot_socket' or m[case]=='bot_scenario') and 185000 or m[case]=='real_fixture' and 240000 or 930000
     local ok,raw=pcall(self.env.encode,{caseId=case,nonce=nonce,session=session})
     -- A ready marker is written LAST; the host will never consume an incomplete request document.
@@ -112,8 +115,11 @@ function A:tick()
     end
     if not self:write(j.path..'.lease',j.nonce) then self:cancelJob(j,true);return end
     local v=self:decode(self:read(j.report),512)
-    if not exact(v,{schema=true,session=true,nonce=true,caseId=true,headless_status=true,visual_status=true},6) or
-       v.schema~=1 or v.session~=j.session or v.nonce~=j.nonce or v.caseId~=j.case or v.visual_status~='NOT_RUN' then return end
+    local complete=type(v)=='table' and v.complete_server==true
+    local keys={schema=true,session=true,nonce=true,caseId=true,headless_status=true,visual_status=true}
+    if complete then keys.complete_server=true end
+    if not exact(v,keys,complete and 7 or 6) or v.schema~=1 or v.session~=j.session or v.nonce~=j.nonce or v.caseId~=j.case or v.visual_status~='NOT_RUN' then return end
+    if complete and (not j.completeServer or v.headless_status~='PASS') then return end
     if v.headless_status=='RUNNING' then j.started=true;return end
-    if terminal[v.headless_status] then self.job=nil;self:notify(j,v.headless_status) end
+    if terminal[v.headless_status] then self.job=nil;self:notify(j,v.headless_status,complete) end
 end

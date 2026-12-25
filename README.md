@@ -51,7 +51,8 @@ roster for a dimension, not a list of nearby entities, a team, queue, or
 reservation to rejoin. The original `getSession()` remains unfiltered.
 
 In `resources/` but off (remove the `#` in `server.cfg`): `vimp-speedometer`, `hello` (an example to start your
-own from), `jumptest`, and [`vimp-derby`](resources/vimp-derby/README.md) (Destruction Derby for a dedicated instance).
+own from), `jumptest`, [`synctest`](resources/synctest/README.md) (53 bots, a camera and a button for each, to check how
+other players look in your game), and [`vimp-derby`](resources/vimp-derby/README.md) (Destruction Derby for a dedicated instance).
 `jumptest` and `pma-test` are test resources for VI:MP's developers.
 
 [Team pings](resources/team-pings/README.md) is also available. It is off by default and sends temporary map markers only to ACE-approved teammates in the same routing bucket.

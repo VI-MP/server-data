@@ -43,7 +43,8 @@ end
 local function toGround(ped, x, y, z, heading)
     local function at(h)
         SetEntityCoords(ped, x, y, h)
-        if heading then SetEntityHeading(ped, heading + 0.0) end
+        -- (Degrees here; the game sets a heading in radians, as it gives it.)
+        if heading then SetEntityHeading(ped, math.rad(heading)) end
     end
     if z and z ~= 0.0 then
         RequestCollisionAtCoord(x, y, z)
@@ -94,6 +95,12 @@ RegisterNetEvent('synctest:goto', function(x, y, z, heading)
 end)
 
 RegisterNetEvent('synctest:where', report)
+
+-- /synctest goto <lane>: to where that lane is seen from; the lanes stay where they are.
+RegisterNetEvent('synctest:beside', function(x, y, z, heading)
+    if moving then return end
+    toGround(PlayerPedId(), x, y, z, heading)
+end)
 
 -- /synctest dent: the dents of the car we sit in, for the bot of the `car` lane (as hex: a script event carries text).
 RegisterNetEvent('synctest:dentask', function()

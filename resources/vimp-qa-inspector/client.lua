@@ -173,7 +173,15 @@ register('qaOffer',function(d)
     if d.accept then awaiting=now();TriggerServerEvent(E..'request') end
     return true
 end)
-register('qaReady',function(d) if active then publish() end;return true end)
+register('qaReady',function(d)
+    if active then
+        publish()
+        if suite and grantUntil and grantUntil.mode=='local-visual' then
+            pcall(SendNUIMessage,{type='qa:suite-snapshot',token=active.token,summary=QASuite.summary(suite),results=suite.results})
+        end
+    end
+    return true
+end)
 register('qaMediaAck',function(d)
     if type(QAMedia)~='table' or not same(d,active,true) or not grantUntil or grantUntil.mode~='local-visual' then return false,'Private local probe required' end
     return QAMedia.ack(d)

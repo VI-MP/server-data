@@ -33,8 +33,12 @@ suite grant lasts four hours (enough for every 25-second deadline); it is revoke
 if the opt-in is removed, the profile changes, a non-loopback participant joins,
 or the operator revokes it. It does not include ambient-prop discovery. The
 ordinary 15-minute grant and public/remote observer grants are unchanged.
-The export is session-local; copy it before closing or refreshing. No telemetry
-or images are sent to a remote service.
+The inspector checkpoints the most recent run locally in its NUI storage after
+results arrive, and restores it for export if that storage is available. A UI
+reload during a run requests the full in-memory evidence snapshot. Recovered
+results are evidence only, not a running suite or a certification. Export the
+JSON before replacing it with another run. No telemetry or images are sent to
+a remote service.
 
 The optional companion `vimp-qa` observes an explicitly bound consenting actor;
 it does not claim ownership over that actor. Other optional private resources

@@ -36,6 +36,15 @@ const types={'.html':'text/html','.js':'application/javascript','.css':'text/css
  status={...status,suite:{running:true,done:0,total:421,counts:{}}};await push();await page.waitForFunction(()=>!document.getElementById('suiteStop').disabled);check(await page.locator('#next').isDisabled(),'navigation locked while running');
  await page.evaluate(t=>window.postMessage({type:'qa:suite-result',token:t,summary:{done:1,total:421},result:{id:'F1',status:'INCONCLUSIVE',scope:'local'}},'*'),status.token);
  await page.waitForFunction(()=>document.getElementById('suiteExport').value.includes('INCONCLUSIVE'));check(JSON.parse(await page.locator('#suiteExport').inputValue()).results.length===1,'incremental result exported');
+ await page.evaluate(t=>window.postMessage({type:'qa:suite-snapshot',token:t,summary:{done:2,total:421},results:[{id:'F1',status:'INCONCLUSIVE',scope:'local'},{id:'F2',status:'BLOCKED',scope:'none'}]},'*'),status.token);
+ await page.waitForFunction(()=>JSON.parse(document.getElementById('suiteExport').value).results.length===2);
+ check((await page.evaluate(()=>localStorage.getItem('vimp-qa-inspector:last-local-suite:v1'))).includes('F2'),'local checkpoint persisted');
+ await page.evaluate(t=>window.postMessage({type:'qa:suite-snapshot',token:t,summary:{done:2,total:421},results:[{id:'F1',status:'PASS'},{id:'F1',status:'PASS'}]},'*'),status.token);
+ await page.waitForTimeout(30);check(JSON.parse(await page.locator('#suiteExport').inputValue()).results[1].id==='F2','duplicate snapshot rejected');
+ await page.reload();await page.waitForFunction(()=>document.querySelectorAll('.case').length===421);
+ check(JSON.parse(await page.locator('#suiteExport').inputValue()).recovered===true,'checkpoint recovered without live suite');
+ await push();await page.waitForFunction(()=>!document.getElementById('suiteStop').disabled);
+
  await page.locator('#suiteStop').click();await page.waitForTimeout(50);check(calls.some(c=>c.name==='qaSuiteStop'),'stop callback');
  status={...status,suiteAllowed:false,suite:null};
  // Create a clearly-labeled interface-only preview. This does not represent game footage or test results.

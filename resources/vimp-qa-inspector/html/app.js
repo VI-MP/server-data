@@ -3,6 +3,26 @@ const $=id=>document.getElementById(id); const app=$('app');
 let catalog=[],index=new Map(),current=null,filtered=[],pendingSelection=false,closedToken=-1,drag=null,delta={dx:0,dy:0,dz:0},scheduled=false,orbitBusy=false;
 let offerId=null,offerBusy=false;
 let suiteRows=new Map();
+// Local evidence checkpoint: not a certification and never transmitted.
+const checkpointKey='vimp-qa-inspector:last-local-suite:v1',checkpointMax=1024*1024;
+let checkpointText='';
+function validSummary(s){return s&&Number.isInteger(s.done)&&s.done>=0&&s.done<=421&&Number.isInteger(s.total)&&s.total>=s.done&&s.total<=421}
+function validRow(r){return r&&typeof r.id==='string'&&index.has(r.id)&&['PASS','FAIL','BLOCKED','INCONCLUSIVE','ABORTED'].includes(r.status)}
+function suiteCheckpoint(summary){
+  const report={schema:1,summary,results:[...suiteRows.values()],complete:summary.done===suiteRows.size&&summary.done===summary.total};
+  const serialized=JSON.stringify(report);$('suiteExport').value=JSON.stringify(report,null,2);
+  if(serialized.length>checkpointMax)return;
+  if(serialized===checkpointText)return;
+  try{localStorage.setItem(checkpointKey,serialized);checkpointText=serialized}catch(_){/* local export still available */}
+}
+function restoreCheckpoint(){
+  try{const raw=localStorage.getItem(checkpointKey);if(!raw||raw.length>checkpointMax)return;
+    const r=JSON.parse(raw);if(r.schema!==1||!validSummary(r.summary)||!Array.isArray(r.results)||r.results.length>421||r.results.some(x=>!validRow(x)))return;
+    // Display previous evidence, NOT a live run. Never resume without an explicit consent/start.
+    const unique=new Set(r.results.map(x=>x.id));if(unique.size!==r.results.length||r.results.length>r.summary.done)return;
+    checkpointText=raw;$('suiteExport').value=JSON.stringify({...r,recovered:true},null,2);
+  }catch(_){/* unavailable or malformed checkpoint */}
+}
 let guides=new Map(),guideSession=null,guideObservations=new Map(),coverage=new Map(),guidedRuntime=null;
 const statuses={NOT_RUN:'NO EJECUTADO',RUNNING:'EN EJECUCIÓN',PASS:'PASS · RUNNER',FAIL:'FAIL · RUNNER',BLOCKED:'BLOQUEADO',INCONCLUSIVE:'NO CONCLUYENTE',ABORTED:'CANCELADO'};
 function text(id,value){$(id).textContent=value==null?'':String(value)}
@@ -65,7 +85,13 @@ function renderState(s){
 }
 window.addEventListener('message',e=>{
   const d=e.data;if(!d||typeof d!=='object')return;
-  if(d.type==='qa:suite-result'&&current?.token===d.token&&d.summary&&Number.isInteger(d.summary.done)&&d.summary.done>=0&&d.summary.done<=421){if(d.summary.done===0)suiteRows.clear();if(d.result&&typeof d.result.id==='string'&&index.has(d.result.id))suiteRows.set(d.result.id,d.result);$('suiteExport').value=JSON.stringify({summary:d.summary,results:[...suiteRows.values()]},null,2);return}
+  if((d.type==='qa:suite-result'||d.type==='qa:suite-snapshot')&&current?.token===d.token&&current.suiteAllowed===true&&validSummary(d.summary)){
+    if(d.type==='qa:suite-snapshot'){
+      if(!Array.isArray(d.results)||d.results.length!==d.summary.done||d.results.some(r=>!validRow(r))||new Set(d.results.map(r=>r.id)).size!==d.results.length)return;
+      suiteRows=new Map(d.results.map(r=>[r.id,r]));
+    }else{if(d.summary.done===0)suiteRows.clear();if(validRow(d.result))suiteRows.set(d.result.id,d.result)}
+    suiteCheckpoint(d.summary);return;
+  }
   if(d.type==='qa:offer'&&Number.isInteger(d.id)&&d.id>0&&!current){offerId=d.id;offerBusy=false;$('qaOffer').classList.remove('hidden');$('qaOffer').setAttribute('aria-hidden','false');return}
   if(d.type==='qa:offer-close'&&d.id===offerId){offerId=null;offerBusy=false;$('qaOffer').classList.add('hidden');$('qaOffer').setAttribute('aria-hidden','true');return}
   if(d.type==='qa:guide-suspend'&&current?.token===d.token&&current?.rev===d.rev){app.classList.add('hidden');app.setAttribute('aria-hidden','true');return}
@@ -131,4 +157,4 @@ function queue(dx,dy,dz){if(!Number.isFinite(dx)||!Number.isFinite(dy)||!Number.
 viewport.addEventListener('pointerdown',e=>{if(!current||current.camera==='unavailable'||e.button!==0||e.target.closest('button'))return;e.preventDefault();drag={id:e.pointerId,x:e.clientX,y:e.clientY};viewport.setPointerCapture(e.pointerId);viewport.classList.add('dragging')});viewport.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;queue(e.clientX-drag.x,e.clientY-drag.y,0);drag.x=e.clientX;drag.y=e.clientY});
 function stopDrag(){drag=null;viewport.classList.remove('dragging')};for(const name of ['pointerup','pointercancel','lostpointercapture'])viewport.addEventListener(name,stopDrag);window.addEventListener('blur',stopDrag);
 viewport.addEventListener('wheel',e=>{if(!current||current.camera==='unavailable')return;e.preventDefault();const unit=e.deltaMode===1?16:e.deltaMode===2?200:1;queue(0,0,e.deltaY*unit)}, {passive:false});
-(async()=>{try{const r=await fetch('catalog.json');if(!r.ok)throw new Error('catalog');const a=await r.json();if(!Array.isArray(a)||!a.length||a.length>2000)throw new Error('catalog shape');catalog=a.filter(c=>typeof c.id==='string'&&typeof c.title==='string'&&typeof c.group==='string'&&typeof c.notes==='string');index=new Map(catalog.map(c=>[c.id,c]));if(index.size!==catalog.length)throw new Error('duplicate ids');for(const g of [...new Set(catalog.map(c=>c.group))].sort()){const opt=document.createElement('option');opt.value=g;opt.textContent=g;$('group').append(opt)}try{const gr=await fetch('guided-cases.json');if(gr.ok){const json=await gr.json();const arr=Array.isArray(json)?json:Object.values(json);if(typeof QAGuided==='object')guidedRuntime=QAGuided.create(arr);for(const g of arr)if(g&&typeof g.id==='string'&&index.has(g.id)&&arrayOf(g.steps).length&&arrayOf(g.expected).length)guides.set(g.id,g)}}catch(_){/* optional guide unavailable */}try{const cr=await fetch('coverage.json');if(cr.ok){const items=await cr.json();for(const [id,modes]of Object.entries(items))if(index.has(id)&&Array.isArray(modes))coverage.set(id,modes.filter(x=>x&&['local','headless','lab','guided'].includes(x.mode)))}}catch(_){/* coverage unknown */}renderCoverage();if(current)renderState(current);buildList();await post('qaReady')}catch(e){text('count','Error de catálogo');text('caseMessage','No fue posible cargar el catálogo. Cierra el inspector.')}})();
+(async()=>{try{const r=await fetch('catalog.json');if(!r.ok)throw new Error('catalog');const a=await r.json();if(!Array.isArray(a)||!a.length||a.length>2000)throw new Error('catalog shape');catalog=a.filter(c=>typeof c.id==='string'&&typeof c.title==='string'&&typeof c.group==='string'&&typeof c.notes==='string');index=new Map(catalog.map(c=>[c.id,c]));if(index.size!==catalog.length)throw new Error('duplicate ids');for(const g of [...new Set(catalog.map(c=>c.group))].sort()){const opt=document.createElement('option');opt.value=g;opt.textContent=g;$('group').append(opt)}try{const gr=await fetch('guided-cases.json');if(gr.ok){const json=await gr.json();const arr=Array.isArray(json)?json:Object.values(json);if(typeof QAGuided==='object')guidedRuntime=QAGuided.create(arr);for(const g of arr)if(g&&typeof g.id==='string'&&index.has(g.id)&&arrayOf(g.steps).length&&arrayOf(g.expected).length)guides.set(g.id,g)}}catch(_){/* optional guide unavailable */}try{const cr=await fetch('coverage.json');if(cr.ok){const items=await cr.json();for(const [id,modes]of Object.entries(items))if(index.has(id)&&Array.isArray(modes))coverage.set(id,modes.filter(x=>x&&['local','headless','lab','guided'].includes(x.mode)))}}catch(_){/* coverage unknown */}renderCoverage();restoreCheckpoint();if(current)renderState(current);buildList();await post('qaReady')}catch(e){text('count','Error de catálogo');text('caseMessage','No fue posible cargar el catálogo. Cierra el inspector.')}})();

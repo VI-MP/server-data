@@ -352,11 +352,11 @@ local function event(id,c,e,d,token)
  if not res or not res:match('^[%w_%-]+$') then return verdict(id,'BLOCKED','Resource namespace unavailable',{},d)end
  eventSeq=eventSeq+1
  local tag='vimpqa-next:'..res..':'..eventSeq
- local ordinary,cancelled=0,0
+ local ordinary,cancelled=0,0;local cancelCallOK=true
  local cookie=r(e,'AddEventHandler',tag,function(x,kind)
   if current(c) and x==tag then
    if kind=='ordinary' then ordinary=ordinary+1
-   elseif kind=='cancel' then cancelled=cancelled+1;e.CancelEvent() end
+   elseif kind=='cancel' then cancelled=cancelled+1;cancelCallOK=attempt(e,'CancelEvent') end
   end
  end)
  if cookie==nil or cookie==false then return verdict(id,'BLOCKED','Local handler unavailable',{},d)end
@@ -392,10 +392,13 @@ local function event(id,c,e,d,token)
  cleanup()
  local replay,rc=fire('ordinary')
  local silent=settle(2,1)
+ -- A failed removal/readback is not a pass. Retry this exact owned cookie once
+ -- to avoid accumulating handlers even on a runtime with a broken remove call.
+ if not removed or (current(c) and not silent) then removed=false;cleanup() end
  token.cleanup=nil
- local f={delivered=delivered,duplicateDelivered=ordinary==2,cancellationObserved=kc==true,
+ local f={delivered=delivered,duplicateDelivered=ordinary==2,cancellationObserved=kc==true and cancelCallOK,
   cancelledDelivered=cancelled,afterRemove=ordinary+cancelled,removed=removed and silent}
- local good=a and ac==false and first and b and bc==false and duplicate and k and kc==true and cancellation and removed and replay and rc==false and silent
+ local good=a and ac==false and first and b and bc==false and duplicate and k and kc==true and cancelCallOK and cancellation and removed and replay and rc==false and silent
  local observed=a and b and k and replay and ac~=nil and bc~=nil and kc~=nil and rc~=nil and current(c)
  return verdict(id,good and 'INCONCLUSIVE' or (observed and 'FAIL' or 'BLOCKED'),good and 'Local ordinary/repeated/cancelled events observed exactly once per emission, cancellation flag and removal verified; remote/lifecycle/order/error behavior untested' or 'Local event dispatch/cancellation/removal did not meet the expected observations',f,d)
 end

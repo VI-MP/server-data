@@ -205,6 +205,9 @@ local modes = {
   ["C13"] = "sim_tests",
   ["C3"] = "bot_socket",
   ["C9"] = "bot_socket",
+  ["QA.EXT.TRAINER.HUD.RESTORE"] = "native_unit",
+  ["QA.EXT.NUI.STACK.OWNERSHIP"] = "native_unit",
+  ["QA.CLIENT.MAP.COMPOSITE"] = "bot_scenario",
 }
 function QAHeadlessCases.describe(id)
   local mode=modes[id]

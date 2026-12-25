@@ -32,6 +32,7 @@ local routes={
  ['QA.EXT.TRAINER.STREAM.RECREATE']={'stream-recreate',PROP},
  ['QA.EXT.VISE.PROP.SET']={'scene-set',PROP},
  ['QA.EXTRA.PROP.COMPOUND']={'prop-compound',PROP_SMALL},
+ ['QA.CLIENT.MAP.COMPOSITE']={'prop-compound',PROP_SMALL},
  ['QA.EXT.ATTACH.REPARENT']={'prop-reparent',PROP_SMALL},
  ['QA.EXTRA.PROP.DYNAMIC']={'prop-dynamic',PROP_SMALL},
  ['QA.EXTRA.PROP.LIFECYCLE']={'prop-lifecycle',PROP_SMALL},
@@ -505,7 +506,7 @@ local function runPropMechanics(s,mode,spec)
   if not sceneScope(s,p) or not pointClear(where) then return nil,'Scene scope or clearance changed' end
   local loaded,why=load(s,key,'scene');if not loaded then return nil,why end
   if not sceneScope(s,p) or not pointClear(where) then return nil,'Scene scope changed during model load' end
-  local clone={kind=model.kind,model=model.model,key=key,dynamic=dynamic==true,requireFresh=mode=='prop-reparent'}
+  local clone={kind=model.kind,model=model.model,key=key,dynamic=dynamic==true,requireFresh=mode=='prop-reparent' or mode=='prop-compound'}
   local e,why=createAt(s,clone,key,p,where);if not e then return nil,why end
   if not releaseClaim(s) then return nil,'Model release unverified' end
   if not sceneScope(s,p) or not own(e) or NetworkGetNetworkIdFromEntity(e.handle)~=0 or GetEntityCollisionDisabled(e.handle)~=true then return nil,'Local identity/collision-disabled control unverified' end

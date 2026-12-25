@@ -3424,6 +3424,35 @@
       "id": "C9",
       "title": "Throwing a grenade, molotov or sticky bomb",
       "requires": "operator-owned VI:MP source with offline Cargo or exact local bot+server binaries; no public server"
+    },
+    "QA.EXT.TRAINER.HUD.RESTORE": {
+      "mode": "native_unit",
+      "checks": [],
+      "scope": "Exact own Stable C++ HUD Hold state tests: save and restore player settings, subset releases, originally-off stays off, invalid state refuses writes. No actual capture/HUD pixels.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.EXT.TRAINER.HUD.RESTORE",
+      "title": "EXT / TRAINER / HUD / RESTORE",
+      "requires": "operator-owned local source checkout and installed toolchain (or matching bot/server for composite), private QA only"
+    },
+    "QA.EXT.NUI.STACK.OWNERSHIP": {
+      "mode": "native_unit",
+      "checks": [],
+      "scope": "Exact own Stable pure Rust FocusState: two resource ownership transitions, non-owner drop ignored, owner drop releases no implicit restoration, explicit reacquire. No actual WebView input/routing.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.EXT.NUI.STACK.OWNERSHIP",
+      "title": "EXT / NUI / STACK / OWNERSHIP",
+      "requires": "operator-owned local source checkout and installed toolchain (or matching bot/server for composite), private QA only"
+    },
+    "QA.CLIENT.MAP.COMPOSITE": {
+      "mode": "bot_scenario",
+      "checks": [
+        "props"
+      ],
+      "scope": "Real shared-prop maker/independent receiver held metadata, movement, drop and cleanup; combine separately with local compound attachment/position/collision-disabled fixture. No simultaneous actual mixed local/shared client proof.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.CLIENT.MAP.COMPOSITE",
+      "title": "CLIENT / MAP / COMPOSITE",
+      "requires": "operator-owned local source checkout and installed toolchain (or matching bot/server for composite), private QA only"
     }
   }
 }

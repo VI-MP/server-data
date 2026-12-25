@@ -172,3 +172,18 @@ and `VIMP_QA_CHROME_BIN` (trusted Chromium executable) before starting runner
 or bridge. These never come from NUI or request files.
 Missing tools are explicitly inconclusive; these lanes do not prove actual
 in-game NUI focus, key suppression or native shutdown.
+
+### Exact native-unit cases
+
+The fixed `native_unit` recipes require the operator's local VI:MP source
+checkout and an installed offline compiler. `QA.EXT.TRAINER.HUD.RESTORE`
+compiles the exact existing game HUD snapshot/restore C++ unit test.
+`QA.EXT.NUI.STACK.OWNERSHIP` compiles the reviewed pure Rust FocusState fragment
+with a QA-specific two-resource scenario (drop non-owner, drop owner, explicit
+reacquire). Both reject changed source blobs, use fresh temporary directories,
+and retain only logs/digests. Neither uses the game, arbitrary inputs or
+external trainer plugins. Focus state is not actual OS key routing.
+`QA.CLIENT.MAP.COMPOSITE` exposes the existing actual local root attachment
+fixture plus the independent real shared-prop protocol case as separate
+partial lanes. A simultaneous mixed scene on two rendering clients is still
+required for certification.

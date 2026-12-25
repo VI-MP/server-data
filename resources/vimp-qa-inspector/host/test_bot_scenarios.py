@@ -54,7 +54,7 @@ class Parse(unittest.TestCase):
         root=Path(R.__file__).resolve().parents[1]
         coverage=json.loads((root/"html/coverage.json").read_text())
         cases=[c for c in R.CASES.values() if c["mode"]=="bot_scenario"]
-        self.assertEqual(len(cases),19)
+        self.assertEqual(len(cases),20)
         self.assertEqual(set(c["checks"][0] for c in cases),S.SCENARIOS)
         for c in cases:
             self.assertEqual(len(c["checks"]),1)
@@ -66,7 +66,7 @@ class Parse(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(R.run_all(args),2)
             results=json.loads((root/"summary.json").read_text())
-            self.assertEqual(results["counts"]["BLOCKED"],19)
+            self.assertEqual(results["counts"]["BLOCKED"],20)
             self.assertEqual(results["counts"]["PASS"],0)
             self.assertEqual(results["visual_status"],"NOT_RUN")
     def test_mode_mismatch_refuses_before_launch(self):

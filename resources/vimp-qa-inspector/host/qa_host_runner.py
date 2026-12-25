@@ -19,6 +19,7 @@ import qa_master_fixture
 import qa_launch_candidate
 import qa_bot_scenarios
 import qa_mapper
+import qa_native_units
 import qa_loadscreen
 import qa_pause
 import qa_outfit
@@ -322,6 +323,9 @@ def dispatch(args):
         elif mode=="cpp_pause":
             if case["mode"]!="cpp_pause":raise Blocked("this case has no fixed pause-clock suite")
             result["subchecks"].append(qa_pause.pause_case(out,args.repo,sys.modules[__name__]))
+        elif mode=="native_unit":
+            if case["mode"]!="native_unit":raise Blocked("this case has no fixed own-source unit")
+            result["subchecks"].append(qa_native_units.run(case["id"],out,args.repo,sys.modules[__name__]))
         elif mode=="cpp_mapper":
             if case["mode"]!="cpp_mapper":raise Blocked("this case has no fixed mapper suite")
             result["subchecks"].append(qa_mapper.mapper_case(out,args.repo,sys.modules[__name__]))
@@ -481,8 +485,8 @@ def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__); sub=p.add_subparsers(dest="cmd",required=True)
     q=sub.add_parser("list");q.add_argument("--json",action="store_true")
     q=sub.add_parser("plan");q.add_argument("case",choices=CASES)
-    q=sub.add_parser("run");q.add_argument("case",choices=CASES);q.add_argument("--mode",choices=["auto","bot_socket","sim_tests","real_fixture","bot_scenario","cpp_mapper","cpp_pause","cpp_outfit","candidate_tests","scope_fixture","resource_loadscreen"],default="auto");q.add_argument("--out",required=True);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin");q.add_argument("--candidate-root");q.add_argument("--scope-repo");q.add_argument("--scope-server-sha256")
-    q=sub.add_parser("run-all");q.add_argument("--out",required=True);q.add_argument("--kind",choices=["all","bot_socket","sim_tests","real_fixture","bot_scenario","cpp_mapper","cpp_pause","cpp_outfit","candidate_tests","scope_fixture","resource_loadscreen"],default="all");q.add_argument("--start-at",choices=CASES);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin");q.add_argument("--candidate-root");q.add_argument("--scope-repo");q.add_argument("--scope-server-sha256")
+    q=sub.add_parser("run");q.add_argument("case",choices=CASES);q.add_argument("--mode",choices=["auto","bot_socket","sim_tests","real_fixture","bot_scenario","cpp_mapper","cpp_pause","cpp_outfit","candidate_tests","scope_fixture","resource_loadscreen","native_unit"],default="auto");q.add_argument("--out",required=True);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin");q.add_argument("--candidate-root");q.add_argument("--scope-repo");q.add_argument("--scope-server-sha256")
+    q=sub.add_parser("run-all");q.add_argument("--out",required=True);q.add_argument("--kind",choices=["all","bot_socket","sim_tests","real_fixture","bot_scenario","cpp_mapper","cpp_pause","cpp_outfit","candidate_tests","scope_fixture","resource_loadscreen","native_unit"],default="all");q.add_argument("--start-at",choices=CASES);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin");q.add_argument("--candidate-root");q.add_argument("--scope-repo");q.add_argument("--scope-server-sha256")
     q=sub.add_parser("watch");q.add_argument("--queue",required=True);q.add_argument("--results",required=True);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin");q.add_argument("--candidate-root");q.add_argument("--scope-repo");q.add_argument("--scope-server-sha256");q.add_argument("--once",action="store_true")
     args=p.parse_args(argv)
     if args.cmd=="list":

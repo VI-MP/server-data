@@ -38,6 +38,7 @@ def inspect(args, which=shutil.which):
         "repo_has_git_receipt":bool(repo and repo.get("commit") not in (None,"unknown")),
         "repo_dirty":repo.get("dirty") if repo is not None else None,
         "cargo":bool(which("cargo")),
+        "rustc":bool(which("rustc")),
         "cxx":bool(which("g++") or which("clang++")),
         "node":bool(which("node")),
         "lua":bool(which("lua5.4") or which("lua")),
@@ -55,6 +56,7 @@ def inspect(args, which=shutil.which):
         "real_fixture":("server_bin",),
         "sim_tests":("repo","cargo"),
         "cpp_mapper":("repo","repo_has_git_receipt","cxx"),
+        "native_unit":("repo","repo_has_git_receipt"),
         "cpp_pause":("repo","repo_has_git_receipt","cxx"),
         "cpp_outfit":("repo","repo_has_git_receipt","cxx"),
         "candidate_tests":("candidate_root",),
@@ -69,6 +71,8 @@ def inspect(args, which=shutil.which):
             state="UNKNOWN_MODE"
             missing=["review exact recipe requirements"]
         else:
+            if mode=="native_unit":
+                prerequisites=(*prerequisites,"cxx" if cid=="QA.EXT.TRAINER.HUD.RESTORE" else "rustc")
             if mode=="candidate_tests" and cid!="EXT.DIST.L01":
                 prerequisites=(*prerequisites,"node")
             if mode=="real_fixture" and cid=="EXT.DIST.M01":

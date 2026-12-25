@@ -4344,6 +4344,16 @@
   ],
   "QA.CLIENT.MAP.COMPOSITE": [
     {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
@@ -5141,6 +5151,11 @@
   ],
   "QA.EXT.TRAINER.HUD.RESTORE": [
     {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
@@ -5334,6 +5349,11 @@
     }
   ],
   "QA.EXT.NUI.STACK.OWNERSHIP": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",

@@ -97,7 +97,7 @@ local function finish(expect)
 end
 dofile('resources/vimp-qa-inspector/appearance.lua')
 local C='QA.EXTRA.PROP.COMPOUND'; local D='QA.EXTRA.PROP.DYNAMIC';local L='QA.EXTRA.PROP.LIFECYCLE'
-for _,id in ipairs({C,D,L}) do init();check(QAAppearance.supports(id) and QAAppearance.run(id,ctx()),id);finish('INCONCLUSIVE') end
+for _,id in ipairs({C,"QA.CLIENT.MAP.COMPOSITE",D,L}) do init();check(QAAppearance.supports(id) and QAAppearance.run(id,ctx()),id);finish('INCONCLUSIVE') end
 check(witness.created==2 and witness.deleted==2,'local two generations')
 init();QAAppearance.run(C,ctx());finish('INCONCLUSIVE');check(witness.attach==2 and witness.detach==2,'attach, translate, detach, reattach, detach');check(witness.created==3,'parent, child, independent');check(#tracks==2,'camera released')
 init();QAAppearance.run(D,ctx());finish('INCONCLUSIVE');check(witness.created==2,'dynamic and static controls');local dyn,stat=0,0;for _,r in ipairs(calls)do if r[1]=='create' then if r[4] then dyn=dyn+1 else stat=stat+1 end end end;check(dyn==1 and stat==1,'typed dynamic flag exercised')

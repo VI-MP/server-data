@@ -35,7 +35,7 @@ The full guide, with every setting and how to open the ports: [vimp.app/host](ht
 | `playerblips` | The other players on the minimap and the map (for every player) |
 | `voice` | Voice chat: push to talk, heard by the players nearby (`setr voice_range 15`), and its HUD (for every player). VI:MP has no voice chat of its own: without a voice resource no microphone opens. `pma-voice` can take its place |
 | `pvp` | `/passive`, `/pvp` and `/team` |
-| `admin` | `/players`, `/tp`, `/bring` and `/announce`, only for who you allow in `server.cfg` |
+| `admin` | `/players`, `/tp`, `/bring`, `/spectate` (a camera behind any player, wherever they are) and `/announce`, only for who you allow in `server.cfg` |
 
 **Server-side session roster.** With `sessionmanager` started,
 `exports.sessionmanager:getSessionInBucket(bucket)` returns a fresh table keyed by

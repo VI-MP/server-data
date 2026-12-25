@@ -1,0 +1,54 @@
+name: QA Inspector
+on:
+  pull_request:
+    paths:
+      - 'resources/vimp-qa*/**'
+      - 'tests/qa-inspector/**'
+      - '.github/workflows/qa-inspector.yml'
+  push:
+    paths:
+      - 'resources/vimp-qa*/**'
+      - 'tests/qa-inspector/**'
+      - '.github/workflows/qa-inspector.yml'
+permissions:
+  contents: read
+jobs:
+  adapter-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lua 5.4
+        run: sudo apt-get update && sudo apt-get install -y lua5.4
+      - name: Resource and script validation
+        run: |
+          python3 tools/check.py .
+          for file in resources/vimp-qa-inspector/*.lua resources/vimp-qa/*.lua; do luac5.4 -p "$file"; done
+          for file in resources/vimp-qa-inspector/html/*.js; do node --check "$file"; done
+      - name: Lua fixture contract regressions (no game)
+        run: |
+          for test in tests/qa-inspector/*_spec.lua; do lua5.4 "$test"; done
+      - name: Coverage inventory and gate regression
+        run: |
+          python3 -m unittest discover -s tests/qa-inspector -p 'test_audit_coverage.py'
+          python3 tests/qa-inspector/audit_coverage.py > /tmp/qa-coverage.json
+          python3 -c 'import json; print(json.load(open("/tmp/qa-coverage.json"))["counts"])'
+      - name: Host runner contract regressions (no game)
+        working-directory: resources/vimp-qa-inspector/host
+        run: python3 -m unittest discover -v -s . -p 'test_*.py'
+  inspector-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned browser test dependency
+        run: |
+          npm install --prefix "$RUNNER_TEMP/vimp-qa-ui" --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/vimp-qa-ui/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Actual browser UI with mocked game callbacks
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/vimp-qa-ui/node_modules"
+          for test in tests/qa-inspector/*_spec.cjs; do node "$test"; done

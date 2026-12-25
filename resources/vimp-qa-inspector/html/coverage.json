@@ -1,0 +1,5394 @@
+{
+  "QA.MODEL.PED.LOAD": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "F2": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa remote observer motion",
+      "partial": true
+    },
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "N5": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.PROP.LOCAL.SPAWN": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.PED.LOCAL.SPAWN": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.PERF.PROP.BATCH": [
+    {
+      "mode": "lab",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "L14": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.MODEL.COLD": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.MODEL.PROP.LOAD": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.PERF.PED.BATCH": [
+    {
+      "mode": "lab",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.PED.LOCAL.DELETE": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "F9": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa remote observer motion",
+      "partial": true
+    },
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "F7": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa remote observer motion",
+      "partial": true
+    },
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.MODEL.WARM": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "L1": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "F15": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "F1": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa remote observer motion",
+      "partial": true
+    },
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.MODEL.INVALID": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "F3": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa remote observer motion",
+      "partial": true
+    },
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "L4": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "F14": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "V1": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "V4": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "V5": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "V7": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "V9": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "V10": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "W13": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.NPC.SEAT": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.VEHICLE.NATURAL-ACCESS": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "QA.EXTRA.VEHICLE.SIGN-PLATE": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.MARKER.TYPES": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.MARKER.LIFECYCLE": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.BLIP.COORDS": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.BLIP.STYLE": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "D1": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "D10": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "D11": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "D12": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "D13": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "D14": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "D15": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "D16": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "D17": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "D18": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "D2": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "D3": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "D4": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "D5": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "D6": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "D7": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "D8": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "D9": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "N1": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "N10": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "N11": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "N12": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "N13": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "N14": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "N15": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "N2": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "N3": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "N4": [
+    {
+      "mode": "local",
+      "runner": "inspector finite local NPC or prop contact",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "N6": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "N7": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "N8": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "N9": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.NPC.OUTFIT.OWNER": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.NPC.OUTFIT.REMOVE": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.TRAINER.POPULATION.MEDIA": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.TRAINER.RADIO.STATE": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.TRAINER.VEHICLE.REPAIR": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.VISE.NPC.DIRECTOR": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.ANIMAL.REACTION": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.ANIMAL.TERRAIN": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.ANIMAL.WATERAIR": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.NPC.ATTIREOWNER": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.NPC.GROUP": [
+    {
+      "mode": "local",
+      "runner": "inspector finite local NPC or prop contact",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.NPC.ROLE": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.NPC.SCENARIO": [
+    {
+      "mode": "local",
+      "runner": "inspector finite local NPC or prop contact",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.VEHICLE.AIR": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "QA.EXTRA.VEHICLE.DENSITY-MIX": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.VEHICLE.MECHANISMS": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.VEHICLE.MOTORBIKE": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "QA.EXTRA.VEHICLE.PARKED-HANDOVER": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.VEHICLE.TOW": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "QA.EXTRA.VEHICLE.TRAIN": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "QA.EXTRA.VEHICLE.VELOCITY-COLLISION": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.VEHICLE.WATER": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "QA.WORLD.PED.SHARED": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "T1": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "T2": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "T3": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "T4": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "T5": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "T6": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "T7": [
+    {
+      "mode": "lab",
+      "runner": "qa_state_adapter sample",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "F5": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa remote observer motion",
+      "partial": true
+    },
+    {
+      "mode": "local",
+      "runner": "inspector finite duck fixture (private loopback only)",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "L5": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "L6": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "C1": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "C2": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "C7": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "C8": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "R5": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "R6": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "R7": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "F8": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa remote observer motion",
+      "partial": true
+    },
+    {
+      "mode": "local",
+      "runner": "inspector low-step climb fixture (private loopback only)",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "F10": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa remote observer motion",
+      "partial": true
+    },
+    {
+      "mode": "local",
+      "runner": "inspector knockout recovery fixture (private loopback only)",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "F11": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "F12": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "F13": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "C4": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "C5": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "C11": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "V8": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "K6": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "L2": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa-private-appearance console wizard (disposable loopback only)",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "L3": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "L11": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "C6": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "C12": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "C15": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "C18": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "V2": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "V3": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "V11": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "V12": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "V14": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "X2": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "W1": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "W4": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "W8": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "W9": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "P3": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "I3": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "I6": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "I7": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "R1": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "R4": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "Q1": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "Q2": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "Q3": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "Q4": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "Q5": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "Q6": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "Q8": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "Q9": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "Q10": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "NET-X01": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "NET-X02": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "NET-X03": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "NET-X04": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "NET-X05": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "NET-X06": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "NET-X07": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "NET-X08": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "NET-X09": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "NET-X10": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "NET-X11": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "NET-X12": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "NET-X13": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "NET-X14": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "NET-X15": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "NET-X16": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "NET-X17": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "NET-X18": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "NET-X19": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "NET-X20": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.A01": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.A02": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.A03": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.A04": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.A05": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.A08": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.R01": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.R06": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.R08": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.E01": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.E02": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.E03": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.E05": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.E06": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.E07": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.E08": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.E09": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.E10": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.DIST.M02": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "F4": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "F6": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "F16": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "F17": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "L7": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "L8": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "L9": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "L10": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "L12": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "L13": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "C3": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "C9": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "C10": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "C13": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "C14": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "C16": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "C17": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "C19": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "V6": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "local",
+      "runner": "inspector finite local NPC or prop contact",
+      "partial": true
+    }
+  ],
+  "V13": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "K1": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "K2": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "K3": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "K4": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "K5": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "K7": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
+    }
+  ],
+  "K8": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "X1": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "local",
+      "runner": "inspector finite local NPC or prop contact",
+      "partial": true
+    }
+  ],
+  "X3": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "X4": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "X5": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "X6": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "X7": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "X8": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "W2": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "W3": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "W5": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "W6": [
+    {
+      "mode": "local",
+      "runner": "inspector finite local NPC or prop contact",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "W7": [
+    {
+      "mode": "local",
+      "runner": "inspector runtime state",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "W10": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "W11": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "W12": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    }
+  ],
+  "P1": [
+    {
+      "mode": "local",
+      "runner": "inspector state readback",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "P2": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "P4": [
+    {
+      "mode": "local",
+      "runner": "inspector state readback",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "I1": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "I2": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "I4": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "I5": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private bound script camera observation",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "R2": [
+    {
+      "mode": "local",
+      "runner": "inspector state readback",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "R3": [
+    {
+      "mode": "local",
+      "runner": "inspector state readback",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "R8": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    }
+  ],
+  "Q7": [
+    {
+      "mode": "local",
+      "runner": "inspector state readback",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.PROP.SHARED.SPAWN": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa-private-appearance console wizard (disposable loopback only)",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.PROP.SHARED.LATEJOIN": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa-private-appearance console wizard (disposable loopback only)",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.PROP.SHARED.DELETE": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa-private-appearance console wizard (disposable loopback only)",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.MODEL.PLAYER.ASSIGN": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa-private-appearance console wizard (disposable loopback only)",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.OUTFIT.PIECE": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa-private-appearance console wizard (disposable loopback only)",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.OUTFIT.BATCH": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa-private-appearance console wizard (disposable loopback only)",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.OUTFIT.INCOMPATIBLE": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa-private-appearance console wizard (disposable loopback only)",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.OUTFIT.BUSY": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa-private-appearance console wizard (disposable loopback only)",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.OUTFIT.LATEJOIN": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    }
+  ],
+  "QA.PERF.VIEWER": [
+    {
+      "mode": "lab",
+      "runner": "inspector private bound receiver visibility timing",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.INTERACTION.BAG.PICKUP": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.INTERACTION.BAG.EQUIP": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.INTERACTION.BAG.CARRY": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.INTERACTION.BAG.DROP": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.INTERACTION.HAT.PICKUP": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.INTERACTION.HAT.REMOVE": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.INTERACTION.OUTFIT.PUTON": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.INTERACTION.OUTFIT.REMOVE": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.INTERACTION.WEAPON.PICKUP": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.INTERACTION.WEAPON.HOLSTER": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.INTERACTION.WEAPON.DROP": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.INTERACTION.PROP.HAND": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.INTERACTION.PROP.PASS": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.INTERACTION.INTERRUPT": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.INTERACTION.LATEJOIN": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.INTERACTION.AUTHORITY": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.MOVE.SURFACES": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.MOVE.TRAVERSAL": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.MOVE.POSTURES": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.RAGDOLL.CYCLE": [
+    {
+      "mode": "local",
+      "runner": "inspector ordered grounded ragdoll fixture (private loopback only)",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.MOVE.PLATFORMS": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.WATER.TRANSITION": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.WATER.COHORT": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    }
+  ],
+  "QA.EXTRA.MOVE.AIRBORNE": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.STATE.MODEL-IN-ACTION": [
+    {
+      "mode": "local",
+      "runner": "inspector state readback",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.STATE.RESPAWN": [
+    {
+      "mode": "local",
+      "runner": "inspector state readback",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.GESTURE.LOOP": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.GESTURE.NATURAL": [
+    {
+      "mode": "local",
+      "runner": "inspector finite local NPC or prop contact",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.GESTURE.LOOK": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.ACTION.DEVICE": [
+    {
+      "mode": "local",
+      "runner": "inspector finite local NPC or prop contact",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.STATE.SURFACE": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.PROP.DYNAMIC": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "local",
+      "runner": "inspector local prop mechanics",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.PROP.COMPOUND": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "local",
+      "runner": "inspector local prop mechanics",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.PROP.LIFECYCLE": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "local",
+      "runner": "inspector local prop mechanics",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.WORLD.BREAKABLE": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.INTERIOR.THRESHOLD": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "local",
+      "runner": "inspector state readback",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.INTERIOR.STACKED": [
+    {
+      "mode": "local",
+      "runner": "inspector state readback",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.WORLD.DOOR-STATE": [
+    {
+      "mode": "local",
+      "runner": "inspector runtime state",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.STREAM.SCENE": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    }
+  ],
+  "QA.EXTRA.WORLD.TIME-WEATHER": [
+    {
+      "mode": "local",
+      "runner": "inspector state readback",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.WORLD.WEATHER-EFFECT": [
+    {
+      "mode": "local",
+      "runner": "inspector state readback",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.WORLD.EFFECTS": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.FLOW.BUCKET-INTERIOR": [
+    {
+      "mode": "local",
+      "runner": "inspector state readback",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXTRA.FLOW.ACTION-STREAMING": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    }
+  ],
+  "QA.EXTRA.FLOW.RESOURCE-STOP": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    }
+  ],
+  "QA.CLIENT.BLIP.ENTITY": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.WAYPOINT": [
+    {
+      "mode": "local",
+      "runner": "inspector runtime state",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.MAP.HUD": [
+    {
+      "mode": "local",
+      "runner": "inspector runtime state",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.PROMPT.NATIVE": [
+    {
+      "mode": "local",
+      "runner": "inspector runtime state",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.PROMPT.OPTIONS": [
+    {
+      "mode": "local",
+      "runner": "inspector runtime state",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.OVERLAY": [
+    {
+      "mode": "local",
+      "runner": "inspector media probe",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.SETTINGS": [
+    {
+      "mode": "local",
+      "runner": "inspector runtime state",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.NUI.READY": [
+    {
+      "mode": "local",
+      "runner": "inspector media probe",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.NUI.FOCUS": [
+    {
+      "mode": "local",
+      "runner": "inspector runtime state",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.NUI.DUI": [
+    {
+      "mode": "local",
+      "runner": "inspector media probe",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.NUI.LOADSCREEN": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.INPUT": [
+    {
+      "mode": "local",
+      "runner": "inspector media probe",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.CAMERA.IDLE": [
+    {
+      "mode": "local",
+      "runner": "inspector runtime state",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.CAMERA.SCRIPT": [
+    {
+      "mode": "local",
+      "runner": "inspector runtime state",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.CAMERA.INTERP": [
+    {
+      "mode": "local",
+      "runner": "inspector runtime state",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.COLLISION.LOAD": [
+    {
+      "mode": "local",
+      "runner": "inspector state readback",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.COLLISION.SUPPORT": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.COLLISION.DYNAMIC": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.STATE.ENTITY": [
+    {
+      "mode": "local",
+      "runner": "inspector runtime state",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.STATE.PLAYER": [
+    {
+      "mode": "local",
+      "runner": "inspector runtime state",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.STORAGE.KVP": [
+    {
+      "mode": "local",
+      "runner": "inspector state readback",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.EVENTS": [
+    {
+      "mode": "local",
+      "runner": "inspector state readback",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.ZONES": [
+    {
+      "mode": "local",
+      "runner": "inspector runtime state",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.VOICE": [
+    {
+      "mode": "local",
+      "runner": "inspector runtime state",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.MODEL64": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.ENTITY.NETID.PROP": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa-private-appearance console wizard (disposable loopback only)",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.APPEARANCE.BODY": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.PHONE.POSE": [
+    {
+      "mode": "local",
+      "runner": "inspector runtime state",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.DOOR.FIXTURE": [
+    {
+      "mode": "local",
+      "runner": "inspector runtime state",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.MAP.PARSER": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.MAP.PLACEMENT": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.MAP.STREAM": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.MAP.REVISION": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.MAP.COMPOSITE": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.CAPTURE.NATIVE": [
+    {
+      "mode": "local",
+      "runner": "inspector media probe",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.CAPTURE.UI": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.CLIENT.CAPTURE.OVERHEAD": [
+    {
+      "mode": "local",
+      "runner": "inspector media probe",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "VIS.ANIM.START": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "VIS.ANIM.LOCOMOTION": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa remote observer motion",
+      "partial": true
+    },
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "VIS.ANIM.TURN": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa remote observer motion",
+      "partial": true
+    },
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "VIS.ANIM.VERTICAL": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa remote observer motion",
+      "partial": true
+    },
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "VIS.ANIM.STANCE": [
+    {
+      "mode": "lab",
+      "runner": "vimp-qa remote observer motion",
+      "partial": true
+    },
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "VIS.ANIM.FULL_BODY": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "VIS.ANIM.UPPER_LAYER": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "VIS.ANIM.BLEND": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "VIS.ANIM.RATE": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "VIS.ANIM.PARAM_PHASE": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "VIS.ANIM.INTERACT_PAIR": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "VIS.ANIM.PROP_CONTACT": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "VIS.ANIM.INTERRUPT": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "VIS.ANIM.RETARG": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "VIS.ANIM.HANDOVER": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    }
+  ],
+  "VIS.ANIM.STREAM_RECOVERY": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "VIS.ANIM.TIME_RECOVERY": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.A06": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.A07": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.R02": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.R03": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.R04": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.R05": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.R07": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.R09": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.R10": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.E04": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.D01": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.D02": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.D03": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.D04": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": false
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.D05": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.D06": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": false
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.D07": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.H01": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.H02": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.H03": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.H04": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.O01": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.O02": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    }
+  ],
+  "EXT.SRV.O03": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.SRV.O04": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.DIST.U01": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.DIST.U02": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.DIST.U03": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.DIST.U04": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.DIST.U05": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "EXT.DIST.L01": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    }
+  ],
+  "EXT.DIST.L02": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    }
+  ],
+  "EXT.DIST.L03": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    }
+  ],
+  "EXT.DIST.M01": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    }
+  ],
+  "QA.EXT.TRAINER.SCENE.ROUNDTRIP": [
+    {
+      "mode": "local",
+      "runner": "private appearance scene",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.TRAINER.SCENE.INVALID": [
+    {
+      "mode": "local",
+      "runner": "private appearance scene",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.TRAINER.SCENE.REPLAY": [
+    {
+      "mode": "local",
+      "runner": "private appearance scene",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.TRAINER.PERF.ATTRIBUTION": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.TRAINER.TARGET.BONE": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.TRAINER.TARGET.NESTED": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.TRAINER.GROUP.EMOTE": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.TRAINER.WALKSTYLE.RESTORE": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.TRAINER.MODEL.INCOMPATIBLE": [
+    {
+      "mode": "local",
+      "runner": "inspector verified female-rig eligibility and compatible control (private loopback only)",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.TRAINER.OUTFIT.AUTHORITY": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    }
+  ],
+  "QA.EXT.TRAINER.OUTFIT.THUMBNAIL": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.TRAINER.UI.ROLE": [
+    {
+      "mode": "local",
+      "runner": "inspector actual private profile UI/role callback probe",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.TRAINER.UI.LOCALE": [
+    {
+      "mode": "local",
+      "runner": "inspector actual ES/EN shell locale probe",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.TRAINER.PLUGIN.VERSION": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.TRAINER.TIME.PAUSE": [
+    {
+      "mode": "local",
+      "runner": "inspector state readback",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.TRAINER.WEATHER.TRANSITION": [
+    {
+      "mode": "local",
+      "runner": "inspector state readback",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.TRAINER.HUD.RESTORE": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.TRAINER.STREAM.RECREATE": [
+    {
+      "mode": "local",
+      "runner": "inspector actual local metadata generations and stale callbacks",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.VISE.WARDROBE.SLOTLOCK": [
+    {
+      "mode": "lab",
+      "runner": "private disposable wardrobe runner",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.VISE.WARDROBE.PROFILE": [
+    {
+      "mode": "lab",
+      "runner": "private disposable wardrobe runner",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.VISE.SCENARIO.CATALOG": [
+    {
+      "mode": "local",
+      "runner": "inspector finite native scenario catalog (private loopback only)",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.VISE.PROP.INSPECTOR": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.VISE.PROP.SET": [
+    {
+      "mode": "local",
+      "runner": "private appearance scene",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.VISE.CAMERA.PHOTO": [
+    {
+      "mode": "local",
+      "runner": "inspector actual two-FOV game-only photo metadata",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.VISE.UI.PHONE-LANG": [
+    {
+      "mode": "local",
+      "runner": "inspector media probe",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.VISE.DATA.STATS": [
+    {
+      "mode": "local",
+      "runner": "inspector synthetic stats KVP profile fixture (private loopback only)",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.VICEX.MOCK.LIFECYCLE": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.SPECTATE.SCOPE": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.SCOPE.OVERRIDE": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    }
+  ],
+  "QA.EXT.META.REENTRY.UNCHANGED": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    }
+  ],
+  "QA.EXT.ZONE.DIMENSION.STATIONARY": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    }
+  ],
+  "QA.EXT.ATTACH.REPARENT": [
+    {
+      "mode": "local",
+      "runner": "inspector local prop reparent mechanics",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.STREAM.BUDGET.MIXED": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    }
+  ],
+  "QA.EXT.NUI.STACK.OWNERSHIP": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.ENTITY.PRESENTATION.ISOLATION": [
+    {
+      "mode": "local",
+      "runner": "inspector local fixture (partial alpha only; private loopback)",
+      "partial": true
+    },
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ],
+  "QA.EXT.VOICE.CROSSROUTE": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    }
+  ],
+  "QA.EXT.ANIM.PHASE.CALIBRATION": [
+    {
+      "mode": "guided",
+      "runner": "QAGuided manual steps",
+      "partial": false
+    }
+  ]
+}

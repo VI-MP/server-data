@@ -56,6 +56,8 @@ own from), `jumptest`, and [`vimp-derby`](resources/vimp-derby/README.md) (Destr
 
 [Team pings](resources/team-pings/README.md) is also available. It is off by default and sends temporary map markers only to ACE-approved teammates in the same routing bucket.
 
+[QA Inspector](resources/vimp-qa-inspector/README.md) is an experimental, opt-in private laboratory resource. Not started by default; automatic coverage is incomplete.
+
 ### Updating an older server.cfg
 
 Voice chat became the `voice` resource after VI:MP 0.3.3-beta.10 (until then it was built in and always on). A `server.cfg` from before has

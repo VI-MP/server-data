@@ -12,7 +12,7 @@ local hostTerminal={PASS=true,FAIL=true,BLOCKED=true,INCONCLUSIVE=true,ABORTED=t
 local function hostBusy(s)return s and s.host and s.host.status=='RUNNING' end
 local function cancelHost(s)
     if hostBusy(s) then
-        TriggerServerEvent(E..'headlessCancel',s.host.case,s.host.rev,s.host.tag)
+        if s.host.sent then TriggerServerEvent(E..'headlessCancel',s.host.case,s.host.rev,s.host.tag) end
         s.host.status='ABORTED'
     end
 end
@@ -28,10 +28,10 @@ local function publish()
     SendNUIMessage({type='qa:state',token=s.token,rev=s.rev,caseId=s.id,index=byId[s.id],total=#catalogue,
         targetMode=s.targetMode,qaProfile=grantUntil and grantUntil.mode or nil,publicObserver=grantUntil and grantUntil.mode=='public-observer' or false,camera=s.cam and s.target and (s.rendered and 'tracking' or 'starting') or 'unavailable',
         fixtureStage=s.fixtureStage,status=s.report.status,runId=s.report.runId,metrics=s.report.metrics,canRun=s.canRun==true,
-        message=s.message,zoom=s.orbit.radius,canReplay=s.localAdapter==true,
+        message=s.message,zoom=s.orbit.radius,canReplay=s.localAdapter==true,canPrepareCurrent=s.reprepare==true and not hostBusy(s) and not (suite and suite.running),
         suiteAllowed=grantUntil and grantUntil.mode=='local-visual' or false,suite=suite and QASuite.summary(suite) or nil,resumeSuite=grantUntil and grantUntil.mode=='local-visual' and resumeSuite and QASuite.summary(resumeSuite) or nil,
         hostAvailable=grantUntil and grantUntil.headless and grantUntil.headless[s.id]==true or false,
-        hostSupported=grantUntil and grantUntil.headless~=nil or false,host=s.host and {status=s.host.status,nonce=s.host.nonce,completeServer=s.host.completeServer==true} or nil})
+        hostSupported=grantUntil and grantUntil.headless~=nil or false,host=s.host and {status=s.host.status,nonce=s.host.nonce,awaitingSelection=s.host.status=='RUNNING' and not s.host.sent,completeServer=s.host.completeServer==true} or nil})
 end
 local function printReason(msg) print('[qa-inspector] '..msg) end
 -- VI:MP wraps its pause hook as IsPauseMenuActive (CLIENT-API.md).
@@ -141,7 +141,7 @@ local function open()
     sessionSeq=sessionSeq+1;stateRev=stateRev+1
     local nextCase=grantUntil and grantUntil.mode=='local-visual' and resumeSuite and resumeSuite.combined and resumeSuite.ids[resumeSuite.index]
     local s={token=sessionSeq,rev=stateRev,id=nextCase or catalogue[1].id,orbit=QAOrbit.new(),report={status='NOT_RUN',runId='',metrics={}},
-        targetMode='preview',canRun=false,focus=false,message='Local ped preview only. No QA runner attached; changing case does not execute it.'}
+        targetMode='preview',canRun=false,focus=false,reprepare=nextCase~=nil and nextCase~=false,message='Local ped preview only. No QA runner attached; changing case does not execute it.'}
     active=s
     local worked,success,why=pcall(setTarget,s,PlayerPedId(),'preview')
     if not worked or not success then close(worked and why or 'Camera setup failed.');return end
@@ -223,7 +223,7 @@ end)
 register('qaClose',function(d) if not same(d,active,false) then return false,'Stale session' end;close();return true end)
 local function selectCase(s,id,force,headlessOnly)
     if id==s.id and not force then return true end
-    cancelHost(s);if type(QASnapshot)=='table' then QASnapshot.cancel() end;s.host=nil;s.headlessOnly=headlessOnly==true
+    cancelHost(s);if type(QASnapshot)=='table' then QASnapshot.cancel() end;s.host=nil;s.hostAccepted=nil;s.reprepare=false;s.headlessOnly=headlessOnly==true
     if type(QAAppearance)=='table' and type(QAAppearance.cancel)=='function' then pcall(QAAppearance.cancel) end
     stateRev=stateRev+1;s.id=id;s.rev=stateRev;s.canRun=false;s.localAdapter=false;s.fixtureStage=nil;s.report={status='NOT_RUN',runId='',metrics={}}
     -- Do not keep displaying prior case's real actor after navigating.
@@ -238,7 +238,21 @@ end
 register('qaSelect',function(d)
     local s=active;if not same(d,s,true) or type(d.id)~='string' or not byId[d.id] then return false,'Invalid selection' end
     if suite and suite.running then return false,'Stop automatic suite before changing case.' end
-    return selectCase(s,d.id,false)
+    return selectCase(s,d.id,d.id==s.id and s.reprepare==true and not hostBusy(s))
+end)
+local function dispatchAccepted(s)
+    local h=s and s.host
+    if not h or h.sent or not hostBusy(s) or not currentAllowed(s) or s.hostAccepted~=h.rev
+        or s.id~=h.case or s.rev~=h.rev or not grantUntil.headless or grantUntil.headless[h.case]~=true then return false end
+    h.sent=true;h.at=now();h.pulse=h.at
+    s.message='Headless protocol test requested; no game-native/visual certification.'
+    publish();TriggerServerEvent(E..'headlessStart',h.case,h.rev,h.tag);return true
+end
+RegisterNetEvent(E..'caseAccepted',function(case,rev)
+    local s=active
+    if not s or not currentAllowed(s) or grantUntil.mode~='local-visual' or not grantUntil.headless
+        or grantUntil.headless[case]~=true or s.id~=case or s.rev~=rev then return end
+    s.hostAccepted=rev;dispatchAccepted(s)
 end)
 local function startHost(s)
     if not currentAllowed(s) or not grantUntil.headless or not grantUntil.headless[s.id] or hostBusy(s) then return false,'Private host bridge or recipe unavailable.' end
@@ -248,14 +262,14 @@ local function startHost(s)
     if releaseFixture then releaseFixture() end
     if type(QAAppearance)=='table' and type(QAAppearance.cancel)=='function' then pcall(QAAppearance.cancel) end
     cameraClose(s);s.target=nil;s.targetMode='awaiting';s.boundActor=nil;s.boundHandle=nil;s.canRun=false;s.localAdapter=false;s.fixtureStage=nil
-    s.headlessOnly=true
-    s.host={case=s.id,rev=s.rev,tag=hostSeq,status='RUNNING',at=now(),pulse=now()}
-    s.report={status='NOT_RUN',runId='',metrics={}};s.message='Headless protocol test requested; no game-native/visual certification.'
-    publish();TriggerServerEvent(E..'headlessStart',s.id,s.rev,hostSeq);return true
+    s.headlessOnly=true;s.reprepare=true
+    s.host={case=s.id,rev=s.rev,tag=hostSeq,status='RUNNING',at=now(),pulse=now(),selectionAt=now(),selectionRetry=now(),sent=false}
+    s.report={status='NOT_RUN',runId='',metrics={}};s.message='Waiting for server to accept the exact selected case/revision.'
+    publish();dispatchAccepted(s);return true
 end
 RegisterNetEvent(E..'headlessUpdate',function(case,rev,tag,status,nonce,completeServer)
     local s=active;local h=s and s.host
-    if not s or not currentAllowed(s) or not h or h.status~='RUNNING' or h.case~=case or h.rev~=rev or h.tag~=tag or s.rev~=rev or s.id~=case then return end
+    if not s or not currentAllowed(s) or not h or not h.sent or h.status~='RUNNING' or h.case~=case or h.rev~=rev or h.tag~=tag or s.rev~=rev or s.id~=case then return end
     if status~='RUNNING' and not hostTerminal[status] then return end
     local validNonce=type(nonce)=='string' and #nonce==32 and nonce:match('^[0-9a-f]+$')~=nil
     if not validNonce and not (status=='BLOCKED' and nonce=='') then return end
@@ -315,7 +329,7 @@ register('qaSuiteStop',function(d)
     cancelHost(s);if type(QASnapshot)=='table' then QASnapshot.cancel() end;QASuite.stop(suite,now(),'Operator stopped suite.');resumeSuite=suite.ids[suite.index] and suite or nil;if releaseFixture then releaseFixture() end
     if type(QAAppearance)=='table' and type(QAAppearance.cancel)=='function' then pcall(QAAppearance.cancel) end
     cameraClose(s);s.target=nil;s.targetMode='awaiting';s.canRun=false;s.localAdapter=false;s.fixtureStage='BLOCKED'
-    s.report={status='ABORTED',runId='',metrics={}};s.message='Automatic suite stopped; fixtures released.'
+    s.report={status='ABORTED',runId='',metrics={}};s.reprepare=true;s.message='Automatic suite stopped; fixtures released.'
     suiteReport();return true
 end)
 register('qaGuideControl',function(d)
@@ -337,7 +351,7 @@ register('qaReplay',function(d)
     if not same(d,s,true) or not s.localAdapter or s.targetMode=='bound' or s.targetMode=='case' then return false,'Local replay unavailable' end
     if type(QAAppearance)=='table' and type(QAAppearance.cancel)=='function' then pcall(QAAppearance.cancel) end
     if releaseFixture then releaseFixture() end
-    stateRev=stateRev+1;s.rev=stateRev;s.fixtureStage=nil;s.canRun=false;s.report={status='NOT_RUN',runId='',metrics={}}
+    stateRev=stateRev+1;s.rev=stateRev;s.hostAccepted=nil;s.reprepare=false;s.fixtureStage=nil;s.canRun=false;s.report={status='NOT_RUN',runId='',metrics={}}
     s.target=nil;s.targetMode='awaiting';s.waitSince=now();s.message='Replaying local fixture.'
     publish();TriggerEvent(E..'selected',s.id,s.rev);TriggerServerEvent(E..'caseRequest',s.id,s.rev);return true
 end)
@@ -355,7 +369,7 @@ register('qaPreview',function(d)
     local s=active;if hostBusy(s) or not same(d,s,true) then return false,'Invalid session' end
     -- Explicitly select local player preview and cancel any preparation.
     if releaseFixture then releaseFixture() end;if type(QAAppearance)=='table' and type(QAAppearance.cancel)=='function' then pcall(QAAppearance.cancel) end;s.fixtureStage=nil
-    s.canRun=false;s.boundActor=nil;s.boundHandle=nil;s.viewerPerf=nil;s.viewerPerfDone=true;s.report={status='NOT_RUN',runId='',metrics={}}
+    s.canRun=false;s.reprepare=true;s.boundActor=nil;s.boundHandle=nil;s.viewerPerf=nil;s.viewerPerfDone=true;s.report={status='NOT_RUN',runId='',metrics={}}
     local ok,why=setTarget(s,PlayerPedId(),'preview');s.message=ok and 'Local ped preview only.' or why;publish();return ok,why
 end)
 register('qaRun',function(d)
@@ -570,7 +584,13 @@ CreateThread(function()
             end
             if active==s and hostBusy(s) then
                 local h=s.host;local t=now()
-                if elapsed(t,h.at)>950000 or not h.nonce and elapsed(t,h.at)>25000 then
+                if not h.sent then
+                    if elapsed(t,h.selectionAt)>=3000 then
+                        h.status='BLOCKED';s.message='Host selection acknowledgement timed out; no host test launched.';publish()
+                    elseif elapsed(t,h.selectionRetry)>=250 then
+                        h.selectionRetry=t;TriggerServerEvent(E..'caseRequest',h.case,h.rev)
+                    end
+                elseif elapsed(t,h.at)>950000 or not h.nonce and elapsed(t,h.at)>25000 then
                     cancelHost(s);h.status='BLOCKED';publish()
                 elseif elapsed(t,h.pulse)>=2000 then
                     h.pulse=t;TriggerServerEvent(E..'headlessPulse',h.case,h.rev,h.tag)
@@ -587,7 +607,7 @@ CreateThread(function()
                         if QASuite.record(suite,t,s.id,s.rev,r.status,r.stage,r.message,r.metrics,'local',evidence) then
                             if releaseFixture then releaseFixture() end
                             if type(QAAppearance)=='table' and type(QAAppearance.cancel)=='function' then pcall(QAAppearance.cancel) end
-                            if not suite.running then cameraClose(s);s.target=nil;s.targetMode='awaiting';s.localAdapter=false;s.canRun=false end
+                            if not suite.running then cameraClose(s);s.target=nil;s.targetMode='awaiting';s.localAdapter=false;s.canRun=false;s.reprepare=true end
                             suiteReport()
                         end
                     end
@@ -604,7 +624,7 @@ CreateThread(function()
                 elseif op=='timeout' or op=='host_timeout' then
                     cancelHost(s);QASuite.timeout(suite,t);if releaseFixture then releaseFixture() end
                     if type(QAAppearance)=='table' and type(QAAppearance.cancel)=='function' then pcall(QAAppearance.cancel) end
-                    if not suite.running then cameraClose(s);s.target=nil;s.targetMode='awaiting';s.localAdapter=false;s.canRun=false end
+                    if not suite.running then cameraClose(s);s.target=nil;s.targetMode='awaiting';s.localAdapter=false;s.canRun=false;s.reprepare=true end
                     suiteReport()
                 elseif s.id==suite.ids[suite.index] and s.rev==suite.rev and (suite.headless or suite.combined and suite.phase=='WAIT_HOST') then
                     -- The server selection notice precedes the start request; allow it time to arrive.
@@ -638,7 +658,7 @@ CreateThread(function()
                     if not suite.snapshotPending and QASuite.record(suite,t,s.id,s.rev,status,s.fixtureStage,s.message,r.metrics,'local',evidence) then
                         if releaseFixture then releaseFixture() end
                         if type(QAAppearance)=='table' and type(QAAppearance.cancel)=='function' then pcall(QAAppearance.cancel) end
-                        if not suite.running then cameraClose(s);s.target=nil;s.targetMode='awaiting';s.localAdapter=false;s.canRun=false end
+                        if not suite.running then cameraClose(s);s.target=nil;s.targetMode='awaiting';s.localAdapter=false;s.canRun=false;s.reprepare=true end
                         suiteReport()
                     end
                 end

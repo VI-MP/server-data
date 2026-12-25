@@ -1,6 +1,10 @@
 -- Generated from the pinned VI:MP bot/server source and matrix. No native execution.
 QAHeadlessCases = {}
 local modes = {
+  ["QA.INTERACTION.AUTHORITY"] = "sim_tests",
+  ["QA.INTERACTION.WEAPON.PICKUP"] = "sim_tests",
+  ["QA.INTERACTION.WEAPON.DROP"] = "sim_tests",
+  ["QA.INTERACTION.WEAPON.HOLSTER"] = "bot_socket",
   ["QA.EXT.SPECTATE.SCOPE"] = "scope_fixture",
   ["F1"] = "bot_socket",
   ["F2"] = "bot_socket",
@@ -187,6 +191,20 @@ local modes = {
   ["QA.EXT.SCOPE.OVERRIDE"] = "sim_tests",
   ["QA.EXT.VOICE.CROSSROUTE"] = "sim_tests",
   ["QA.CLIENT.NUI.LOADSCREEN"] = "resource_loadscreen",
+  ["W12"] = "sim_tests",
+  ["QA.OUTFIT.LATEJOIN"] = "sim_tests",
+  ["QA.EXTRA.FLOW.RESOURCE-STOP"] = "sim_tests",
+  ["QA.EXTRA.FLOW.ACTION-STREAMING"] = "bot_scenario",
+  ["R8"] = "cpp_pause",
+  ["VIS.ANIM.HANDOVER"] = "sim_tests",
+  ["QA.EXTRA.STREAM.SCENE"] = "sim_tests",
+  ["QA.EXTRA.WATER.COHORT"] = "bot_socket",
+  ["QA.EXT.TRAINER.OUTFIT.AUTHORITY"] = "cpp_outfit",
+  ["X3"] = "sim_tests",
+  ["C14"] = "sim_tests",
+  ["C13"] = "sim_tests",
+  ["C3"] = "bot_socket",
+  ["C9"] = "bot_socket",
 }
 function QAHeadlessCases.describe(id)
   local mode=modes[id]

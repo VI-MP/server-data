@@ -2867,12 +2867,22 @@
   ],
   "C3": [
     {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
     }
   ],
   "C9": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",
@@ -2888,12 +2898,22 @@
   ],
   "C13": [
     {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
     }
   ],
   "C14": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",
@@ -3068,6 +3088,11 @@
   ],
   "X3": [
     {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
@@ -3197,6 +3222,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
     }
   ],
   "P1": [
@@ -3292,6 +3322,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
     }
   ],
   "Q7": [
@@ -3407,6 +3442,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
     }
   ],
   "QA.PERF.VIEWER": [
@@ -3479,6 +3519,11 @@
   ],
   "QA.INTERACTION.WEAPON.PICKUP": [
     {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
@@ -3486,12 +3531,22 @@
   ],
   "QA.INTERACTION.WEAPON.HOLSTER": [
     {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
     }
   ],
   "QA.INTERACTION.WEAPON.DROP": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",
@@ -3532,6 +3587,11 @@
     }
   ],
   "QA.INTERACTION.AUTHORITY": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",
@@ -3610,6 +3670,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
     }
   ],
   "QA.EXTRA.MOVE.AIRBORNE": [
@@ -3802,6 +3867,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
     }
   ],
   "QA.EXTRA.WORLD.TIME-WEATHER": [
@@ -3852,6 +3922,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
     }
   ],
   "QA.EXTRA.FLOW.RESOURCE-STOP": [
@@ -3859,6 +3934,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
     }
   ],
   "QA.CLIENT.BLIP.ENTITY": [
@@ -4468,6 +4548,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
     }
   ],
   "VIS.ANIM.STREAM_RECOVERY": [
@@ -4985,6 +5070,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
     }
   ],
   "QA.EXT.TRAINER.OUTFIT.THUMBNAIL": [

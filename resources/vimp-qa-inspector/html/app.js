@@ -99,7 +99,7 @@ function setSelected(){
   list.querySelector('.active')?.scrollIntoView({block:'nearest'});navState();
 }
 async function select(id){
-  if(!current||current.suite?.running||!index.has(id)||pendingSelection||id===current.caseId)return;
+  if(!current||current.suite?.running||!index.has(id)||pendingSelection||(id===current.caseId&&current.canPrepareCurrent!==true))return;
   pendingSelection=true;navState();const session=current.token;
   const r=await send('qaSelect',{id});
   if(current?.token===session&&!r.ok)text('caseMessage',truncate(r.reason,160)||'No se pudo cambiar el caso.');
@@ -129,7 +129,7 @@ function renderState(s){
   const hostRunning=s.host?.status==='RUNNING';
   $('hostControls').classList.toggle('hidden',!hostAvailable);
   $('hostStart').disabled=running||hostRunning||!hostAvailable;$('hostCancel').disabled=running||!hostRunning||!hostAvailable;
-  const hs=['RUNNING','PASS','FAIL','BLOCKED','INCONCLUSIVE','ABORTED'].includes(s.host?.status)?s.host.status:'NO EJECUTADO';
+  const hs=s.host?.awaitingSelection===true?'WAITING_SELECTION':['RUNNING','PASS','FAIL','BLOCKED','INCONCLUSIVE','ABORTED'].includes(s.host?.status)?s.host.status:'NO EJECUTADO';
   text('hostStatus',hs+(s.host?.completeServer===true?' · Caso completo de servidor · Visual no aplica':' · Headless únicamente · Visual NOT_RUN')+(s.host?.nonce?' · '+truncate(s.host.nonce,32):''));
   for(const opt of $('suiteScope').querySelectorAll('.host-scope')){opt.disabled=s.hostSupported!==true;opt.hidden=s.hostSupported!==true;}
   if(s.hostSupported!==true&&$('suiteScope').value.startsWith('headless'))$('suiteScope').value='all';

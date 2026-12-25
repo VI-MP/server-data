@@ -1,0 +1,5 @@
+# Bounded virtual combat protocol coverage
+
+These are existing VI:MP game protocol stimuli only. C3 uses the exact counted grouped-shot fixture and the independent observed-lanes judge. C9 uses the existing game's throw event fixture, whose observer verifies projectile/event pairing; multiple throwable models and rendered animation remain untested. X3/C14 use the exact car-origin attribution subcase; C13 uses the exact WorldSync NPC-HIT handshake/attribution receiver test. A successful headless test never promotes the whole gameplay case to PASS.
+
+Remaining blockers: C10 needs exact in-game rocket/projectile type and own event/model fixture with distinct receiver verification; generic grenade/throw or blast cannot substitute. C16 requires an armour state/readback/transition protocol; existing ped health alone is not armour. C19 needs actual native-render impact/decal and attributable game glass evidence; independent window damage alone cannot establish a bullet impact. These cases intentionally remain guided/blocked until their exact own fixture is available. No physical-world weapon design, tuning or tests are involved.

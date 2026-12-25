@@ -20,6 +20,8 @@ import qa_launch_candidate
 import qa_bot_scenarios
 import qa_mapper
 import qa_loadscreen
+import qa_pause
+import qa_outfit
 import qa_scope_fixture
 import time
 from datetime import datetime, timezone
@@ -31,6 +33,7 @@ PARTNERS = {"melee":"shoot", "duel":"victim", "victim":"duel", "brawl":"rival",
             "rival":"brawl", "grab":"held", "held":"grab", "gunner":"driveby"}
 TARGETS = {"server-sim": ["-p","vimp-server","--test","sim"],
            "bot-lanes": ["-p","vimp-bot","--test","lanes_observed"],
+           "bot-lib": ["-p","vimp-bot","--lib"],
            "proto-lib": ["-p","vimp-proto","--lib"],
            "server-lib": ["-p","vimp-server","--lib"],
            "server-preflight": ["-p","vimp-server","--test","preflight"],
@@ -313,6 +316,12 @@ def dispatch(args):
         elif mode=="resource_loadscreen":
             if case["mode"]!="resource_loadscreen":raise Blocked("this case has no fixed resource loadscreen probe")
             result["subchecks"].append(qa_loadscreen.loadscreen_case(out,sys.modules[__name__]))
+        elif mode=="cpp_outfit":
+            if case["mode"]!="cpp_outfit":raise Blocked("this case has no fixed wardrobe suite")
+            result["subchecks"].append(qa_outfit.outfit_case(out,args.repo,sys.modules[__name__]))
+        elif mode=="cpp_pause":
+            if case["mode"]!="cpp_pause":raise Blocked("this case has no fixed pause-clock suite")
+            result["subchecks"].append(qa_pause.pause_case(out,args.repo,sys.modules[__name__]))
         elif mode=="cpp_mapper":
             if case["mode"]!="cpp_mapper":raise Blocked("this case has no fixed mapper suite")
             result["subchecks"].append(qa_mapper.mapper_case(out,args.repo,sys.modules[__name__]))
@@ -472,8 +481,8 @@ def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__); sub=p.add_subparsers(dest="cmd",required=True)
     q=sub.add_parser("list");q.add_argument("--json",action="store_true")
     q=sub.add_parser("plan");q.add_argument("case",choices=CASES)
-    q=sub.add_parser("run");q.add_argument("case",choices=CASES);q.add_argument("--mode",choices=["auto","bot_socket","sim_tests","real_fixture","bot_scenario","cpp_mapper","candidate_tests","scope_fixture","resource_loadscreen"],default="auto");q.add_argument("--out",required=True);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin");q.add_argument("--candidate-root");q.add_argument("--scope-repo");q.add_argument("--scope-server-sha256")
-    q=sub.add_parser("run-all");q.add_argument("--out",required=True);q.add_argument("--kind",choices=["all","bot_socket","sim_tests","real_fixture","bot_scenario","cpp_mapper","candidate_tests","scope_fixture","resource_loadscreen"],default="all");q.add_argument("--start-at",choices=CASES);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin");q.add_argument("--candidate-root");q.add_argument("--scope-repo");q.add_argument("--scope-server-sha256")
+    q=sub.add_parser("run");q.add_argument("case",choices=CASES);q.add_argument("--mode",choices=["auto","bot_socket","sim_tests","real_fixture","bot_scenario","cpp_mapper","cpp_pause","cpp_outfit","candidate_tests","scope_fixture","resource_loadscreen"],default="auto");q.add_argument("--out",required=True);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin");q.add_argument("--candidate-root");q.add_argument("--scope-repo");q.add_argument("--scope-server-sha256")
+    q=sub.add_parser("run-all");q.add_argument("--out",required=True);q.add_argument("--kind",choices=["all","bot_socket","sim_tests","real_fixture","bot_scenario","cpp_mapper","cpp_pause","cpp_outfit","candidate_tests","scope_fixture","resource_loadscreen"],default="all");q.add_argument("--start-at",choices=CASES);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin");q.add_argument("--candidate-root");q.add_argument("--scope-repo");q.add_argument("--scope-server-sha256")
     q=sub.add_parser("watch");q.add_argument("--queue",required=True);q.add_argument("--results",required=True);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin");q.add_argument("--candidate-root");q.add_argument("--scope-repo");q.add_argument("--scope-server-sha256");q.add_argument("--once",action="store_true")
     args=p.parse_args(argv)
     if args.cmd=="list":

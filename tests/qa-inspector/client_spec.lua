@@ -7,7 +7,11 @@ function RegisterCommand(n,f)C[n]=f end
 function RegisterNetEvent(n,f)E[n]=f end
 function AddEventHandler(n,f)H[n]=f end
 function RegisterNUICallback(n,f)N[n]=f end
-function TriggerServerEvent(n,...)requests[#requests+1]={n=n,...}end
+local autoCaseAck=true
+function TriggerServerEvent(n,...)
+ requests[#requests+1]={n=n,...}
+ if autoCaseAck and n=='vimp-qa-inspector:caseRequest' and E['vimp-qa-inspector:caseAccepted'] then E['vimp-qa-inspector:caseAccepted'](...) end
+end
 function TriggerEvent(n,...)steps[#steps+1]={n=n,...}end
 function SendNUIMessage(m)messages[#messages+1]=m end
 function exports(n,f)X[n]=f end
@@ -486,3 +490,47 @@ do
  begin('public-observer',model);check(state().status~='RUNNING' and #state().metrics==0,'public timing refused');cb('qaClose',body({}))
  print(('viewer receiver timing: %d PASS (native boundary mocked)'):format(count-before))
 end
+
+-- Real client selection/host handshake with dropped/throttled selection simulation.
+local ackBefore=count
+autoCaseAck=false
+hostOpen('local-visual',true,{'F1','F2'})
+check(cb('qaSelect',body({id='F1'})).ok,'select host case without ack')
+local hostCount=0;local function countHostRequests()
+    local k=0;for _,v in ipairs(requests) do if v.n=='vimp-qa-inspector:headlessStart' then k=k+1 end end;return k
+end
+hostCount=countHostRequests();local selectedRev=state().rev
+check(cb('qaHostStart',body({})).ok and state().host.awaitingSelection==true,'manual host waits for accepted selection')
+check(countHostRequests()==hostCount,'cannot dispatch before accepted exact rev')
+E['vimp-qa-inspector:caseAccepted']('F1',selectedRev-1);E['vimp-qa-inspector:caseAccepted']('F2',selectedRev)
+check(countHostRequests()==hostCount,'wrong case/rev ack ignored')
+clock=clock+260;tick()
+check(lastHostRequest('caseRequest')[1]=='F1' and lastHostRequest('caseRequest')[2]==selectedRev,'bounded retry after throttle')
+E['vimp-qa-inspector:caseAccepted']('F1',selectedRev)
+check(countHostRequests()==hostCount+1 and not state().host.awaitingSelection,'accepted exact revision dispatches once')
+E['vimp-qa-inspector:caseAccepted']('F1',selectedRev);check(countHostRequests()==hostCount+1,'duplicate ack no duplicate process')
+q=lastHostRequest('headlessStart');E['vimp-qa-inspector:headlessUpdate'](q[1],q[2],q[3],'PASS',hn)
+check(state().canPrepareCurrent==true,'finished host can reprepare same local case')
+local beforeSteps=#steps;check(cb('qaSelect',body({id='F1'})).ok and state().rev>selectedRev and #steps==beforeSteps+1,'same case after host creates new local selection exactly once')
+check(state().host==nil and not state().canPrepareCurrent,'old host result removed after reprepare')
+hostCount=countHostRequests()
+check(cb('qaHostStart',body({})).ok,'pending host may retry selection')
+clock=clock+3001;tick();check(state().host.status=='BLOCKED' and countHostRequests()==hostCount,'selection timeout never dispatches')
+E['vimp-qa-inspector:caseAccepted']('F1',state().rev);check(countHostRequests()==hostCount,'late ack cannot launch expired job')
+cb('qaClose',body({}))
+autoCaseAck=true
+print(('host selection race and same-case reprepare: %d PASS'):format(count-ackBefore))
+autoCaseAck=false
+hostOpen('local-visual',true,{'F1'})
+hostCount=countHostRequests()
+check(cb('qaSuiteStart',body({scope='combined'})).ok,'combined scope starts with dropped case acknowledgements')
+tick();clock=clock+26000;tick();tick()
+check(state().suite.phase=='WAIT_HOST' and state().host.awaitingSelection and countHostRequests()==hostCount,'combined local deadline cannot dispatch unaccepted host revision')
+local combinedRev=state().rev;clock=clock+260;tick()
+check(lastHostRequest('caseRequest')[2]==combinedRev,'combined retries exact selected rev')
+E['vimp-qa-inspector:caseAccepted']('F1',combinedRev)
+check(countHostRequests()==hostCount+1,'combined host dispatch after accepted revision')
+q=lastHostRequest('headlessStart');E['vimp-qa-inspector:headlessUpdate'](q[1],q[2],q[3],'PASS',hn);tick()
+check(state().suite.done==1 and state().suite.counts.INCONCLUSIVE==1,'combined retry yields evidence, never whole visual PASS')
+cb('qaClose',body({}));autoCaseAck=true
+print('combined throttled case replay end-to-end Lua mock PASS')

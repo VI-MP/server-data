@@ -103,7 +103,7 @@ list missing and partial automatic adapters. `--require-complete` returns a
 non-zero exit code until every catalog case has a complete declared automatic
 route. Manual guides never count as automatic routes. This is an inventory gate,
 not a substitute for measured live actor/observer evidence; both must be checked
-before promoting the draft.
+before promoting the draft. See [remaining case requirements](REMAINING-CASE-REQUIREMENTS.md) for the exact dependencies and live evidence criteria.
 
 ### Consenting remote actor observations
 

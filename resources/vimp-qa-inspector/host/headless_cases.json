@@ -2,6 +2,63 @@
   "schema": 1,
   "reference_commit": "8ad6933f62c604020bf4eb75e937ad7e924cb946",
   "cases": {
+    "QA.INTERACTION.AUTHORITY": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "npc_handover_preserves_entity_when_owner_releases"
+        },
+        {
+          "target": "server-sim",
+          "name": "npc_silent_handover_removes_when_no_one_reports"
+        }
+      ],
+      "scope": "WorldSync NPC authority transition and preserved entity identity, including silent-owner loss cleanup. Script prop ownership transfer, task/animation continuity, prop attachment and inventory are not established.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.INTERACTION.AUTHORITY",
+      "title": "NPC authority (interaction subcase only)",
+      "requires": "verified local source checkout; no game or public server"
+    },
+    "QA.INTERACTION.WEAPON.PICKUP": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_dropped_weapon_is_seen_by_all_and_taken_once_with_20_percent_loss"
+        }
+      ],
+      "scope": "Ground-item pickup protocol: competing eligible synthetic peers yield a single common taker, same drop identity, empty server drop table after pickup. No actual inventory equip or pickup animation.",
+      "id": "QA.INTERACTION.WEAPON.PICKUP",
+      "title": "Pickup (ground-item protocol only)",
+      "result_scope": "headless only; no visual certification",
+      "requires": "verified local source checkout; no game or public server"
+    },
+    "QA.INTERACTION.WEAPON.DROP": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_dropped_weapon_is_seen_by_all_and_taken_once_with_20_percent_loss"
+        }
+      ],
+      "scope": "Ground-item drop protocol: identical accepted synthetic drop identity across negotiated receivers, invalid distant drop refused, late join replay, expiry and one winning taker. No actual ground prop, animation or inventory reduction.",
+      "id": "QA.INTERACTION.WEAPON.DROP",
+      "title": "Drop (ground-item protocol only)",
+      "result_scope": "headless only; no visual certification",
+      "requires": "verified local source checkout; no game or public server"
+    },
+    "QA.INTERACTION.WEAPON.HOLSTER": {
+      "mode": "bot_socket",
+      "checks": [
+        "rifle"
+      ],
+      "scope": "Existing rifle lane observes held item and no-item WEAPON values and a LOADOUT node on an independent virtual receiver. Other lane checks are shared with L5; no body mount, concealed inventory or animation is established.",
+      "id": "QA.INTERACTION.WEAPON.HOLSTER",
+      "title": "Holster (hand-state protocol only)",
+      "result_scope": "headless only; no visual certification",
+      "requires": "verified local bot+server; no public server"
+    },
     "QA.EXT.SPECTATE.SCOPE": {
       "mode": "scope_fixture",
       "scope": "Private actual player-replica scope transitions over normal UDP with four ordinary-granted synthetic peers; voice, visual, entity classes and rejoin remain separate.",
@@ -216,7 +273,7 @@
       "sim_checks": [
         {
           "target": "server-sim",
-          "name": "a_car_left_parked_stays_in_everyones_game"
+          "name": "handover::a_car_left_parked_stays_in_everyones_game"
         }
       ],
       "id": "V10",
@@ -233,7 +290,7 @@
       "sim_checks": [
         {
           "target": "server-sim",
-          "name": "a_door_opened_on_a_copy_reaches_the_cars_owner"
+          "name": "handover::a_door_opened_on_a_copy_reaches_the_cars_owner"
         }
       ],
       "id": "D2",
@@ -322,7 +379,7 @@
       "sim_checks": [
         {
           "target": "server-sim",
-          "name": "deformation_survives_loss_late_negotiation_scope_and_handover"
+          "name": "handover::deformation_survives_loss_late_negotiation_scope_and_handover"
         }
       ],
       "id": "D11",
@@ -339,7 +396,7 @@
       "sim_checks": [
         {
           "target": "server-sim",
-          "name": "a_window_broken_on_a_copy_reaches_the_cars_owner"
+          "name": "handover::a_window_broken_on_a_copy_reaches_the_cars_owner"
         }
       ],
       "id": "D12",
@@ -527,7 +584,7 @@
       "sim_checks": [
         {
           "target": "server-sim",
-          "name": "a_hit_reaches_its_victim_and_only_it"
+          "name": "pvp::a_hit_reaches_its_victim_and_only_it"
         },
         {
           "target": "server-sim",
@@ -662,7 +719,7 @@
       "checks": [
         {
           "target": "server-sim",
-          "name": "a_death_is_told_with_its_killer"
+          "name": "pvp::a_death_is_told_with_its_killer"
         }
       ],
       "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
@@ -676,7 +733,7 @@
       "checks": [
         {
           "target": "server-sim",
-          "name": "a_window_broken_on_a_copy_reaches_the_cars_owner"
+          "name": "handover::a_window_broken_on_a_copy_reaches_the_cars_owner"
         }
       ],
       "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
@@ -704,15 +761,15 @@
       "checks": [
         {
           "target": "server-sim",
-          "name": "with_vimp_pvp_off_no_hit_arrives"
+          "name": "pvp::with_vimp_pvp_off_no_hit_arrives"
         },
         {
           "target": "server-sim",
-          "name": "passive_mode_and_its_cooldowns"
+          "name": "pvp::passive_mode_and_its_cooldowns"
         },
         {
           "target": "server-sim",
-          "name": "a_canceled_weapon_damage_event_is_not_delivered"
+          "name": "pvp::a_canceled_weapon_damage_event_is_not_delivered"
         }
       ],
       "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
@@ -726,11 +783,11 @@
       "checks": [
         {
           "target": "server-sim",
-          "name": "seats_are_given_once_and_only_near"
+          "name": "handover::seats_are_given_once_and_only_near"
         },
         {
           "target": "server-sim",
-          "name": "a_passenger_who_says_it_sits_at_the_held_wheel_keeps_its_seat_and_no_one_sees_it_move"
+          "name": "handover::a_passenger_who_says_it_sits_at_the_held_wheel_keeps_its_seat_and_no_one_sees_it_move"
         }
       ],
       "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
@@ -744,11 +801,11 @@
       "checks": [
         {
           "target": "server-sim",
-          "name": "a_jack_takes_the_seat_and_tells_the_one_pulled_out"
+          "name": "handover::a_jack_takes_the_seat_and_tells_the_one_pulled_out"
         },
         {
           "target": "server-sim",
-          "name": "with_jacking_off_a_jack_is_refused_as_taken"
+          "name": "handover::with_jacking_off_a_jack_is_refused_as_taken"
         }
       ],
       "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
@@ -766,7 +823,7 @@
         },
         {
           "target": "server-sim",
-          "name": "scripts_read_seats_the_server_believes"
+          "name": "handover::scripts_read_seats_the_server_believes"
         }
       ],
       "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
@@ -780,7 +837,7 @@
       "checks": [
         {
           "target": "server-sim",
-          "name": "when_its_owner_leaves_the_nearest_takes_it_else_the_server_keeps_it"
+          "name": "handover::when_its_owner_leaves_the_nearest_takes_it_else_the_server_keeps_it"
         }
       ],
       "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
@@ -808,7 +865,7 @@
       "checks": [
         {
           "target": "server-sim",
-          "name": "a_car_pushed_while_no_one_drives_it_goes_to_the_pusher"
+          "name": "handover::a_car_pushed_while_no_one_drives_it_goes_to_the_pusher"
         }
       ],
       "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
@@ -822,11 +879,11 @@
       "checks": [
         {
           "target": "server-sim",
-          "name": "tuning_replays_before_geometry_under_loss_and_survives_scope_and_handover"
+          "name": "handover::tuning_replays_before_geometry_under_loss_and_survives_scope_and_handover"
         },
         {
           "target": "server-sim",
-          "name": "a_vehicle_plate_and_its_revision_survive_a_driver_change"
+          "name": "handover::a_vehicle_plate_and_its_revision_survive_a_driver_change"
         }
       ],
       "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
@@ -840,7 +897,7 @@
       "checks": [
         {
           "target": "server-sim",
-          "name": "a_parked_car_about_to_be_hit_is_the_drivers_before_the_crash"
+          "name": "handover::a_parked_car_about_to_be_hit_is_the_drivers_before_the_crash"
         }
       ],
       "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
@@ -922,7 +979,7 @@
       "checks": [
         {
           "target": "server-sim",
-          "name": "a_parked_car_a_player_drives_is_no_longer_traffic"
+          "name": "handover::a_parked_car_a_player_drives_is_no_longer_traffic"
         }
       ],
       "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
@@ -936,7 +993,7 @@
       "checks": [
         {
           "target": "server-sim",
-          "name": "a_parked_car_a_player_drives_is_no_longer_traffic"
+          "name": "handover::a_parked_car_a_player_drives_is_no_longer_traffic"
         }
       ],
       "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
@@ -968,7 +1025,7 @@
         },
         {
           "target": "server-sim",
-          "name": "a_canceled_explosion_event_is_not_told_nor_its_hit"
+          "name": "pvp::a_canceled_explosion_event_is_not_told_nor_its_hit"
         }
       ],
       "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
@@ -1114,7 +1171,7 @@
       "checks": [
         {
           "target": "server-sim",
-          "name": "a_death_is_told_with_its_killer"
+          "name": "pvp::a_death_is_told_with_its_killer"
         }
       ],
       "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
@@ -1128,7 +1185,7 @@
       "checks": [
         {
           "target": "server-sim",
-          "name": "a_death_is_told_with_its_killer"
+          "name": "pvp::a_death_is_told_with_its_killer"
         }
       ],
       "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
@@ -1520,7 +1577,7 @@
         },
         {
           "target": "server-sim",
-          "name": "a_new_owner_that_sends_nothing_for_2_s_loses_the_car"
+          "name": "handover::a_new_owner_that_sends_nothing_for_2_s_loses_the_car"
         }
       ],
       "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
@@ -1630,15 +1687,15 @@
       "checks": [
         {
           "target": "server-sim",
-          "name": "seats_are_given_once_and_only_near"
+          "name": "handover::seats_are_given_once_and_only_near"
         },
         {
           "target": "server-sim",
-          "name": "owners_and_seats_respect_routing_buckets"
+          "name": "handover::owners_and_seats_respect_routing_buckets"
         },
         {
           "target": "server-sim",
-          "name": "a_new_driver_takes_the_car_and_an_old_epoch_is_dropped"
+          "name": "handover::a_new_driver_takes_the_car_and_an_old_epoch_is_dropped"
         },
         {
           "target": "server-sim",
@@ -1954,11 +2011,11 @@
       "checks": [
         {
           "target": "server-sim",
-          "name": "a_canceled_weapon_damage_event_is_not_delivered"
+          "name": "pvp::a_canceled_weapon_damage_event_is_not_delivered"
         },
         {
           "target": "server-sim",
-          "name": "a_canceled_explosion_event_is_not_told_nor_its_hit"
+          "name": "pvp::a_canceled_explosion_event_is_not_told_nor_its_hit"
         }
       ],
       "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
@@ -3137,6 +3194,236 @@
       "id": "QA.CLIENT.NUI.LOADSCREEN",
       "title": "CLIENT / NUI / LOADSCREEN",
       "requires": "sibling own vimp-loadscreen resource, installed Lua 5.4 and Node/Playwright Chromium; offline only"
+    },
+    "W12": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-lib",
+          "name": "crime::tests::robbery_and_register_cooldown"
+        },
+        {
+          "target": "server-sim",
+          "name": "traffic_and_crime_sync_end_to_end"
+        }
+      ],
+      "scope": "Authoritative simulated fictional robbery state starts, rejects simultaneous second actor, ends, refuses duplicate register loot within cooldown and permits later; independent late join receives register-looted record. No native shop/ATM interaction, assets, cash pickup or animation witness.",
+      "result_scope": "headless only; no visual certification",
+      "id": "W12",
+      "title": "W12",
+      "requires": "Exact local own VI:MP source and installed offline test toolchain; no public server."
+    },
+    "QA.OUTFIT.LATEJOIN": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_players_outfit_parts_reach_whoever_joins_later"
+        }
+      ],
+      "scope": "Actual two-part 30-item outfit across loss, then newer single-part 5-item outfit and stale previous tail with differing fold on late join. No native model render, distance/reentry, respawn or observer-own-profile isolation test.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.OUTFIT.LATEJOIN",
+      "title": "QA.OUTFIT.LATEJOIN",
+      "requires": "Exact local own VI:MP source and installed offline test toolchain; no public server."
+    },
+    "QA.EXTRA.FLOW.RESOURCE-STOP": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-lib",
+          "name": "script::tests::stop_runs_the_stop_handlers_and_takes_handlers_commands_and_exports_away"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_restarted_resource_reaches_players_in_and_later_with_20_percent_loss"
+        }
+      ],
+      "scope": "Actual Lua server runtime stops only the chosen fixture, emits stop to other resource, removes its handlers/commands/exports/threads/ACE and restarts with one handler; multiplayer clients receive resource STOP/restart/current files under 20% loss. No engine input, camera/UI or native entity cleanup proof.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.EXTRA.FLOW.RESOURCE-STOP",
+      "title": "QA.EXTRA.FLOW.RESOURCE-STOP",
+      "requires": "Exact local own VI:MP source and installed offline test toolchain; no public server."
+    },
+    "QA.EXTRA.FLOW.ACTION-STREAMING": {
+      "mode": "bot_scenario",
+      "checks": [
+        "emote"
+      ],
+      "scope": "Real socket scenario runs finite and persistent emote, late join active state and explicit stop across four pings. This covers late receiver action state, not actual scope-out/re-entry phase or native task playback; optional exact simulator NPC ownership handover identity is independent, not continuous action migration.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.EXTRA.FLOW.ACTION-STREAMING",
+      "title": "QA.EXTRA.FLOW.ACTION-STREAMING",
+      "requires": "explicit trusted matching local VI:MP bot/server binaries; loopback actor and independent observer; no public server",
+      "sim_checks": [
+        {
+          "target": "server-sim",
+          "name": "emote::an_emote_and_its_end_reach_everyone"
+        },
+        {
+          "target": "server-sim",
+          "name": "npc_handover_preserves_entity_when_owner_releases"
+        }
+      ]
+    },
+    "R8": {
+      "mode": "cpp_pause",
+      "checks": [],
+      "scope": "Exact own native-free C++ gameplay-clock watcher: 16 assertions cover 300ms pause, slow game-not-paused, resume, short hitch, 4.7s suspended pass, model-load gap and wall clock reversal. No actual Alt-Tab, game API, other window focus or remote recovery evidence.",
+      "result_scope": "headless only; no visual certification",
+      "id": "R8",
+      "title": "R8",
+      "requires": "Exact local own VI:MP source and installed offline test toolchain; no public server."
+    },
+    "VIS.ANIM.HANDOVER": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "handover::a_new_driver_takes_the_car_and_an_old_epoch_is_dropped"
+        },
+        {
+          "target": "server-sim",
+          "name": "npc_handover_preserves_entity_when_owner_releases"
+        }
+      ],
+      "scope": "Actual vehicle begins occupied, releases seat, second driver takes same net ID/new epoch, former actor observes current pose 20 then 21 despite stale epoch 999 and old owner pose 777; separate NPC ownership release preserves ID. Actual native IA/loco or animation phase continuity not tested.",
+      "result_scope": "headless only; no visual certification",
+      "id": "VIS.ANIM.HANDOVER",
+      "title": "VIS.ANIM.HANDOVER",
+      "requires": "Exact own local VI:MP source or matching reviewed loopback binaries; no public server."
+    },
+    "QA.EXTRA.STREAM.SCENE": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "props::the_others_see_a_prop_where_it_is_until_it_goes"
+        },
+        {
+          "target": "server-sim",
+          "name": "props::a_held_prop_goes_with_its_holder"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_players_outfit_parts_reach_whoever_joins_later"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_vehicles_state_node_reaches_whoever_joins_later"
+        }
+      ],
+      "scope": "Independent actual prop scope in and out, late join same keyed state, held prop relation, deletion; outfit folded parts and vehicle state late join. Separate protocol contracts, not concurrent composite scene, native first-visible order, generational attachment or pixel evidence.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.EXTRA.STREAM.SCENE",
+      "title": "QA.EXTRA.STREAM.SCENE",
+      "requires": "Exact own local VI:MP source or matching reviewed loopback binaries; no public server."
+    },
+    "QA.EXTRA.WATER.COHORT": {
+      "mode": "bot_socket",
+      "checks": [
+        "swim"
+      ],
+      "scope": "Actual bot judge on independent observed swim lane: F_SWIM, MOTION_SWIM, speed 0.8–2.5 m/s. Does not exercise a water volume, diving with another player, embarkation, wetness, rejoin or renderer.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.EXTRA.WATER.COHORT",
+      "title": "QA.EXTRA.WATER.COHORT",
+      "requires": "Exact own local VI:MP source or matching reviewed loopback binaries; no public server."
+    },
+    "QA.EXT.TRAINER.OUTFIT.AUTHORITY": {
+      "mode": "cpp_outfit",
+      "checks": [],
+      "scope": "Exact own native-free outfit C++ test: single-slot replacement preserves unrelated variants, body layers restored, refusal absent/body/conflicting/ambiguous slots leaves prior list, fold/assembler and repeated item checks. Optional independent server-sim outfit late join accepted data, not a server policy or native outfit apply/rollback witness.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.EXT.TRAINER.OUTFIT.AUTHORITY",
+      "title": "QA.EXT.TRAINER.OUTFIT.AUTHORITY",
+      "requires": "Exact own local VI:MP source or matching reviewed loopback binaries; no public server.",
+      "sim_checks": [
+        {
+          "target": "server-sim",
+          "name": "a_players_outfit_parts_reach_whoever_joins_later"
+        }
+      ]
+    },
+    "X3": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "pvp::a_death_is_told_with_its_killer"
+        }
+      ],
+      "scope": "Existing exact Stable protocol test: car-origin zero-weapon HIT from synthetic actor, victim HEALTH death update and verified attribution under two impairment seeds; no physical vehicle/player contact or visual synchronization.",
+      "result_scope": "headless only; no visual certification",
+      "id": "X3",
+      "title": "A car hits a player on foot",
+      "requires": "operator-owned VI:MP source checkout and offline Cargo; exact test passed on Stable 0.3.9; no public server"
+    },
+    "C14": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "pvp::a_death_is_told_with_its_killer"
+        }
+      ],
+      "scope": "Existing exact Stable protocol test: car-origin zero-weapon HIT from synthetic actor, victim HEALTH death update and verified attribution under two impairment seeds; no physical vehicle/player contact or visual synchronization.",
+      "result_scope": "headless only; no visual certification",
+      "id": "C14",
+      "title": "Running a player over",
+      "requires": "operator-owned VI:MP source checkout and offline Cargo; exact test passed on Stable 0.3.9; no public server"
+    },
+    "C13": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "people_are_shared_after_hello_npcs_within_their_own_limit"
+        }
+      ],
+      "scope": "Existing exact Stable WorldSync protocol test: negotiated shared NPC claim/visibility; NPC_HIT from independent simulated peer, exact NPC_HURT receipt at owner, damage event, no result without handshake or for self-owned NPC. No chassis contact, native visual or gameplay render.",
+      "result_scope": "headless only; no visual certification",
+      "id": "C13",
+      "title": "Shooting or hitting a shared NPC",
+      "requires": "operator-owned VI:MP source checkout and offline Cargo; exact test passed on Stable 0.3.9; no public server"
+    },
+    "C3": {
+      "mode": "bot_socket",
+      "checks": [
+        "rifle"
+      ],
+      "scope": "Exact own game grouped virtual-shot lane, counted/event grouping and skipped missed slot tests, independent receiver checks group count and held item. Actual visual firing animation, sound and native render remain unobserved.",
+      "result_scope": "headless only; no visual certification",
+      "sim_checks": [
+        {
+          "target": "bot-lib",
+          "name": "synctest::tests::rifle_transmits_counted_groups_and_does_not_replay_missed_slots"
+        },
+        {
+          "target": "bot-lanes",
+          "name": "every_lane_is_seen_as_it_is"
+        }
+      ],
+      "id": "C3",
+      "title": "Automatic fire",
+      "requires": "operator-owned VI:MP source with offline Cargo or exact local bot+server binaries; no public server"
+    },
+    "C9": {
+      "mode": "bot_socket",
+      "checks": [
+        "throw"
+      ],
+      "scope": "Exact own game throw lane and receiver checks projectile/explosion event pairing and held state. Only the existing virtual grenade fixture; other throwable models, animation and native physics remain unobserved.",
+      "result_scope": "headless only; no visual certification",
+      "sim_checks": [
+        {
+          "target": "bot-lanes",
+          "name": "every_lane_is_seen_as_it_is"
+        }
+      ],
+      "id": "C9",
+      "title": "Throwing a grenade, molotov or sticky bomb",
+      "requires": "operator-owned VI:MP source with offline Cargo or exact local bot+server binaries; no public server"
     }
   }
 }

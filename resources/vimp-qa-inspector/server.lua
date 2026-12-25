@@ -187,7 +187,11 @@ RegisterNetEvent(event..'caseRequest',function(case,rev)
     local id=tonumber(source);if not id or not enabled() or not granted(id) or type(case)~='string' or not catalogIds[case] or type(rev)~='number' or rev%1~=0 or rev<1 or rev>2147483647 then return end
     if lastCase[id] and elapsed(lastCase[id])<100 then return end
     lastCase[id]=now()
-    if hostBridge then hostBridge:select(id,case,rev) end
+    if hostBridge and hostBridge:select(id,case,rev) and grants[id].suite==true and suitePolicy()
+        and GetConvar('vimp_qa_headless','0')=='1' and GetConvar('vimp_autoreload','')=='0' then
+        -- Only an actually accepted exact selection can start an authorized host job.
+        TriggerClientEvent(event..'caseAccepted',id,case,rev)
+    end
     local b=bindings[id] and bindings[id][case]
     if not b or not actorAllowed(b.actor,b.bot) or not closeEnough(id,b.actor) then
         TriggerClientEvent(event..'caseActor',id,case,rev,0);return

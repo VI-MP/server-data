@@ -82,3 +82,20 @@ evt('headlessCancel',7,'F1',102,102)
 select(7,'EXT.SRV.D04',103);nonce,req,path=job('EXT.SRV.D04',103,103)
 files[path]=encode({schema=1,session=session,nonce=nonce,caseId='EXT.SRV.D04',headless_status='PASS',visual_status='NOT_RUN',complete_server=true});tick();check(sent[#sent].args[4]=='PASS' and sent[#sent].args[6]==true,'complete pure server witness transmitted with no visual PASS')
 print(('host server integration: %d PASS'):format(cnt))
+-- Rapid automatic case traversal: a throttled selection must not launch until acknowledged and retried.
+select(7,'F1',104)
+local priorWrites=#writes;local beforeAck=#sent
+evt('caseRequest',7,'F2',105)
+evt('headlessStart',7,'F2',105,105)
+check(#writes==priorWrites and #sent==beforeAck,'throttled selection has no job or acknowledgement')
+now=now+250;evt('caseRequest',7,'F2',105)
+local accepted=false
+for i=beforeAck+1,#sent do local v=sent[i];if v.n==prefix..'caseAccepted' and v.args[1]=='F2' and v.args[2]==105 then accepted=true end end
+check(accepted,'retry selection acknowledges exact accepted revision')
+nonce,req,path=job('F2',105,105)
+evt('headlessCancel',7,'F2',105,105)
+print('rate-limited selection acknowledgement regression PASS')
+local staleBefore=#sent;now=now+250;evt('caseRequest',7,'F1',104)
+local staleAck=false;for i=staleBefore+1,#sent do if sent[i].n==prefix..'caseAccepted' then staleAck=true end end
+check(not staleAck,'old server revision cannot acknowledge selection')
+print('stale server acknowledgement gate PASS')

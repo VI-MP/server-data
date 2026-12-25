@@ -55,6 +55,8 @@ def inspect(args, which=shutil.which):
         "real_fixture":("server_bin",),
         "sim_tests":("repo","cargo"),
         "cpp_mapper":("repo","repo_has_git_receipt","cxx"),
+        "cpp_pause":("repo","repo_has_git_receipt","cxx"),
+        "cpp_outfit":("repo","repo_has_git_receipt","cxx"),
         "candidate_tests":("candidate_root",),
         "resource_loadscreen":("node","loadscreen_lua54"),
         "scope_fixture":("server_bin","scope_repo","scope_server_sha256","cargo"),

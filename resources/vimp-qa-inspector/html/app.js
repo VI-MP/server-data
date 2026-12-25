@@ -64,7 +64,7 @@ function renderState(s){
   const c=index.get(s.caseId),state=statuses[s.status]||'SIN RESULTADO';text('caseNumber',`CASE ${String(s.index||0).padStart(3,'0')} / ${s.total||catalog.length}`);text('caseId',s.caseId);text('caseTitle',c?.title||s.caseId);text('caseGroup',c?.group||'');text('notes',c?.notes||'Sin criterio disponible.');$('adapterModes').replaceChildren();for(const label of modeLabels(s.caseId)){const span=document.createElement('span');span.className='adapter-mode';span.textContent=label;$('adapterModes').append(span)}
   const availableModes=coverage.get(s.caseId)||[];const hints=[];
   if(availableModes.some(x=>x.mode==='local'))hints.push('Scene local: selección automática.');
-  if(availableModes.some(x=>x.mode==='headless'))hints.push('Bots: python qa_host_runner.py plan '+s.caseId);
+  if(availableModes.some(x=>x.mode==='headless'))hints.push(s.hostAvailable?'Host privado disponible: resultado separado; no certifica visual.':'Bots: python qa_host_runner.py plan '+s.caseId);
   if(availableModes.some(x=>x.runner==='qa_state_adapter sample'))hints.push('Lab: qa_state_adapter sample '+s.caseId+' <NET> (owner/observer autorizados).');
   if(availableModes.some(x=>x.runner==='inspector private fixture'))hints.push('Escena de vehículo: solo QA local-visual privado.');
   text('adapterHelp',hints.join(' '));
@@ -77,10 +77,18 @@ function renderState(s){
   const hasGuide=guides.has(s.caseId);$('guide').disabled=!hasGuide;$('guide').classList.toggle('hidden',!hasGuide);
   const running=s.suite?.running===true;
   $('suiteControls').classList.toggle('hidden',s.suiteAllowed!==true);
-  $('suiteStart').disabled=running;$('suiteScope').disabled=running;$('suiteStop').disabled=!running;$('suiteCaptureConsent').disabled=running;
-  if(running){$('suiteCaptureConsent').checked=false;captureChosen=false;}
-  if(s.suite){const z=s.suite.counts||{};text('suiteStatus',`${s.suite.done}/${s.suite.total} · bloqueados ${z.BLOCKED||0} · no concluyentes ${z.INCONCLUSIVE||0} · fallos ${z.FAIL||0}${s.suite.nextId?' · siguiente '+s.suite.nextId:''}`)}
-  if(running){$('run').disabled=true;$('replay').disabled=true;$('guide').disabled=true;$('preview').disabled=true}else $('preview').disabled=false;
+  const hostRunning=s.host?.status==='RUNNING';
+  $('hostControls').classList.toggle('hidden',s.hostAvailable!==true);
+  $('hostStart').disabled=running||hostRunning||s.hostAvailable!==true;$('hostCancel').disabled=running||!hostRunning;
+  const hs=['RUNNING','PASS','FAIL','BLOCKED','INCONCLUSIVE','ABORTED'].includes(s.host?.status)?s.host.status:'NO EJECUTADO';
+  text('hostStatus',hs+' · Headless únicamente · Visual NOT_RUN'+(s.host?.nonce?' · '+truncate(s.host.nonce,32):''));
+  for(const opt of $('suiteScope').querySelectorAll('.host-scope')){opt.disabled=s.hostSupported!==true;opt.hidden=s.hostSupported!==true;}
+  if(s.hostSupported!==true&&$('suiteScope').value.startsWith('headless'))$('suiteScope').value='all';
+  $('suiteStart').disabled=running||hostRunning;$('suiteScope').disabled=running||hostRunning;$('suiteStop').disabled=!running;
+  $('suiteCaptureConsent').disabled=running||hostRunning||$('suiteScope').value.startsWith('headless');
+  if(running||$('suiteScope').value.startsWith('headless')){$('suiteCaptureConsent').checked=false;captureChosen=false;}
+  if(s.suite?.headless){const z=s.suite.headlessCounts||{};text('suiteStatus',`${s.suite.done}/${s.suite.total} · HEADLESS PASS ${z.PASS||0} · FAIL ${z.FAIL||0} · bloqueados ${z.BLOCKED||0} · no concluyentes ${z.INCONCLUSIVE||0} · Visual NOT_RUN${s.suite.nextId?' · siguiente '+s.suite.nextId:''}`)}else if(s.suite){const z=s.suite.counts||{};text('suiteStatus',`${s.suite.done}/${s.suite.total} · bloqueados ${z.BLOCKED||0} · no concluyentes ${z.INCONCLUSIVE||0} · fallos ${z.FAIL||0}${s.suite.nextId?' · siguiente '+s.suite.nextId:''}`)}
+  if(running||hostRunning){$('run').disabled=true;$('replay').disabled=true;$('guide').disabled=true;$('preview').disabled=true}else $('preview').disabled=false;
   navState();
   text('runHelp',s.canRun?'El runner de QA validará roles y requisitos.':s.canReplay?'La escena local se prepara al seleccionar; no certifica sincronización.':hasGuide?'Consulta los pasos de prueba y los requisitos. La ejecución de red requiere un laboratorio.':'No hay runner autorizado para este caso.');$('resetCam').disabled=s.camera==='unavailable';
 }
@@ -109,8 +117,11 @@ async function replyOffer(accept){if(!offerId||offerBusy)return;offerBusy=true;c
 $('offerAccept').addEventListener('click',()=>replyOffer(true));$('offerDecline').addEventListener('click',()=>replyOffer(false));
 $('search').addEventListener('input',()=>buildList());$('group').addEventListener('change',()=>buildList());$('executionFilter').addEventListener('change',()=>buildList());$('previous').addEventListener('click',()=>step(-1));$('next').addEventListener('click',()=>step(1));$('close').addEventListener('click',()=>send('qaClose'));$('resetCam').addEventListener('click',()=>send('qaReset'));$('preview').addEventListener('click',()=>send('qaPreview'));$('run').addEventListener('click',()=>{if(current?.canRun)send('qaRun')});$('replay').addEventListener('click',()=>{if(current?.canReplay)send('qaReplay')});
 window.addEventListener('keydown',e=>{if(!current)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(!$('guidePanel').classList.contains('hidden'))closeGuide();else send('qaClose');return}if(['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();if(!e.repeat)step(e.key==='ArrowLeft'?-1:1)}});
+$('hostStart').addEventListener('click',async()=>{if(current?.hostAvailable&&!current.suite?.running){const r=await send('qaHostStart');if(!r.ok)text('hostStatus',truncate(r.reason,160));}});
+$('hostCancel').addEventListener('click',async()=>{if(current?.host?.status==='RUNNING'){const r=await send('qaHostCancel');if(!r.ok)text('hostStatus',truncate(r.reason,160));}});
 $('suiteCaptureConsent').addEventListener('change',e=>{captureChosen=e.isTrusted&&$('suiteCaptureConsent').checked===true;});
-$('suiteStart').addEventListener('click',async()=>{if(current?.suiteAllowed&&!current.suite?.running){const captureConsent=captureChosen&&$('suiteCaptureConsent').checked===true;captureChosen=false;$('suiteCaptureConsent').checked=false;const r=await send('qaSuiteStart',{scope:$('suiteScope').value,captureConsent});if(!r.ok)text('suiteStatus',truncate(r.reason,160));}});
+$('suiteStart').addEventListener('click',async()=>{if(current?.suiteAllowed&&!current.suite?.running){const captureConsent=!$('suiteScope').value.startsWith('headless')&&captureChosen&&$('suiteCaptureConsent').checked===true;captureChosen=false;$('suiteCaptureConsent').checked=false;const r=await send('qaSuiteStart',{scope:$('suiteScope').value,captureConsent});if(!r.ok)text('suiteStatus',truncate(r.reason,160));}});
+$('suiteScope').addEventListener('change',()=>{if(current)renderState(current)});
 $('suiteStop').addEventListener('click',async()=>{if(current?.suite?.running){const r=await send('qaSuiteStop');if(!r.ok)text('suiteStatus',truncate(r.reason,160));}});
 function guideLive(){return guideSession&&current&&guideSession.token===current.token&&guideSession.rev===current.rev}
 function rememberGuide(){const r=guidedRuntime?.snapshot();if(r){guideObservations.set(r.id,r);$('guideExport').value=JSON.stringify([...guideObservations.values()],null,2)}return r}

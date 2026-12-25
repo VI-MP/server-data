@@ -299,3 +299,42 @@ captureRun(true);check(captureCalls==1 and captureContext.suiteCaptureAllowed()=
 check(cb('qaSuiteStop',body({})).ok and not priorCapture.suiteCaptureAllowed(),'cancel revokes capture permission');cb('qaClose',body({}))
 captureRun('true');check(captureCalls==1 and not priorCapture.suiteCaptureAllowed(),'string or previous consent cannot start capture');cb('qaSuiteStop',body({}));cb('qaClose',body({}))
 print('suite capture client integration PASS')
+
+
+-- Host integration: distinct private, headless-only signal; never visual/network PASS.
+local hbBefore=count
+local hn=string.rep('a',32)
+local function lastHostRequest(name)
+    for i=#requests,1,-1 do if requests[i].n=='vimp-qa-inspector:'..name then return requests[i] end end
+end
+local function hostOpen(mode,extended,ids)
+    C.qa_inspect();E['vimp-qa-inspector:permission'](true,extended and 14400000 or 900000,mode,false,extended,ids);tick()
+end
+hostOpen('public-observer',false,{'F1'});check(not state().hostAvailable and not cb('qaHostStart',body({})).ok,'public cannot run host');cb('qaClose',body({}))
+hostOpen('local-visual',false,{'F1'});check(not state().hostAvailable and not cb('qaHostStart',body({})).ok,'ordinary private no host grant');cb('qaClose',body({}))
+hostOpen('local-visual',true,{'F1','F2'});check(state().hostAvailable and state().hostSupported,'private explicit host grant')
+check(cb('qaHostStart',body({})).ok and state().host.status=='RUNNING','manual host request via callback')
+local q=lastHostRequest('headlessStart');local hc,hr,ht=q[1],q[2],q[3]
+check(hc=='F1' and type(hr)=='number' and type(ht)=='number' and camera==nil,'case/revision/tag bound; own camera released')
+E['vimp-qa-inspector:headlessUpdate'](hc,hr,ht,'RUNNING',hn)
+E['vimp-qa-inspector:headlessUpdate'](hc,hr,ht+1,'PASS',hn);check(state().host.status=='RUNNING','wrong tag ignored')
+E['vimp-qa-inspector:headlessUpdate'](hc,hr,ht,'PASS',string.rep('b',32));check(state().host.status=='RUNNING','wrong nonce ignored')
+clock=clock+2100;tick();check(lastHostRequest('headlessPulse')[3]==ht,'client sends bounded heartbeat')
+E['vimp-qa-inspector:headlessUpdate'](hc,hr,ht,'PASS',hn)
+check(state().host.status=='PASS' and state().status=='NOT_RUN','headless PASS does not certify gameplay')
+check(cb('qaHostStart',body({})).ok,'new explicit host job')
+q=lastHostRequest('headlessStart');check(cb('qaSelect',body({id='F2'})).ok and lastHostRequest('headlessCancel')[3]==q[3],'navigation cancels old job')
+E['vimp-qa-inspector:headlessUpdate'](q[1],q[2],q[3],'PASS',hn);check(state().host==nil,'old result cannot overwrite selected case')
+check(cb('qaHostStart',body({})).ok,'second case can run')
+q=lastHostRequest('headlessStart');check(cb('qaHostCancel',body({})).ok and state().host.status=='ABORTED' and lastHostRequest('headlessCancel')[3]==q[3],'manual cancellation')
+check(cb('qaSuiteStart',body({scope='headless'})).ok and state().suite.total==2,'headless suite uses only allowed recipes')
+tick();clock=clock+550;tick();q=lastHostRequest('headlessStart');check(q[1]=='F1' and state().host.status=='RUNNING','suite dispatches first host case automatically')
+E['vimp-qa-inspector:headlessUpdate'](q[1],q[2],q[3],'RUNNING',hn)
+E['vimp-qa-inspector:headlessUpdate'](q[1],q[2],q[3],'PASS',hn);tick();tick()
+check(state().suite.done==1 and state().suite.counts.INCONCLUSIVE==1 and state().suite.counts.PASS==0 and state().suite.headlessCounts.PASS==1,'headless suite cannot certify visual')
+clock=clock+550;tick();q=lastHostRequest('headlessStart');check(q[1]=='F2','suite proceeds to next host case')
+E['vimp-qa-inspector:headlessUpdate'](q[1],q[2],q[3],'FAIL',string.rep('b',32));tick()
+check(not state().suite.running and state().suite.counts.FAIL==1,'actual headless fail preserved')
+check(cb('qaHostStart',body({})).ok,'manual run after suite')
+q=lastHostRequest('headlessStart');cb('qaClose',body({}));check(lastHostRequest('headlessCancel')[3]==q[3] and not focus,'close cancels and releases')
+print(('host client integration: %d PASS'):format(count-hbBefore))

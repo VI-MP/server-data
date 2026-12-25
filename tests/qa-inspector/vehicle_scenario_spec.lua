@@ -10,14 +10,14 @@ local function fixture(overrides)
     e.GetGameTimer=function()return f.now end
     e.Wait=function(ms)
         f.now=f.now+ms
-        for _,obj in pairs(f.entities)do if obj.drivePending then obj.speed=0;obj.drivePending=nil end end
+        for _,obj in pairs(f.entities)do if obj.drivePending then obj.speed=0;obj.drivePending=nil end;if obj.tuningPending then obj.tuningItem=obj.tuningPending;obj.tuningPending=nil end end
         if f.waitHook then f.waitHook(ms)end
         coroutine.yield()
     end
     e.GetEntityCoords=function(h)return E(h).at end
     e.GetEntityHeading=function()return 25 end
     e.PlayerPedId=function()return 1 end
-    e.GetGroundZFor_3dCoord=function(x,y,z)return true,10 end
+    e.GetGroundZFor_3dCoord=function(x,y,z)if (f.case=='K2' or f.case=='K3' or f.case=='QA.EXTRA.VEHICLE.WATER') and math.abs(x)>=6 then return true,7 end;return true,10 end
     e.DoesEntityExist=function(h)return f.entities[h]~=nil end
     e.IsEntityAVehicle=function(h)return E(h).kind=='vehicle'end
     e.IsEntityAPed=function(h)return E(h).kind=='ped'end
@@ -32,7 +32,8 @@ local function fixture(overrides)
         return out
     end
     e.GetModelKey=function(n)assert(n=='lowline');return 0x123456789ABA0012 end
-    e.IsModelValid=function(k)return k=='0xAB8A9425D879B1C4' or k=='0x123456789ABA0012' or k=='0x09F52475B7518AE5'end
+    local verified={['0xAB8A9425D879B1C4']=true,['0x123456789ABA0012']=true,['0x09F52475B7518AE5']=true,['0x70D54E4D43616BCB']=true,['0x10D323D555AC74DB']=true,['0xCA0D7CD291657C2A']=true,['0x22E9AE3CD4DC5EFF']=true,['0x30034415462A23E1']=true,['0xA12D0ADFB58E0BC1']=true,['0x3B0670BEA7102573']=true,['0xA2D98D0BFF75BABB']=true,['0x1D8B67FC5923E749']=true}
+    e.IsModelValid=function(k)return verified[k]==true end
     e.HasModelLoaded=function(k)return f.loaded~=false end
     e.RequestModel=function(k)f.requests=f.requests+1 end
     e.SetModelAsNoLongerNeeded=function()f.releases=f.releases+1 end
@@ -41,7 +42,7 @@ local function fixture(overrides)
         if f.spawnHook then f.spawnHook(h,kind)end
         return h
     end
-    e.CreateVehicle=function(k,x,y,z,heading,plate)local h=spawn(k,x,y,z,'vehicle');E(h).plate=plate;return h end
+    e.CreateVehicle=function(k,x,y,z,heading,plate)local h=spawn(k,x,y,z,'vehicle');local x=E(h);x.plate=plate;x.lock=1;x.body=1;x.engine=1;x.engineRunning=false;x.dirt=0;x.roof=0;x.gear=0;x.siren=false;x.sirenAudio=false;x.alarm=false;x.door={};x.broken={};x.tyre={};x.window={};x.tuningItem=11;return h end
     e.CreatePed=function(t,k,x,y,z,heading,net,host)assert(net==false and host==false);return spawn(k,x,y,z,'ped')end
     e.DeleteVehicle=function(h)assert(not E(h).net and not E(h).driver and not E(h).passengers);f.deleted[#f.deleted+1]=h;f.entities[h]=nil end
     e.DeletePed=function(h)assert(h~=1 and not E(h).player and not E(h).net);f.deleted[#f.deleted+1]=h;for _,v in pairs(f.entities)do if v.driver==h then v.driver=nil end;if v.passenger==h then v.passenger=nil end end;f.entities[h]=nil end
@@ -53,7 +54,8 @@ local function fixture(overrides)
     e.GetVehiclePedIsIn=function(h,b)return E(h).veh or 0 end
     e.SetPedIntoVehicle=function(ph,vh,seat)assert(seat==-1 and ph~=1);E(ph).veh=vh;E(vh).driver=ph;record('seat') end
     e.FreezeEntityPosition=function(h,b)assert(h~=1);E(h).frozen=b;if b then E(h).speed=0 end;record('freeze')end
-    e.SetVehicleDoorsLocked=function(h,v)assert(v==1 and h~=1);record('unlock')end
+    e.SetVehicleDoorsLocked=function(h,v)assert((v==1 or v==2) and h~=1);E(h).lock=v;record('lock-'..v)end
+    e.GetVehicleDoorLockStatus=function(h)return E(h).lock end
     e.TaskEnterVehicle=function(ph,vh,timeout,seat,speed,flag)
         assert(ph~=1 and (seat==-1 or seat==0) and timeout==12000 and speed==1.0 and flag==1)
         if seat==-1 then E(vh).driver=ph else E(vh).passenger=ph end;E(ph).veh=vh;record('natural-enter')
@@ -71,6 +73,57 @@ local function fixture(overrides)
     end
     e.GetEntitySpeed=function(h)return E(h).speed or 0 end
     e.IsVehicleStopped=function(h)return e.GetEntitySpeed(h)<0.2 end
+    e.IsEntityFrozen=function(h)return E(h).frozen==true end
+    e.IsEntityInWater=function(h)return E(h).kind=='vehicle' end
+    e.GetWaterHeightNoWaves=function(at)return math.abs(at.x)>=6,10 end
+    e.GetWaterHeight=function(at)return true,10+((f.now%800)/800)*0.1 end
+    e.GetEntityRotation=function(h,order)assert(order==2);return {x=f.now%100/100,y=f.now%160/160,z=0}end
+    e.IsThisModelABike=function(k)return k==0x70D54E4D43616BCB or k==0x10D323D555AC74DB end
+    e.IsThisModelABicycle=function(k)return k==0x70D54E4D43616BCB end
+    e.IsThisModelABoat=function(k)return k==0x91657C2A or k==0xD4DC5EFF end
+    e.IsThisModelAPlane=function(k)return k==0xA12D0ADFB58E0BC1 end
+    local function mech(h)assert(h~=1 and E(h).kind=='vehicle' and not E(h).net and not E(h).driver and E(h).frozen==true);return E(h)end
+    e.GetVehicleTuning=function(h)local x=E(h);return {model=('0x%016X'):format(x.key),kit=1,pending=x.tuningPending~=nil,slots={{hash=9,item=x.tuningItem,options={11,12,13}}},linkedOnly={13}}end
+    e.GetVehicleTuningSlot=function(h,slot)assert(slot==9);return E(h).tuningItem end
+    e.SetVehicleTuningPart=function(h,slot,item)assert(slot==9 and item==12);mech(h).tuningPending=item;record('tuning');return true end
+    e.SetVehicleDoorOpen=function(h,i,a,b)assert((i==0 or i==4 or i==5) and a==false and b==false);mech(h).door[i]=0.7;record('panel-open-'..i)end
+    e.SetVehicleDoorShut=function(h,i,b)assert(b==false);mech(h).door[i]=0;record('panel-shut-'..i)end
+    e.GetVehicleDoorAngleRatio=function(h,i)return E(h).door[i] or 0 end
+    e.IsVehicleDoorBroken=function(h,i)return E(h).broken[i]==true end
+    e.SetVehicleDoorBroken=function(h,i,destroy)assert(i==0 and destroy==true);mech(h).broken[i]=true;record('door-break')end
+    e.SetVehicleSiren=function(h,on)mech(h).siren=on;record('siren-'..tostring(on))end
+    e.SetSirenWithNoDriver=function(h,on)mech(h).sirenAudio=on;record('siren-audio-'..tostring(on))end
+    e.IsVehicleSirenOn=function(h)return E(h).siren end
+    e.IsVehicleSirenAudioOn=function(h)return E(h).sirenAudio end
+    e.SetVehicleEngineOn=function(h,on,a,b)assert(a==true and b==false);mech(h).engineRunning=on;record('engine-'..tostring(on))end
+    e.GetIsVehicleEngineRunning=function(h)return E(h).engineRunning end
+    e.GetVehicleBodyHealth=function(h)return E(h).body end
+    e.GetVehicleEngineHealth=function(h)return E(h).engine end
+    e.SetVehicleBodyHealth=function(h,w)assert(w==0.65);mech(h).body=w;record('body')end
+    e.SetVehicleEngineHealth=function(h,w)assert(w==0.70);mech(h).engine=w;record('engine-health')end
+    e.IsEntityOnFire=function(h)return false end
+    e.IsEntityDead=function(h)return false end
+    e.SetVehicleTyreBurst=function(h,i,b,damage)assert(i==0 and b==false and damage==1000);mech(h).tyre[i]=true;record('tyre')end
+    e.IsVehicleTyreBurst=function(h,i,b)assert(b==false);return E(h).tyre[i]==true end
+    e.RemoveVehicleWindow=function(h,i)assert(i==0);mech(h).window[i]=false;record('window')end
+    e.IsVehicleWindowIntact=function(h,i)return E(h).window[i]~=false end
+    e.SetVehicleFixed=function(h)local x=mech(h);x.body=1;x.engine=1;x.tyre={};record('repair')end
+    e.IsVehicleAConvertible=function(h,b)assert(b==false);return E(h).key==0x30034415462A23E1 end
+    e.GetConvertibleRoofState=function(h)return E(h).roof end
+    e.LowerConvertibleRoof=function(h,b)assert(b==false);mech(h).roof=2;record('roof-down')end
+    e.RaiseConvertibleRoof=function(h,b)assert(b==false);mech(h).roof=0;record('roof-up')end
+    e.SetVehicleAlarm=function(h,b)local x=mech(h);if not b then x.alarm=false else x.armed=true end;record('alarm-arm-'..tostring(b))end
+    e.StartVehicleAlarm=function(h)local x=mech(h);assert(x.armed);x.alarm=true;record('alarm-start')end
+    e.IsVehicleAlarmActivated=function(h)return E(h).alarm end
+    e.SetVehicleDirtLevel=function(h,w)assert(w==0 or w==0.85);mech(h).dirt=w;record('dirt-'..w)end
+    e.GetVehicleDirtLevel=function(h)return E(h).dirt end
+    e.ControlLandingGear=function(h,order)assert(order==0 or order==3);mech(h).gear=order;record('gear-'..order)end
+    e.GetLandingGearState=function(h)return E(h).gear end
+    e.Citizen={PointerValueEntity=function()return 'entity-pointer' end}
+    e.GetVehicleTrailerVehicle=function(h,pointer)assert(pointer=='entity-pointer');local r=E(h).tow;return r~=nil,r or 0 end
+    e.IsVehicleAttachedToTrailer=function(h)return E(h).tow~=nil end
+    e.AttachVehicleToTrailer=function(th,rh,tolerance)assert(tolerance==10 and mech(th).key==0xA2D98D0BFF75BABB and mech(rh).key==0x1D8B67FC5923E749);mech(th).tow=rh;record('hitch')end
+    e.DetachVehicleFromTrailer=function(th)mech(th).tow=nil;record('unhitch')end
     e.SetBlockingOfNonTemporaryEvents=function(h,b)assert(h~=1 and b);record('block-ped')end
     e.GetEntityAlpha=function(h)return E(h).alpha or 255 end
     e.IsEntityVisible=function(h)return E(h).visible~=false end
@@ -108,6 +161,7 @@ local function fixture(overrides)
         report=function(msg,stage,status,metrics)f.reports[#f.reports+1]={msg=msg,stage=stage,status=status,metrics=metrics};assert(status~='PASS')end}
     f.ctx=ctx;f.e=e
     function f.start(id)
+        f.case=id
         f.thread=coroutine.create(function()f.result,f.why=QAVehicleAdapters.run(id,ctx)end)
         return f
     end
@@ -178,7 +232,7 @@ local noStyle=fixture();noStyle.ctx.config={blipStyle=0};noStyle.start('QA.CLIEN
 check(noStyle.result==false and next(noStyle.blips)==nil,'unknown style not guessed')
 local blipWrong=fixture(function(f,e)e.SetBlipCoords=function()return false end end).start('QA.CLIENT.BLIP.COORDS').tick(2)
 check(blipWrong.result==false and next(blipWrong.blips)==nil,'blip coordinate failure cleanup')
-for _,id in ipairs({'V2','V3','K1','X7'})do
+for _,id in ipairs({'V2','V3','K4','X7'})do
   local t=fixture().start(id).tick();check(t.result==false and t.why==QAVehicleAdapters.blocked[id] and #t.created==0,id..' explicit unverified requirement')
 end
 local driveDenied=fixture();driveDenied.ctx.config.allowDriving=false;driveDenied.start('V5').tick()
@@ -227,4 +281,49 @@ local drivingCancel=fixture().start('V5').tick(1)
 check(drivingCancel.created[1] and drivingCancel.entities[drivingCancel.created[1]].frozen==false,'in-flight driving fixture')
 drivingCancel.stop()
 check(next(drivingCancel.entities)==1 and next(drivingCancel.entities,1)==nil,'cancel stops and removes only owned moving fixture')
+local countBefore=count
+local function latest(t)return t.reports[#t.reports]end
+local function values(t)local x={};for _,m in ipairs(latest(t).metrics)do x[m.label]=m.value end;return x end
+local function scenario(id,logs)
+    local t=fixture().start(id).tick(50)
+    check(latest(t).status=='INCONCLUSIVE',id..' local scenario completed without false pass')
+    local all=table.concat(t.logs,',')
+    for _,l in ipairs(logs)do check(all:find(l,1,true)~=nil,id..' actual native action '..l)end
+    for i,r in ipairs(t.reports)do if i<#t.reports and r.stage=='PLAYBACK' then check(r.status=='RUNNING',id..' never terminal during action')end end
+    t.stop();return t
+end
+scenario('D1',{'tuning'});scenario('D2',{'panel-open-0','panel-open-4','panel-open-5'});scenario('D3',{'lock-2','lock-1'})
+scenario('D7',{'siren-true','siren-audio-true','siren-false'});scenario('D8',{'engine-true','engine-false'});scenario('D10',{'body','engine-health'})
+scenario('D11',{'door-break'});scenario('D12',{'tyre','window'});scenario('D15',{'roof-down','roof-up'});scenario('D16',{'alarm-start','alarm-arm-false'});scenario('D17',{'dirt-0.85','dirt-0'})
+scenario('QA.EXT.TRAINER.VEHICLE.REPAIR',{'tyre','repair'});scenario('K5',{'gear-3','gear-0'});scenario('V13',{'hitch','unhitch'});scenario('K1',{'drive,drive','natural-enter'})
+scenario('QA.EXTRA.VEHICLE.MOTORBIKE',{'drive,drive','natural-enter'});local water=fixture().start('K2').tick(35)
+check(values(water)['Water contact samples']==10 and not water.entities[water.created[1]].frozen,'actual unfrozen water sample evidence');water.stop()
+local badEngine=fixture(function(f,e)e.GetIsVehicleEngineRunning=function()return false end end).start('D8').tick(80)
+check(badEngine.result==false and badEngine.why:find('transition not observed'),'engine request without transition blocks')
+local badRoof=fixture(function(f,e)e.IsVehicleAConvertible=function()return false end end).start('D15').tick(20)
+check(badRoof.result==false and not table.concat(badRoof.logs,','):find('roof-down'),'incompatible model never gets roof action')
+local badTuning=fixture(function(f,e)e.SetVehicleTuningPart=function()return true end end).start('D1').tick(100)
+check(badTuning.result==false and badTuning.why:find('did not settle'),'queued setter acceptance is not tuning proof')
+local badGear=fixture(function(f,e)e.ControlLandingGear=function()end end).start('K5').tick(100)
+check(badGear.result==false and badGear.why:find('transition not observed'),'aircraft without confirmed moving gear does not count')
+local wrongBike=fixture(function(f,e)e.IsThisModelABike=function()return false end end).start('K1').tick()
+check(wrongBike.result==false and #wrongBike.created==0,'bike native class mismatch blocks pre-spawn')
+local shallow=fixture(function(f,e)e.GetGroundZFor_3dCoord=function()return true,9.5 end end).start('K2').tick()
+check(shallow.result==false and #shallow.created==0,'shallow water cannot create boat')
+local dry=fixture(function(f,e)e.GetWaterHeightNoWaves=function()return false,0 end end).start('K2').tick()
+check(dry.result==false and #dry.created==0,'no water means no model spawn on land')
+local frozen=fixture(function(f,e)local fn=e.FreezeEntityPosition;e.FreezeEntityPosition=function(h,b)fn(h,true)end end).start('K2').tick(5)
+check(frozen.result==false and frozen.why:find('unfrozen'),'frozen boat cannot count as buoyancy')
+local noWet=fixture(function(f,e)e.IsEntityInWater=function()return false end end).start('K2').tick(20)
+check(noWet.result==false and noWet.why:find('No actual water contact'),'water surface only without contact is blocked')
+local deniedTow=fixture();deniedTow.ctx.config.allowDriving=false;deniedTow.start('V13').tick()
+check(deniedTow.result==false and #deniedTow.created==0,'ordinary grant cannot initiate tow')
+local towFail=fixture(function(f,e)e.AttachVehicleToTrailer=function()end end).start('V13').tick(80)
+check(towFail.result==false and towFail.why:find('did not attach') and #towFail.deleted==2,'real trailer link required, failed pair cleaned')
+local towForeign=fixture(function(f,e)e.AttachVehicleToTrailer=function(a,b,r)f.entities[a].tow=99 end end).start('V13').tick(5)
+check(towForeign.result==false and #towForeign.deleted==0 and not table.concat(towForeign.logs,','):find('unhitch'),'unexpected foreign hitch preserved; no detach or vehicle mutation')
+local towCancel=fixture().start('V13').tick(1)
+check(towCancel.entities[towCancel.created[1]].tow==towCancel.created[2],'hitch active at cancellation');towCancel.stop()
+check(#towCancel.deleted==2 and table.concat(towCancel.logs,','):find('unhitch'),'cancel releases exact hitch before own entity cleanup')
+print('wave2 vehicle scenarios: '..(count-countBefore)..' additional action/negative assertions')
 print('vehicle_spec: '..count..' checks passed')

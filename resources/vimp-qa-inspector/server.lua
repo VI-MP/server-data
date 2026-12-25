@@ -52,7 +52,9 @@ local function discoveryPolicy()
     return true
 end
 local removeActor
+local hostBridge
 local function revoke(id)
+    if hostBridge then hostBridge:revoke(id) end
     grants[id]=nil;lastRequest[id]=nil;lastCase[id]=nil;bindings[id]=nil
     if removeActor then removeActor(id) end
     if livePlayer(id) then TriggerClientEvent(event..'permission',id,false) end
@@ -62,6 +64,26 @@ local function granted(id)
     local g=grants[id]
     return eligible(id) and g and g.profile==profile() and elapsed(g.at)<g.ttl and (not g.discoverProps or discoveryPolicy()) and (not g.suite or suitePolicy())
 end
+-- Enable only on an explicit, unlisted loopback full-suite lab. The host process
+-- must already be running beside this resource; no shell API is invoked from Lua.
+if type(QAHostBridge)=='table' and type(LoadResourceFile)=='function' and type(SaveResourceFile)=='function' and type(json)=='table' then
+    hostBridge=QAHostBridge.new({now=now,catalog=catalogIds,ordered=QAInspectorCatalog,
+        authorize=function(id) return granted(id) and grants[id].suite==true and suitePolicy() and
+            GetConvar('vimp_qa_headless','0')=='1' and GetConvar('vimp_autoreload','')=='0' end,
+        read=function(path) return LoadResourceFile(GetCurrentResourceName(),path) end,
+        write=function(path,value) return SaveResourceFile(GetCurrentResourceName(),path,value,#value) end,
+        decode=json.decode,encode=json.encode,
+        notify=function(id,case,rev,tag,status,nonce) TriggerClientEvent(event..'headlessUpdate',id,case,rev,tag,status,nonce) end})
+end
+RegisterNetEvent(event..'headlessStart',function(case,rev,tag)
+    local id=tonumber(source);if hostBridge and id then hostBridge:start(id,case,rev,tag) end
+end)
+RegisterNetEvent(event..'headlessPulse',function(case,rev,tag)
+    local id=tonumber(source);if hostBridge and id then hostBridge:pulse(id,case,rev,tag) end
+end)
+RegisterNetEvent(event..'headlessCancel',function(case,rev,tag)
+    local id=tonumber(source);if hostBridge and id then hostBridge:cancel(id,case,rev,tag) end
+end)
 local function volunteerValid(id)
     local v=volunteers[id]
     return v and eligible(id) and v.profile==profile() and elapsed(v.at)<ttl and
@@ -162,6 +184,7 @@ RegisterNetEvent(event..'caseRequest',function(case,rev)
     local id=tonumber(source);if not id or not enabled() or not granted(id) or type(case)~='string' or not catalogIds[case] or type(rev)~='number' or rev%1~=0 or rev<1 or rev>2147483647 then return end
     if lastCase[id] and elapsed(lastCase[id])<100 then return end
     lastCase[id]=now()
+    if hostBridge then hostBridge:select(id,case,rev) end
     local b=bindings[id] and bindings[id][case]
     if not b or not actorAllowed(b.actor,b.bot) or not closeEnough(id,b.actor) then
         TriggerClientEvent(event..'caseActor',id,case,rev,0);return
@@ -174,13 +197,14 @@ RegisterNetEvent(event..'request',function()
     lastRequest[id]=now()
     if not granted(id) then revoke(id);lastRequest[id]=now();return end
     print(('[qa-inspector] player %d requested inspector; access confirmed.'):format(id))
-    TriggerClientEvent(event..'permission',id,true,grants[id].ttl-elapsed(grants[id].at),profile(),grants[id].discoverProps==true and discoveryPolicy(),grants[id].suite==true and suitePolicy())
+    TriggerClientEvent(event..'permission',id,true,grants[id].ttl-elapsed(grants[id].at),profile(),grants[id].discoverProps==true and discoveryPolicy(),grants[id].suite==true and suitePolicy(),hostBridge and hostBridge:available(id) or nil)
 end)
-AddEventHandler('playerDropped',function() local id=tonumber(source); if id then grants[id]=nil;lastRequest[id]=nil;lastCase[id]=nil;bindings[id]=nil;removeActor(id) end end)
+AddEventHandler('playerDropped',function() local id=tonumber(source); if id then if hostBridge then hostBridge:revoke(id) end;grants[id]=nil;lastRequest[id]=nil;lastCase[id]=nil;bindings[id]=nil;removeActor(id) end end)
 AddEventHandler('onResourceStop',function(r) if r==GetCurrentResourceName() then for id in pairs(grants) do revoke(id) end end end)
 CreateThread(function()
     while true do
         Wait(1000)
+        if hostBridge then hostBridge:tick() end
         local expired={}
         for id in pairs(grants) do if not granted(id) then expired[#expired+1]=id end end
         for _,id in ipairs(expired) do revoke(id) end

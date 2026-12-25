@@ -5,7 +5,39 @@
 QAVehicleAdapters = {}
 local Q=QAVehicleAdapters
 
+-- Individual factual model keys from the existing VI:MP trainer's generated
+-- vehicle fixture catalogue (ViceHook menu/spawnlist.h, MIT). Runtime validity
+-- and relevant class/state predicates are still required; no model is guessed.
+local verifiedModels={
+    bmx='0x70D54E4D43616BCB',sanchez='0x10D323D555AC74DB',
+    dinghy='0xCA0D7CD291657C2A',seashark='0x22E9AE3CD4DC5EFF',
+    vigero3='0x30034415462A23E1',shamal='0xA12D0ADFB58E0BC1',
+    ambulance='0x3B0670BEA7102573',hauler='0xA2D98D0BFF75BABB',
+    freighttrailer='0x1D8B67FC5923E749'
+}
+
 Q.byId={
+    V13={adapter='tow',coverage='PARTIAL',detail='Stationary native hitch and unhitch of exact owned hauler/freight trailer pair; shared driving/physics remains untested.'},
+    K1={adapter='drive',coverage='PARTIAL',detail='Verified bicycle class, natural mount, two low-speed drive legs and natural stops; wheelies, pedalling quality and lean synchronization not certified.',model='bmx'},
+    K2={adapter='water',coverage='PARTIAL',detail='Verified boat model on a probed deep-water scene; unoccupied floating trajectory and wave/pose samples, no driven wake or grounding certification.',model='dinghy'},
+    K3={adapter='water',coverage='PARTIAL',detail='Verified jet-ski model on a probed deep-water scene; unoccupied floating trajectory only, hovercraft/airboat not exercised.',model='seashark'},
+    K5={adapter='mechanic',coverage='PARTIAL',detail='Verified plane class and stationary native landing-gear up/down readbacks; takeoff, flaps and landing remain untested.',model='shamal',mechanic='K5'},
+    D1={adapter='mechanic',coverage='PARTIAL',detail='Own vehicle model and actual offered tuning-part replacement with settled slot readback; paint/livery replication remains untested.',model='lowline',mechanic='D1'},
+    D2={adapter='mechanic',coverage='PARTIAL',detail='Own vehicle door indices 0/4/5 native open/shut with angle readbacks; remote animation remains unobserved.',model='lowline',mechanic='D2'},
+    D3={adapter='mechanic',coverage='PARTIAL',detail='Own vehicle native lock/unlock and exact door-lock state readbacks; remote access authority untested.',model='lowline',mechanic='D3'},
+    D7={adapter='mechanic',coverage='PARTIAL',detail='Own ambulance siren and no-driver audio state toggles with both native readbacks; rendered lights/audio require observers.',model='ambulance',mechanic='D7'},
+    D8={adapter='mechanic',coverage='PARTIAL',detail='Own parked vehicle engine on/off with real engine-running getter readbacks.',model='lowline',mechanic='D8'},
+    D10={adapter='mechanic',coverage='PARTIAL',detail='Own parked vehicle body/engine health reduced within the verified normalized nonzero range and measured; smoke/fire remains untested.',model='lowline',mechanic='D10'},
+    D11={adapter='mechanic',coverage='PARTIAL',detail='Own vehicle door removal and exact broken-part readback; falling-debris physics and dents remain separate.',model='lowline',mechanic='D11'},
+    D12={adapter='mechanic',coverage='PARTIAL',detail='Own vehicle tyre burst and window removal with intact/burst readbacks; glass physics and remote replication remain unverified.',model='lowline',mechanic='D12'},
+    D15={adapter='mechanic',coverage='PARTIAL',detail='Exact convertible model, native lowering/raising and settled roof-state readbacks; animation quality remains visual.',model='vigero3',mechanic='D15'},
+    D16={adapter='mechanic',coverage='PARTIAL',detail='Own stationary vehicle alarm start/stop native activated-state readbacks; audio perception remains unverified.',model='lowline',mechanic='D16'},
+    D17={adapter='mechanic',coverage='PARTIAL',detail='Set own vehicle dirt level within verified 0..1 range, measure dirty and clean states.',model='lowline',mechanic='D17'},
+    ['QA.EXTRA.VEHICLE.MOTORBIKE']={adapter='drive',coverage='PARTIAL',detail='Verified motorbike class, natural mount, two bounded drive legs and natural stop readbacks; lean/wheelie remain separate.',model='sanchez'},
+    ['QA.EXTRA.VEHICLE.WATER']={adapter='water',coverage='PARTIAL',detail='Exact boat on confirmed water, unoccupied buoyancy/pose sampling; no remote wake/driven behavior.',model='dinghy'},
+    ['QA.EXTRA.VEHICLE.AIR']={adapter='mechanic',coverage='PARTIAL',detail='Verified plane class and stationary native landing-gear state up/down; flight dynamics/rotor remain untested.',model='shamal',mechanic='K5'},
+    ['QA.EXTRA.VEHICLE.TOW']={adapter='tow',coverage='PARTIAL',detail='Own exact hauler/trailer native attach/detach relationship readbacks without moving or claiming remote towing.'},
+    ['QA.EXT.TRAINER.VEHICLE.REPAIR']={adapter='mechanic',coverage='PARTIAL',detail='Damage own disposable vehicle health and tyre then native repair, verifying restored health and intact tyre; no external trainer invoked.',model='lowline',mechanic='repair'},
     V1={adapter='natural',coverage='PARTIAL',detail='Native natural enter and exit on an owned stationary vehicle, seat readback; remote animation not certified.'},
     V4={adapter='natural',coverage='PARTIAL',detail='Native stationary exit with seat readback; moving-car jump remains a separate controlled case.'},
     V5={adapter='drive',coverage='PARTIAL',detail='Two bounded low-speed driving legs with direction change and natural stopping readbacks; drifts, handbrake and burnouts remain separate.'},
@@ -28,13 +60,8 @@ local reasons={
     V8='Passenger shooting is a separate multi-actor combat test, not a local parked preview.',
     V11='Owner disconnect needs two game clients, server leases and isolated fixture entities.',
     V12='Two game clients plus controlled network impairment and logs; not local playback.',
-    V13='Requires verified tow-capable vehicle/trailer pair and hook/release task contract.',
     V14='Requires real actor and isolated collision area; no ambient or foreign vehicle mutation.',
-    K1='Requires source-verified bicycle/motorbike model keys and natural leaning/wheelie actor sequence.',
-    K2='Requires source-verified boat and water scene; verify wake with live visuals.',
-    K3='Requires source-verified watercraft classes/model keys and an isolated water scene.',
     K4='Requires verified helicopter model, launch area and flight pilot.',
-    K5='Requires verified plane, runway, and piloting/gear/flap sequence.',
     K6='Requires consenting test actor and verified aircraft/parachute task sequence.',
     K7='Requires verified train track/rolling stock and known spawn/occupant semantics; not normal vehicle creation.',
     K8='Requires compatible hydraulic/special model and confirmed mechanism contract.',
@@ -46,11 +73,7 @@ local reasons={
     X6='Two real consenting actors and known owned vehicle; needs passenger/standing physics observation.',
     X7='Requires verified prop and isolated contact track; generic collision getter does not identify pair.',
     X8='Requires private lab explosion fixture and verified participants/prop ownership.',
-    ['QA.EXTRA.VEHICLE.MOTORBIKE']='Verified bike keys and class-specific actions required.',
-    ['QA.EXTRA.VEHICLE.WATER']='Verified watercraft/terrain fixtures required.',
-    ['QA.EXTRA.VEHICLE.AIR']='Verified aircraft/terrain and natural flight actions required.',
     ['QA.EXTRA.VEHICLE.TRAIN']='Verified train compositional/track fixtures plus real observers required.',
-    ['QA.EXTRA.VEHICLE.TOW']='Requires verified tow-capable model/trailer pair and hook/release signatures.',
     ['QA.EXTRA.VEHICLE.PARKED-HANDOVER']='Requires server migration/late join real runner; local stationary preview cannot prove it.',
     ['QA.EXTRA.VEHICLE.VELOCITY-COLLISION']='Needs controlled two-game contact scene with measured convergence.',
     ['QA.EXTRA.VEHICLE.DENSITY-MIX']='Requires multiple approved classes, isolated server, and measured entity generation/ownership.',
@@ -96,7 +119,7 @@ end
 -- release callback MUST call cleanup. A late asynchronous result is independently
 -- disposed after it is returned; a cancelled state may never publish a result.
 local function ledger(ctx,e)
-    local s={closed=false,peds={},vehicles={},markers={},blips={},claims={},cleanupProblems=0}
+    local s={closed=false,peds={},vehicles={},markers={},blips={},claims={},cleanupProblems=0,beforeVehicles={},protectedVehicles={}}
     local function localEntity(ent,kind)
         local h=ent.handle
         if not handle(h) or e.DoesEntityExist(h)~=true then return false end
@@ -109,6 +132,7 @@ local function ledger(ctx,e)
         local ok,own=pcall(localEntity,ent,kind)
         if not ok or not own then s.cleanupProblems=s.cleanupProblems+1;return false end
         if kind=='vehicle' then
+            if s.protectedVehicles[ent.handle] then s.cleanupProblems=s.cleanupProblems+1;return false end
             -- Never delete a vehicle occupied by a foreign ped. Since our NPCs
             -- are deleted first, any remaining occupancy must be treated as foreign.
             local good,empty=pcall(function()
@@ -161,6 +185,9 @@ local function ledger(ctx,e)
                     end
                 end
             end
+        end
+        for _,fn in ipairs(s.beforeVehicles)do
+            local ok,done=pcall(fn);if not ok or done~=true then s.cleanupProblems=s.cleanupProblems+1 end
         end
         for _,p in ipairs(s.peds)do deleteEntity(p,'ped')end
         for _,v in ipairs(s.vehicles)do deleteEntity(v,'vehicle')end
@@ -297,16 +324,25 @@ local function runVehicle(id,ctx,e,s,metrics)
     nearbyClear(e,carAt,{[v]=true},3.5);nearbyClear(e,npcAt,{[v]=true},1.6)
     local configured=ctx.config and ctx.config.vehicleModel
     if id.adapter=='plate' and configured and configured~='lowline' then bad('Patrol sign case requires the documented lowline model')end
-    local model=configured or 'lowline' -- existing documented fixture in VI:MP CLIENT-API.md
+    local model=id.model and verifiedModels[id.model] or configured or 'lowline' -- documented lowline or exact class fixture
     if type(model)~='string' or #model<1 or #model>64 then bad('Fixture vehicle model must be trusted name or 64-bit hex')end
     local raw=key(model) and model or (type(e.GetModelKey)=='function' and e.GetModelKey(model))
     local vehicleKey=modelKey(raw);if not vehicleKey then bad('No verified 64-bit vehicle model key') end
+    -- Validate the exact full native class key before spawning the bike/bicycle.
+    if id.model=='bmx' or id.model=='sanchez' then
+        requireFns(e,{'IsThisModelABike','IsThisModelABicycle'})
+        local numeric=tonumber(vehicleKey)
+        if not numeric or math.type(numeric)~='integer' or e.IsThisModelABike(numeric)~=true or e.IsThisModelABicycle(numeric)~=(id.model=='bmx') then bad('Exact bike/bicycle class predicate refused model')end
+        metric(metrics,'Verified vehicle class',id.model)
+    end
     -- Bind model name to the isolated fixture config; don't use arbitrary GTA V hashes.
     report(ctx,'Loading documented vehicle fixture…','LOADING_MODEL','RUNNING',metrics)
     local claim=loadModel(ctx,e,s,vehicleKey,metrics,'Vehicle model ready')
     local start=time(e)
     report(ctx,'Creating stationary owned vehicle…','CREATING_ACTOR','RUNNING',metrics)
     still(ctx)
+    if d2(e.GetEntityCoords(v,false),p)>9 then bad('Viewer left fixture preparation')end
+    nearbyClear(e,carAt,{[v]=true},3.5)
     local h=e.CreateVehicle(vehicleKey,carAt.x,carAt.y,carAt.z,heading,id.adapter=='plate' and 'QA001' or nil)
     local car=s.addEntity(h,vehicleKey,'vehicle')
     s.releaseClaim(claim);metric(metrics,'Create vehicle',elapsed(e,start),'ms')
@@ -542,6 +578,329 @@ local function runBlip(id,ctx,e,s,metrics)
     end
 end
 
+-- Shared safeguards for new stationary and water vehicle scenarios. All identities
+-- come from this resource's ledger, and the fixture is checked before every native.
+local function verifiedVehicleKey(e,name)
+    local k=verifiedModels[name]
+    if name=='lowline' then k=modelKey(e.GetModelKey('lowline')) end
+    if not k or e.IsModelValid(k)~=true then bad('Verified vehicle model unavailable in this build: '..name)end
+    return k
+end
+local function emptyVehicle(e,s,ent)
+    if not s.localEntity(ent,'vehicle') then return false end
+    local h=ent.handle;local seat=e.GetDriverSeatIndex(h)
+    return integer(seat) and seat>=-1 and seat<=31 and e.GetPedInVehicleSeat(h,seat)==0 and e.GetVehicleNumberOfPassengers(h)==0
+end
+local function spawnOwnedVehicle(ctx,e,s,metrics,k,at,heading,freeze,label,preflight)
+    local claim=loadModel(ctx,e,s,k,metrics,label..' model ready')
+    local start=time(e);still(ctx);preflight();still(ctx)
+    local h=e.CreateVehicle(k,at.x,at.y,at.z,heading)
+    local ent=s.addEntity(h,k,'vehicle');s.releaseClaim(claim)
+    still(ctx);if not emptyVehicle(e,s,ent) then bad('Created vehicle is not empty and local')end
+    if freeze then e.FreezeEntityPosition(h,true)end
+    metric(metrics,label..' create',elapsed(e,start),'ms');return ent
+end
+local function localMechanicReady(ctx,e,p,viewer,s,ent,at,clearance)
+    still(ctx)
+    if not emptyVehicle(e,s,ent) then bad('Vehicle identity/occupancy changed; no mutation')end
+    local pos=e.GetEntityCoords(ent.handle,false);local sp=e.GetEntitySpeed(ent.handle)
+    if d2(pos,at)>4 or not finite(sp) or sp<0 or sp>0.5 or d2(e.GetEntityCoords(viewer,false),p)>9 then bad('Stationary vehicle or viewer left fixture')end
+    nearbyClear(e,at,{[viewer]=true,[ent.handle]=true},clearance)
+end
+local function expect(ctx,e,guard,ms,fn,why)
+    if not waitUntil(ctx,e,ms,function()guard();return fn()==true end) then bad(why)end
+end
+local mechanismFns={
+    D1={'GetVehicleTuning','GetVehicleTuningSlot','SetVehicleTuningPart'},
+    D2={'SetVehicleDoorOpen','SetVehicleDoorShut','GetVehicleDoorAngleRatio','IsVehicleDoorBroken'},
+    D3={'SetVehicleDoorsLocked','GetVehicleDoorLockStatus'},
+    D7={'SetVehicleSiren','SetSirenWithNoDriver','IsVehicleSirenOn','IsVehicleSirenAudioOn'},
+    D8={'SetVehicleEngineOn','GetIsVehicleEngineRunning'},
+    D10={'GetVehicleBodyHealth','GetVehicleEngineHealth','SetVehicleBodyHealth','SetVehicleEngineHealth','IsEntityOnFire','IsEntityDead'},
+    D11={'SetVehicleDoorBroken','IsVehicleDoorBroken'},
+    D12={'SetVehicleTyreBurst','IsVehicleTyreBurst','RemoveVehicleWindow','IsVehicleWindowIntact'},
+    D15={'IsVehicleAConvertible','GetConvertibleRoofState','LowerConvertibleRoof','RaiseConvertibleRoof'},
+    D16={'SetVehicleAlarm','StartVehicleAlarm','IsVehicleAlarmActivated'},
+    D17={'SetVehicleDirtLevel','GetVehicleDirtLevel'},
+    K5={'IsThisModelAPlane','ControlLandingGear','GetLandingGearState'},
+    repair={'GetVehicleBodyHealth','GetVehicleEngineHealth','SetVehicleBodyHealth','SetVehicleEngineHealth','IsVehicleTyreBurst','SetVehicleTyreBurst','SetVehicleFixed','IsEntityOnFire','IsEntityDead'},
+}
+local function runMechanic(id,ctx,e,s,metrics)
+    local m=id.mechanic;requireFns(e,functions.vehicle);requireFns(e,mechanismFns[m])
+    if (m=='D7' or m=='D10' or m=='D11' or m=='D12' or m=='D16' or m=='repair' or m=='K5') and not (ctx.config and ctx.config.allowDriving==true) then
+        bad('This active fixture requires explicit grant-suite in the isolated loopback lab')
+    end
+    local p,v=playerOrigin(e);if e.IsPedInAnyVehicle(v,false)~=false then bad('Viewer on foot required')end
+    local k=verifiedVehicleKey(e,id.model)
+    if m=='K5' then
+        local numeric=tonumber(k);if not numeric or math.type(numeric)~='integer' or e.IsThisModelAPlane(numeric)~=true then bad('Exact plane class refused')end
+    end
+    local offset,clearance=m=='K5' and 19 or 7,m=='K5' and 13 or 4.5
+    local at=ground(e,p,p.x+offset,p.y)
+    if d2(at,p)<(clearance+1)^2 then bad('Fixture too close to viewer')end
+    -- Guard the whole nearby fixture envelope, including flat ground under the larger plane.
+    for _,xy in ipairs({{0,0},{clearance*0.7,0},{-clearance*0.7,0},{0,clearance*0.7},{0,-clearance*0.7}})do
+        local q=ground(e,p,at.x+xy[1],at.y+xy[2]);if math.abs(q.z-at.z)>0.35 then bad('Fixture requires level ground')end
+    end
+    nearbyClear(e,at,{[v]=true},clearance)
+    local ent=spawnOwnedVehicle(ctx,e,s,metrics,k,at,0,true,id.model,function()
+        if d2(e.GetEntityCoords(v,false),p)>9 then bad('Viewer left scene during model load')end
+        nearbyClear(e,at,{[v]=true},clearance)
+    end);local h=ent.handle
+    local function guard()localMechanicReady(ctx,e,p,v,s,ent,at,clearance)end
+    if not ctx.track(v,'ped')then bad('Camera unavailable')end
+    expect(ctx,e,guard,2000,function()return e.IsEntityVisible(h)==true and finite(e.GetEntityAlpha(h)) and e.GetEntityAlpha(h)>0 end,'Vehicle presentation unavailable')
+    local function phase(t)guard();report(ctx,t,'PLAYBACK','RUNNING',metrics)end
+    local function read(n,...)
+        guard();return e[n](h,...)
+    end
+    local function set(n,...)
+        guard();if e[n](h,...)==false then bad(n..' refused')end
+    end
+    local function same(n,want,ms,...)
+        local args=table.pack(...)
+        expect(ctx,e,guard,ms,function()return e[n](h,table.unpack(args,1,args.n))==want end,n..' transition not observed')
+    end
+    local function exactNumber(n,want,tolerance,ms,...)
+        local args=table.pack(...)
+        expect(ctx,e,guard,ms,function()
+            local value=e[n](h,table.unpack(args,1,args.n));return finite(value) and math.abs(value-want)<=tolerance
+        end,n..' readback missing or mismatched')
+    end
+    local function stopOnCleanup(fn)
+        s.beforeVehicles[#s.beforeVehicles+1]=function()
+            if not emptyVehicle(e,s,ent) then return false end
+            fn();return true
+        end
+    end
+    if m=='D1' then
+        local function tuning()
+            local t=read('GetVehicleTuning')
+            if type(t)~='table' or key(t.model)~=key(k) or t.pending~=false or not integer(t.kit) or type(t.slots)~='table' or #t.slots>128 then return nil end
+            return t
+        end
+        local snap=nil
+        expect(ctx,e,guard,3000,function()snap=tuning();return snap~=nil end,'Tuning snapshot not settled')
+        local linked={};for _,x in ipairs(snap.linkedOnly or {})do linked[x]=true end
+        local choices={}
+        for _,slot in ipairs(snap.slots)do
+            if type(slot)=='table' and integer(slot.hash) and slot.hash>0 and slot.hash<=0xffffffff and integer(slot.item) and type(slot.options)=='table' and #slot.options<=128 then
+                for _,item in ipairs(slot.options)do if integer(item) and item>0 and item<=0xffffffff and item~=slot.item and not linked[item] then choices[#choices+1]={slot=slot.hash,item=item,old=slot.item}end end
+            end
+        end
+        table.sort(choices,function(a,b)return a.slot==b.slot and a.item<b.item or a.slot<b.slot end)
+        local c=choices[1];if not c then bad('No offered independent tuning alternative on this fixture')end
+        if read('GetVehicleTuningSlot',c.slot)~=c.old then bad('Tuning slot changed before action')end
+        phase('Applying actual offered tuning option and waiting for settled slot readback')
+        if read('SetVehicleTuningPart',c.slot,c.item)~=true then bad('Offered tuning option not accepted')end
+        expect(ctx,e,guard,4000,function()
+            local t=tuning();return t~=nil and t.kit==snap.kit and read('GetVehicleTuningSlot',c.slot)==c.item
+        end,'Tuning queue did not settle at the requested slot')
+        e.Wait(350);local t=tuning();if not t or t.kit~=snap.kit or read('GetVehicleTuningSlot',c.slot)~=c.item then bad('Tuning second settled readback mismatched')end
+        metric(metrics,'Tuning slot',('0x%08X'):format(c.slot));metric(metrics,'Before',('0x%08X'):format(c.old));metric(metrics,'After',('0x%08X'):format(c.item))
+    elseif m=='D2' then
+        for _,i in ipairs({0,4,5})do
+            phase('Opening and closing owned vehicle panel index '..i)
+            if read('IsVehicleDoorBroken',i)~=false then bad('Panel absent or broken before action')end
+            set('SetVehicleDoorShut',i,false);exactNumber('GetVehicleDoorAngleRatio',0,0.07,2000,i)
+            set('SetVehicleDoorOpen',i,false,false)
+            expect(ctx,e,guard,2000,function()local a=e.GetVehicleDoorAngleRatio(h,i);return finite(a) and a>=0.25 and a<=1.05 and e.IsVehicleDoorBroken(h,i)==false end,'Panel open movement not observed')
+            local opened=read('GetVehicleDoorAngleRatio',i);e.Wait(350);guard()
+            set('SetVehicleDoorShut',i,false);exactNumber('GetVehicleDoorAngleRatio',0,0.07,2000,i)
+            metric(metrics,'Panel '..i..' open ratio',opened);metric(metrics,'Panel '..i..' closed','observed')
+        end
+    elseif m=='D3' then
+        phase('Locking then unlocking own vehicle')
+        set('SetVehicleDoorsLocked',1);same('GetVehicleDoorLockStatus',1,1500)
+        set('SetVehicleDoorsLocked',2);same('GetVehicleDoorLockStatus',2,1500);e.Wait(350);same('GetVehicleDoorLockStatus',2,500)
+        set('SetVehicleDoorsLocked',1);same('GetVehicleDoorLockStatus',1,1500)
+        metric(metrics,'Lock sequence','1 -> 2 -> 1')
+    elseif m=='D7' then
+        stopOnCleanup(function()e.SetSirenWithNoDriver(h,false);e.SetVehicleSiren(h,false)end)
+        phase('Starting/stopping ambulance siren and no-driver audio')
+        set('SetSirenWithNoDriver',false);set('SetVehicleSiren',false);same('IsVehicleSirenOn',false,2000);same('IsVehicleSirenAudioOn',false,2000)
+        set('SetVehicleSiren',true);set('SetSirenWithNoDriver',true);same('IsVehicleSirenOn',true,2000);same('IsVehicleSirenAudioOn',true,2000);e.Wait(600);same('IsVehicleSirenAudioOn',true,500)
+        set('SetSirenWithNoDriver',false);set('SetVehicleSiren',false);same('IsVehicleSirenOn',false,2000);same('IsVehicleSirenAudioOn',false,2000)
+        metric(metrics,'Siren and audio flags','off -> on -> off')
+    elseif m=='D8' then
+        stopOnCleanup(function()e.SetVehicleEngineOn(h,false,true,false)end)
+        phase('Engine-running state from real native getter')
+        set('SetVehicleEngineOn',false,true,false);same('GetIsVehicleEngineRunning',false,2000)
+        set('SetVehicleEngineOn',true,true,false);same('GetIsVehicleEngineRunning',true,2000);e.Wait(500);same('GetIsVehicleEngineRunning',true,500)
+        set('SetVehicleEngineOn',false,true,false);same('GetIsVehicleEngineRunning',false,2000)
+        metric(metrics,'Engine-running sequence','off -> on -> off')
+    elseif m=='D10' or m=='repair' then
+        local body,engine=read('GetVehicleBodyHealth'),read('GetVehicleEngineHealth')
+        if not finite(body) or not finite(engine) or body<0.95 or engine<0.95 or body>1.2 or engine>1.2 or read('IsEntityOnFire')~=false or read('IsEntityDead')~=false then bad('Fresh healthy normalized vehicle required')end
+        phase('Lowering body and engine health to verified nonzero normalized values')
+        set('SetVehicleBodyHealth',0.65);set('SetVehicleEngineHealth',0.70)
+        exactNumber('GetVehicleBodyHealth',0.65,0.04,1500);exactNumber('GetVehicleEngineHealth',0.70,0.04,1500)
+        if read('IsEntityOnFire')~=false or read('IsEntityDead')~=false then bad('Unexpected fire/death on health fixture')end
+        metric(metrics,'Body damaged',read('GetVehicleBodyHealth'));metric(metrics,'Engine damaged',read('GetVehicleEngineHealth'))
+        if m=='repair' then
+            if read('IsVehicleTyreBurst',0,false)~=false then bad('Fresh tyre required')end
+            set('SetVehicleTyreBurst',0,false,1000.0);same('IsVehicleTyreBurst',true,1500,0,false)
+            phase('Repairing disposable fixture and verifying health and tyre')
+            set('SetVehicleFixed')
+            exactNumber('GetVehicleBodyHealth',1.0,0.05,2000);exactNumber('GetVehicleEngineHealth',1.0,0.05,2000);same('IsVehicleTyreBurst',false,2000,0,false)
+            metric(metrics,'Repair body',read('GetVehicleBodyHealth'));metric(metrics,'Repair engine',read('GetVehicleEngineHealth'));metric(metrics,'Tyre restored','observed')
+        end
+    elseif m=='D11' then
+        phase('Removing own driver door without spawning falling debris')
+        if read('IsVehicleDoorBroken',0)~=false then bad('Fresh door required')end
+        set('SetVehicleDoorBroken',0,true);same('IsVehicleDoorBroken',true,2000,0)
+        metric(metrics,'Door 0 broken','observed')
+    elseif m=='D12' then
+        phase('Bursting own tyre and removing own window')
+        if read('IsVehicleTyreBurst',0,false)~=false or read('IsVehicleWindowIntact',0)~=true then bad('Fresh tyre and window required')end
+        set('SetVehicleTyreBurst',0,false,1000.0);same('IsVehicleTyreBurst',true,2000,0,false)
+        set('RemoveVehicleWindow',0);same('IsVehicleWindowIntact',false,2000,0)
+        metric(metrics,'Tyre 0 burst','observed');metric(metrics,'Window 0 removed','observed')
+    elseif m=='D15' then
+        phase('Lowering and raising roof on exact convertible model')
+        if read('IsVehicleAConvertible',false)~=true then bad('Convertible class refused model')end
+        local state=read('GetConvertibleRoofState');if state~=0 and state~=2 then bad('Roof initial state not settled')end
+        if state==2 then set('RaiseConvertibleRoof',false);same('GetConvertibleRoofState',0,6500)end
+        set('LowerConvertibleRoof',false);same('GetConvertibleRoofState',2,6500);e.Wait(500);same('GetConvertibleRoofState',2,500)
+        set('RaiseConvertibleRoof',false);same('GetConvertibleRoofState',0,6500)
+        metric(metrics,'Roof states','0 -> 2 -> 0')
+    elseif m=='D16' then
+        stopOnCleanup(function()e.SetVehicleAlarm(h,false)end)
+        phase('Activating and stopping own vehicle alarm')
+        set('SetVehicleAlarm',false);same('IsVehicleAlarmActivated',false,2000)
+        set('SetVehicleAlarm',true);set('StartVehicleAlarm');same('IsVehicleAlarmActivated',true,2000);e.Wait(750);same('IsVehicleAlarmActivated',true,500)
+        set('SetVehicleAlarm',false);same('IsVehicleAlarmActivated',false,2000)
+        metric(metrics,'Alarm active sequence','off -> on -> off')
+    elseif m=='D17' then
+        phase('Applying normalized dirt then cleaning')
+        local old=read('GetVehicleDirtLevel');if not finite(old) or old<0 or old>1 then bad('Dirt getter outside verified 0..1 range')end
+        set('SetVehicleDirtLevel',0);exactNumber('GetVehicleDirtLevel',0,0.05,1500)
+        set('SetVehicleDirtLevel',0.85);exactNumber('GetVehicleDirtLevel',0.85,0.05,1500);metric(metrics,'Dirty level',read('GetVehicleDirtLevel'));e.Wait(500);guard()
+        set('SetVehicleDirtLevel',0);exactNumber('GetVehicleDirtLevel',0,0.05,1500);metric(metrics,'Clean level',read('GetVehicleDirtLevel'))
+    elseif m=='K5' then
+        phase('Raising/lowering landing gear while plane is frozen and unoccupied')
+        if read('GetLandingGearState')~=0 then bad('Initial gear state not confirmed down')end
+        set('ControlLandingGear',3);same('GetLandingGearState',3,3000);e.Wait(500);same('GetLandingGearState',3,500)
+        set('ControlLandingGear',0);same('GetLandingGearState',0,6000)
+        metric(metrics,'Plane gear states','0 -> 3 -> 0')
+    else bad('Unknown specific vehicle mechanism')end
+    guard();report(ctx,'LOCAL PREVIEW · '..id.detail,'PLAYBACK','INCONCLUSIVE',metrics)
+    while ctx.isCurrent() and not s.closed do e.Wait(250);if ctx.isCurrent() then guard()end end
+end
+
+local function runTow(id,ctx,e,s,metrics)
+    if not (ctx.config and ctx.config.allowDriving==true) then bad('Tow fixture requires explicit grant-suite in isolated loopback lab')end
+    requireFns(e,functions.vehicle);requireFns(e,{'AttachVehicleToTrailer','DetachVehicleFromTrailer','GetVehicleTrailerVehicle','IsVehicleAttachedToTrailer'})
+    if type(e.Citizen)~='table' or type(e.Citizen.PointerValueEntity)~='function' then bad('Verified entity pointer API unavailable')end
+    local p,v=playerOrigin(e);if e.IsPedInAnyVehicle(v,false)~=false then bad('Viewer on foot required')end
+    local a,b=ground(e,p,p.x+12,p.y+8),ground(e,p,p.x+12,p.y-2)
+    if d2(a,p)<9^2 or d2(b,p)<9^2 or math.abs(a.z-b.z)>0.3 then bad('Tow fixture needs large level scene away from viewer')end
+    nearbyClear(e,a,{[v]=true},7);nearbyClear(e,b,{[v]=true},7)
+    local truck=spawnOwnedVehicle(ctx,e,s,metrics,verifiedVehicleKey(e,'hauler'),a,0,true,'Hauler',function()
+        if d2(e.GetEntityCoords(v,false),p)>9 then bad('Viewer left tow preparation')end;nearbyClear(e,a,{[v]=true},7)
+    end)
+    -- Both centers were preflighted; do not create trailer if unrelated entity moved into its area.
+    nearbyClear(e,b,{[v]=true,[truck.handle]=true},7)
+    local trailer=spawnOwnedVehicle(ctx,e,s,metrics,verifiedVehicleKey(e,'freighttrailer'),b,0,true,'Trailer',function()
+        if not emptyVehicle(e,s,truck) or d2(e.GetEntityCoords(v,false),p)>9 then bad('Tow preparation identity/viewer changed')end
+        nearbyClear(e,b,{[v]=true,[truck.handle]=true},7)
+    end)
+    local th,rh=truck.handle,trailer.handle
+    if not ctx.track(v,'ped')then bad('Camera unavailable')end
+    local function guard()
+        still(ctx);if not emptyVehicle(e,s,truck) or not emptyVehicle(e,s,trailer) then bad('Tow identity/occupancy changed')end
+        local q1,q2=e.GetEntityCoords(th,false),e.GetEntityCoords(rh,false)
+        if d2(q1,a)>16 or d2(q2,b)>16 or d2(e.GetEntityCoords(v,false),p)>9 then bad('Tow fixture moved outside bounded scene')end
+        local ignore={[v]=true,[th]=true,[rh]=true};nearbyClear(e,q1,ignore,5);nearbyClear(e,q2,ignore,5)
+    end
+    local function towOf()
+        local found,out=e.GetVehicleTrailerVehicle(th,e.Citizen.PointerValueEntity())
+        if found==false and (out==0 or out==nil)then return 0 end
+        if found==true and handle(out) then return out end
+        bad('Trailer pointer readback unavailable')
+    end
+    -- If a relationship changes to an unknown/foreign entity, leave both vehicles
+    -- alone. Only unlink the exact two still-owned, empty fixtures that we attached.
+    local function protect()s.protectedVehicles[th]=true;s.protectedVehicles[rh]=true end
+    s.beforeVehicles[#s.beforeVehicles+1]=function()
+        protect()
+        if not emptyVehicle(e,s,truck) or not emptyVehicle(e,s,trailer) then return false end
+        local found=towOf();if found==rh then e.DetachVehicleFromTrailer(th);found=towOf()end
+        if found~=0 or e.IsVehicleAttachedToTrailer(th)~=false then return false end
+        s.protectedVehicles[th]=nil;s.protectedVehicles[rh]=nil;return true
+    end
+    guard();if towOf()~=0 or e.IsVehicleAttachedToTrailer(th)~=false then bad('Hauler already has trailer')end
+    protect();report(ctx,'Native hitch attempt between exact owned truck and trailer','PLAYBACK','RUNNING',metrics)
+    -- Native ABI and 10m receiver tolerance verified in VI:MP client/towsync.h + tow.h.
+    e.AttachVehicleToTrailer(th,rh,10.0)
+    expect(ctx,e,guard,3000,function()local x=towOf();if x~=0 and x~=rh then bad('Foreign trailer relationship; do not alter')end;return x==rh and e.IsVehicleAttachedToTrailer(th)==true end,'Exact hauler/trailer pair did not attach')
+    metric(metrics,'Trailer attached identity','matched')
+    e.Wait(500);guard();if towOf()~=rh then bad('Trailer relation changed before detach')end
+    e.DetachVehicleFromTrailer(th)
+    expect(ctx,e,guard,2000,function()return towOf()==0 and e.IsVehicleAttachedToTrailer(th)==false end,'Exact trailer detach not observed')
+    metric(metrics,'Trailer detached','observed');s.protectedVehicles[th]=nil;s.protectedVehicles[rh]=nil
+    report(ctx,'LOCAL PREVIEW · '..id.detail,'PLAYBACK','INCONCLUSIVE',metrics)
+    while ctx.isCurrent()and not s.closed do e.Wait(250);if ctx.isCurrent()then guard();if towOf()~=0 then protect();bad('Unexpected trailer relation after detach')end end end
+end
+
+local function runWater(id,ctx,e,s,metrics)
+    if not (ctx.config and ctx.config.allowDriving==true)then bad('Floating fixture requires explicit grant-suite in isolated loopback lab')end
+    requireFns(e,functions.vehicle);requireFns(e,{'GetWaterHeight','GetWaterHeightNoWaves','IsThisModelABoat','GetEntityRotation','IsEntityFrozen','IsEntityInWater','vector3'})
+    local p,v=playerOrigin(e);if e.IsPedInAnyVehicle(v,false)~=false then bad('Viewer on foot required')end
+    local k=verifiedVehicleKey(e,id.model);local numeric=tonumber(k)
+    if not numeric or math.type(numeric)~='integer' or e.IsThisModelABoat(numeric&0xffffffff)~=true then bad('Exact watercraft class predicate refused model')end
+    -- No teleports or arbitrary ocean coordinates. Probe nearby water and under-water
+    -- ground, with sufficient clearance from both shore and foreign entities.
+    local function water(x,y)
+        local at=e.vector3(x,y,p.z+2)
+        local found,z=e.GetWaterHeightNoWaves(at);local floorFound,floor=e.GetGroundZFor_3dCoord(x,y,p.z+2)
+        if found==true and finite(z) and math.abs(z-p.z)<=2.5 and floorFound==true and finite(floor) and z-floor>=2 then return z end
+    end
+    local at=nil
+    for _,r in ipairs({8,11,14})do
+        for _,unit in ipairs({{1,0},{0,1},{-1,0},{0,-1}})do
+            local x,y=p.x+r*unit[1],p.y+r*unit[2];local z=water(x,y)
+            if z and water(x+2,y) and water(x-2,y) and water(x,y+2) and water(x,y-2) then
+                local q={x=x,y=y,z=z+0.20}
+                local clear=pcall(nearbyClear,e,q,{[v]=true},5)
+                if clear then at=q;break end
+            end
+        end
+        if at then break end
+    end
+    if not at then bad('No nearby deep, clear water fixture; stand on a suitable QA shoreline')end
+    local ent=spawnOwnedVehicle(ctx,e,s,metrics,k,at,0,false,id.model,function()
+        if d2(e.GetEntityCoords(v,false),p)>9 or not water(at.x,at.y)then bad('Water preparation scene changed')end
+        nearbyClear(e,at,{[v]=true},5)
+    end);local h=ent.handle
+    still(ctx);if not emptyVehicle(e,s,ent)then bad('Watercraft identity changed')end
+    e.FreezeEntityPosition(h,false)
+    if not ctx.track(v,'ped')then bad('Camera unavailable')end
+    local function guard()
+        still(ctx);if not emptyVehicle(e,s,ent) or e.IsEntityFrozen(h)~=false then bad('Watercraft identity/occupancy/unfrozen state changed')end
+        local now=e.GetEntityCoords(h,false);local speed=e.GetEntitySpeed(h)
+        if not point(now) or d2(now,at)>16 or d2(now,e.GetEntityCoords(v,false))<4^2 or not finite(speed) or speed<0 or speed>2 or d2(e.GetEntityCoords(v,false),p)>9 then bad('Watercraft left bounded floating scene')end
+        nearbyClear(e,now,{[v]=true,[h]=true},3);return now
+    end
+    -- Genuine unpowered buoyancy sample. This is not a driving/wake test. The
+    -- fixture stays unfrozen during all reads; changing waves may legitimately be absent.
+    report(ctx,'Sampling unoccupied unfrozen watercraft against actual water surface','PLAYBACK','RUNNING',metrics)
+    local minDelta,maxDelta=nil,nil;local minPitch,maxPitch=nil,nil;local minRoll,maxRoll=nil,nil;local wet=0
+    for i=1,10 do
+        local q=guard();local yes,z=e.GetWaterHeight(e.vector3(q.x,q.y,p.z+2));local rot=e.GetEntityRotation(h,2)
+        if yes~=true or not finite(z) or math.abs(q.z-z)>2 or not point(rot) then bad('Floating water surface/pose readback unavailable')end
+        local inWater=e.IsEntityInWater(h);if type(inWater)~='boolean' then bad('Water contact readback unavailable')end;if inWater then wet=wet+1 end
+        local delta=q.z-z;minDelta=math.min(minDelta or delta,delta);maxDelta=math.max(maxDelta or delta,delta)
+        minPitch=math.min(minPitch or rot.x,rot.x);maxPitch=math.max(maxPitch or rot.x,rot.x)
+        minRoll=math.min(minRoll or rot.y,rot.y);maxRoll=math.max(maxRoll or rot.y,rot.y)
+        e.Wait(200)
+    end
+    guard();if wet==0 then bad('No actual water contact observed on unfrozen craft')end
+    metric(metrics,'Water surface samples',10);metric(metrics,'Water contact samples',wet);metric(metrics,'Height offset variation',maxDelta-minDelta,'m');metric(metrics,'Pitch raw range',maxPitch-minPitch);metric(metrics,'Roll raw range',maxRoll-minRoll)
+    report(ctx,'LOCAL PREVIEW · '..id.detail,'PLAYBACK','INCONCLUSIVE',metrics)
+    while ctx.isCurrent() and not s.closed do e.Wait(250);if ctx.isCurrent()then guard()end end
+end
+
 function Q.run(case,ctx)
     local id=Q.byId[case]
     if not id then return false,Q.blocked[case] or 'No vehicle adapter for this case' end
@@ -555,6 +914,9 @@ function Q.run(case,ctx)
     local ok,err=xpcall(function()
         if id.adapter=='markers' or id.adapter=='marker-life' then runMarkers(id,ctx,e,s,metrics)
         elseif id.adapter=='blip' or id.adapter=='blip-style' then runBlip(id,ctx,e,s,metrics)
+        elseif id.adapter=='mechanic' then runMechanic(id,ctx,e,s,metrics)
+        elseif id.adapter=='tow' then runTow(id,ctx,e,s,metrics)
+        elseif id.adapter=='water' then runWater(id,ctx,e,s,metrics)
         else runVehicle(id,ctx,e,s,metrics) end
     end,function(x)return x end)
     s.cleanup()

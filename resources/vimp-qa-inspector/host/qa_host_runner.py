@@ -34,11 +34,18 @@ MAX_LOG = 8 * 1024 * 1024
 BOT_MIN_WATCH_S = 30 # Reject instant fabricated/mismatched success in real execution.
 class Blocked(Exception): pass
 
+# Optional operator-owned bridge cancellation hook. Normal CLI execution is unchanged.
+CANCEL_CHECK = None
+def check_cancel():
+    if CANCEL_CHECK is not None and CANCEL_CHECK():
+        raise KeyboardInterrupt
+
 def timestamp(): return datetime.now(timezone.utc).isoformat()
 def sha(path):
     h=hashlib.sha256()
     with open(path,"rb") as f:
-        for block in iter(lambda:f.read(1024*1024),b""):h.update(block)
+        for block in iter(lambda:f.read(1024*1024),b""):
+            check_cancel();h.update(block)
     return h.hexdigest()
 
 def executable(path):
@@ -102,6 +109,7 @@ def child_env():
     return env
 
 def launch(argv,cwd,log,keep_stdin=False):
+    check_cancel()
     kwargs={"cwd":str(cwd),"stdin":subprocess.PIPE if keep_stdin else subprocess.DEVNULL,"stdout":log,"stderr":subprocess.STDOUT,
             "env":child_env()}
     kwargs.update({"creationflags":subprocess.CREATE_NEW_PROCESS_GROUP} if os.name=="nt" else {"start_new_session":True})
@@ -132,15 +140,18 @@ def logtext(path):
 
 def controlled_run(argv,cwd,path,timeout,server=None,server_path=None):
     t0=time.monotonic();p=None
+    check_cancel()
     try:
         with path.open("xb",buffering=0) as f:
             p=launch(argv,cwd,f)
             while p.poll() is None:
+                check_cancel()
                 if time.monotonic()-t0>timeout:raise Blocked("process timed out")
                 if path.stat().st_size>MAX_LOG:raise Blocked("child log exceeded limit")
                 if server is not None and (server.poll() is not None or server_path.stat().st_size>MAX_LOG):
                     raise Blocked("owned server stopped or its log exceeded limit")
                 time.sleep(0.05)
+            check_cancel()
             return p.returncode,logtext(path),time.monotonic()-t0
     finally:
         stop_owned(p)
@@ -151,6 +162,7 @@ def ephemeral_port():
         return s.getsockname()[1]
 
 def owns_listener(pid,port):
+    check_cancel()
     # Only report whether this exact PID owns this exact IPv4-loopback UDP endpoint.
     if os.name=="nt":
         netstat=Path(os.environ.get("SystemRoot","C:/Windows"))/"System32/netstat.exe"
@@ -176,6 +188,7 @@ def owns_listener(pid,port):
     except (OSError,IndexError):return False
 
 def socket_case(case, out, server_bin, bot_bin, run_id, timeout=150):
+    check_cancel()
     server=executable(server_bin);bot=executable(bot_bin)
     result={"evidence":"socket-judge","binaries":{"server_sha256":sha(server),"bot_sha256":sha(bot)}}
     rc,lane_text,_=controlled_run([bot,"--list-lanes"],out,out/"list-lanes.log",10)
@@ -196,6 +209,7 @@ def socket_case(case, out, server_bin, bot_bin, run_id, timeout=150):
             proc=launch([server,"--cfg",cfg,"--bind",target,"--resources",lab/"resources"],lab,f,keep_stdin=True)
             until=time.monotonic()+12
             while proc.poll() is None and not owns_listener(proc.pid,port) and time.monotonic()<until:
+                check_cancel()
                 if server_log.stat().st_size>MAX_LOG:raise Blocked("owned server log exceeded limit")
                 time.sleep(.1)
             if proc.poll() is not None or not owns_listener(proc.pid,port):
@@ -229,6 +243,7 @@ def simulator_case(checks,out,repo,timeout=900):
     if cargo is None:raise Blocked("cargo unavailable; install toolchain yourself or use existing trusted build environment")
     reports=[];deadline=time.monotonic()+timeout
     for i,t in enumerate(checks):
+        check_cancel()
         name=t["name"];target=t["target"];remaining=deadline-time.monotonic()
         if remaining<=0:
             reports.append({"target":target,"name":name,"status":"INCONCLUSIVE","reason":"run budget exhausted"})
@@ -260,6 +275,7 @@ def dispatch(args):
             "visual_status":"NOT_RUN","scope":case["scope"],"subchecks":[]}
     mode=case["mode"] if args.mode=="auto" else args.mode
     try:
+        check_cancel()
         if mode=="bot_socket":
             if case["mode"]!="bot_socket":raise Blocked("this case has no socket-judge adapter; plan identifies its simulator recipe")
             result["subchecks"].append(socket_case(case,out,args.server_bin,args.bot_bin,run_id))

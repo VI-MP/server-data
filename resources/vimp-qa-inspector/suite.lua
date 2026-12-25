@@ -13,7 +13,7 @@ function QASuite.new(ids,t,opts)
     opts=opts or {}
     return {ids=ordered,index=1,results={},started=t,caseStarted=t,
         phase='SELECT',running=true,limit=math.max(1000,math.min(14400000,opts.limit or 800000)),
-        timeout=math.max(1000,math.min(60000,opts.timeout or 25000)),
+        headless=opts.headless==true,timeout=math.max(1000,math.min(opts.headless==true and 950000 or 60000,opts.timeout or 25000)),
         observation=math.max(1000,math.min(30000,opts.observation or 8000))}
 end
 function QASuite.next(s,t)
@@ -52,5 +52,15 @@ end
 function QASuite.summary(s)
     local counts={PASS=0,FAIL=0,BLOCKED=0,INCONCLUSIVE=0,ABORTED=0}
     for _,r in ipairs(s.results) do counts[r.status]=counts[r.status]+1 end
-    return {running=s.running,phase=s.phase,total=#s.ids,done=#s.results,counts=counts,nextId=s.ids[s.index],reason=s.reason}
+    local headlessCounts
+    if s.headless then
+        headlessCounts={PASS=0,FAIL=0,BLOCKED=0,INCONCLUSIVE=0,ABORTED=0}
+        for _,r in ipairs(s.results) do
+            local state=r.status
+            for _,m in ipairs(r.metrics or {}) do if m.label=='Headless' and headlessCounts[m.value]~=nil then state=m.value;break end end
+            if headlessCounts[state]~=nil then headlessCounts[state]=headlessCounts[state]+1 end
+        end
+    end
+    return {running=s.running,phase=s.phase,total=#s.ids,done=#s.results,counts=counts,nextId=s.ids[s.index],reason=s.reason,
+        headless=s.headless==true,headlessCounts=headlessCounts}
 end

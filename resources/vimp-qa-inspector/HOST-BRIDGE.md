@@ -1,0 +1,49 @@
+# Private QA Inspector host execution
+
+The Inspector can now start the existing **headless** recipes on the same trusted machine without entering commands for each case. It does **not** spawn the bot into the game connected to the inspector. Bot protocol tests launch a new disposable, isolated UDP loopback server; exact Rust simulator tests run offline, and verified server-resource fixtures use their own disposable server. Headless success is not animation, game-native, or two-real-client certification.
+
+## Operator setup (local machine only)
+
+1. Install this resource in your **private, unlisted local QA server**. Never activate it on public Staging, Stable, Derby, or Freeroam. Ensure the loaded resource directory is private to the same OS user that runs the server and helper; on Windows use owner-only ACLs, because the helper does not inspect every Windows ACL. Do not share, expose, sync, or publish `host_bridge_runtime/`. No external service or HTTP listener is started by the bridge. **Do not run a second bridge for the same resource.**
+2. Configure the local server explicitly (use `set`, not replicated/public convars):
+
+```
+set sv_master 0
+set vimp_qa_inspector 1
+set vimp_qa_profile local-visual
+set vimp_qa_automatic_suite 1
+set vimp_qa_headless 1
+set vimp_autoreload 0
+ensure vimp-qa-inspector
+```
+
+Bind the server to `127.0.0.1`; all connected players must also be loopback. Autoreload must be explicitly disabled: VI:MP's documented `SaveResourceFile` can otherwise restart the resource on each owned file write. This uses documented `SaveResourceFile` and `LoadResourceFile`; no shell, path, executable, or arbitrary networking API is exposed to NUI/client events.
+
+3. Run the helper from this resource's `host` folder with explicitly trusted matching server/bot binaries and/or an authorized source checkout. Raw results must be **outside** the resource folder. The operator starts the helper manually, not the game, and can stop it with Ctrl+C. Example paths are placeholders:
+
+```powershell
+py -3 qa_host_bridge.py --results C:\QA\headless-evidence --repo C:\Projects\VI-MP --server-bin C:\Projects\VI-MP\target\release\vimp-server.exe --bot-bin C:\Projects\VI-MP\target\release\vimp-bot.exe
+```
+
+A missing matching binary, absent Rust toolchain, or unavailable recipe does not pass. The previous `qa_host_runner.py watch` and standalone `run`/`run-all` commands remain independent; the Inspector-specific bridge uses an isolated session protocol and does not require `watch` too.
+
+4. From the **server console** `qa_inspector grant-suite <id>`, then open `/qa_inspect` in the game. Reopen after starting the bridge to receive availability. Only headless recipes in the exact runner manifest appear available, and selecting alone does not start a host job. Click **EJECUTAR TEST HEADLESS** to run the selected case. To run without per-case interaction use the `Todos headless`, `Headless desde este caso`, or `Headless área actual` scope in the automatic suite controls. The local suite is unchanged and remains distinct. Simulator runs may exceed several minutes; a headless suite may need a grant renewal and resume from the next case (4h hard grant cap). No fake visual result: individual headless PASS is displayed separately and contributes `INCONCLUSIVE` with `Headless=PASS`, `Visual=NOT_RUN` in the overall suite; headless FAIL remains a scoped failure. Raw evidence path is `<--results>/<session>/<nonce>/result.json`.
+
+## Lifecycle / trust boundary
+
+An explicit long private grant, host opt-in, local endpoint and all-loopback participants are rechecked before start and while running. Client requests are only case + revision + unique monotonically increasing tag. Server verifies the latest selected catalog case/revision and reads the exact case allowlist from `host/headless_cases.json`; the helper independently checks its own manifest. It accepts one job at a time. Each helper startup creates a fresh random session ID and server creates a fresh 32-hex request nonce. The request contains only `caseId`, `nonce`, `session`. The ready marker is written last; a half-written ready marker waits. Each nonce is claimed once, and an old session or stale marker cannot replay. A fresh lease is required before launch. The Inspector pulses while active; the server updates the lease only while that pulse and grant remain valid. Selection, close, suite stop, revoke, player drop, resource stop, profile changes, helper restart, deadlines or pulse expiry cancel the job. A vanished server/client cannot renew the lease; the helper checks it at every owned subprocess poll and stops its own children. A brief in-place lease write does not cancel a previously valid lease or extend its original timestamp. A stalled job or missing terminal evidence never reports PASS.
+
+The bridge never accepts a remote server address, path, executable, program arguments, source directory, timeout or output directory from game/UI requests. No logs, file paths, environment, roster or secrets are transmitted to NUI. Only exact bounded `{schema, session, nonce, caseId, headless_status, visual_status}` result data is admitted by the server. Results also require the current client revision/tag and nonce. Host summary state is separate from visual state. One operator-owned filesystem is the trust boundary; do not use this feature where untrusted local accounts can write the resource or bridge directories. The bridge stores only bounded control and summary files under a per-session directory and ignores old sessions; operator can remove inactive runtime data after both server and helper are stopped.
+
+## Tests
+
+No game is required for these regression checks, which exercise the real bridge code with mocked native file/UI boundaries and a real owned child-process cancellation:
+
+```
+cd resources/vimp-qa-inspector/host
+python -m unittest -v test_bridge test_runner test_batch
+# from server-data root:
+python tests/qa-inspector/run_lua.py tests/qa-inspector/host_bridge_server_spec.lua tests/qa-inspector/client_spec.lua tests/qa-inspector/suite_spec.lua
+```
+
+The helper's actual bot/protocol witness remains in the existing runner. These bridge tests are not in-game visual tests. Test with the matching permitted private game/runtime before considering deployment.

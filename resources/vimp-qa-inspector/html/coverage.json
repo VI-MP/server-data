@@ -517,6 +517,11 @@
   "D1": [
     {
       "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
       "runner": "qa_state_adapter sample",
       "partial": true
     },
@@ -532,6 +537,11 @@
     }
   ],
   "D10": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
     {
       "mode": "lab",
       "runner": "qa_state_adapter sample",
@@ -551,6 +561,11 @@
   "D11": [
     {
       "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
       "runner": "qa_state_adapter sample",
       "partial": true
     },
@@ -566,6 +581,11 @@
     }
   ],
   "D12": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
     {
       "mode": "lab",
       "runner": "qa_state_adapter sample",
@@ -609,6 +629,11 @@
   "D15": [
     {
       "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
       "runner": "qa_state_adapter sample",
       "partial": true
     },
@@ -621,6 +646,11 @@
   "D16": [
     {
       "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
       "runner": "qa_state_adapter sample",
       "partial": true
     },
@@ -631,6 +661,11 @@
     }
   ],
   "D17": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
     {
       "mode": "lab",
       "runner": "qa_state_adapter sample",
@@ -662,6 +697,11 @@
   "D2": [
     {
       "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
       "runner": "qa_state_adapter sample",
       "partial": true
     },
@@ -677,6 +717,11 @@
     }
   ],
   "D3": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
     {
       "mode": "lab",
       "runner": "qa_state_adapter sample",
@@ -742,6 +787,11 @@
   "D7": [
     {
       "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
       "runner": "qa_state_adapter sample",
       "partial": true
     },
@@ -757,6 +807,11 @@
     }
   ],
   "D8": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
     {
       "mode": "lab",
       "runner": "qa_state_adapter sample",
@@ -1019,6 +1074,11 @@
   "QA.EXT.TRAINER.VEHICLE.REPAIR": [
     {
       "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
       "runner": "qa_state_adapter sample",
       "partial": true
     },
@@ -1127,6 +1187,11 @@
   "QA.EXTRA.VEHICLE.AIR": [
     {
       "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
       "runner": "qa_state_adapter sample",
       "partial": true
     },
@@ -1163,6 +1228,11 @@
   "QA.EXTRA.VEHICLE.MOTORBIKE": [
     {
       "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
+      "mode": "lab",
       "runner": "qa_state_adapter sample",
       "partial": true
     },
@@ -1185,6 +1255,11 @@
     }
   ],
   "QA.EXTRA.VEHICLE.TOW": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
     {
       "mode": "lab",
       "runner": "qa_state_adapter sample",
@@ -1221,6 +1296,11 @@
     }
   ],
   "QA.EXTRA.VEHICLE.WATER": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
     {
       "mode": "lab",
       "runner": "qa_state_adapter sample",
@@ -2625,12 +2705,22 @@
   ],
   "V13": [
     {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
     }
   ],
   "K1": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",
@@ -2639,12 +2729,22 @@
   ],
   "K2": [
     {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
     }
   ],
   "K3": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",
@@ -2659,6 +2759,11 @@
     }
   ],
   "K5": [
+    {
+      "mode": "lab",
+      "runner": "inspector private fixture",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",

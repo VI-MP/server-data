@@ -243,6 +243,7 @@ class Lab:
                 if p is not None and p.stdin is not None: p.stdin.close()
                 self.proc=None
     def live(self):
+        self.host.check_cancel()
         if self.proc is None or self.proc.poll() is not None:
             raise FixtureBlocked("owned fixture process ended before witness")
         if self.log.stat().st_size>self.host.MAX_LOG:
@@ -272,6 +273,7 @@ class Lab:
             time.sleep(.05)
         raise FixtureBlocked("fixture witness timed out: "+name)
     def live_fast(self):
+        self.host.check_cancel()
         if self.proc is None or self.proc.poll() is not None:
             raise FixtureBlocked("owned fixture process ended before witness")
         if self.log.stat().st_size>self.host.MAX_LOG:

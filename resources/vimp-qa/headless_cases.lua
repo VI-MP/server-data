@@ -171,6 +171,15 @@ local modes = {
   ["C17"] = "bot_scenario",
   ["X8"] = "bot_scenario",
   ["W2"] = "bot_scenario",
+  ["QA.CLIENT.MAP.PARSER"] = "cpp_mapper",
+  ["QA.CLIENT.MAP.PLACEMENT"] = "cpp_mapper",
+  ["QA.CLIENT.MAP.STREAM"] = "sim_tests",
+  ["QA.CLIENT.MAP.REVISION"] = "sim_tests",
+  ["EXT.DIST.L01"] = "candidate_tests",
+  ["EXT.DIST.L02"] = "candidate_tests",
+  ["EXT.DIST.L03"] = "candidate_tests",
+  ["EXT.SRV.O02"] = "candidate_tests",
+  ["EXT.DIST.M01"] = "real_fixture",
 }
 function QAHeadlessCases.describe(id)
   local mode=modes[id]

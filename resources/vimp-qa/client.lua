@@ -4,7 +4,8 @@ local flags={F1={},F2={walking='IsPedWalking',running='IsPedRunning',sprinting='
     F5={duck='IsPedDucking'},F7={jump='IsPedJumping',air='IsEntityInAir'},F8={climb='IsPedClimbing'},
     F9={fall='IsPedFalling',air='IsEntityInAir'},F10={ragdoll='IsPedRagdoll',getup='IsPedGettingUp'}}
 local function spectate(id)return type(QASpectate)=='table' and QASpectate.supports(id) end
-local function supported(id)return spectate(id) and {} or type(QAMotion)=='table' and flags[QAMotion.kind(id)] end
+local function vehicle(id)return type(QAVehicleObserver)=='table' and QAVehicleObserver.supports(id) end
+local function supported(id)return (spectate(id) or vehicle(id)) and {} or type(QAMotion)=='table' and flags[QAMotion.kind(id)] end
 local running,shown=nil,nil
 local completedSpectate
 local seq=0
@@ -17,14 +18,15 @@ local function selection()
     if ok then return id,rev end
 end
 local function actor(id,rev)
-    local ok,ped,sid=api('GetCaseActor',id,rev)
-    if ok then return ped,sid end
+    local ok,ped,sid,mode=api('GetCaseActor',id,rev)
+    if ok then return ped,sid,mode end
 end
 local function report(id,rev,status,message,metrics,canRun,runId)
     api('SetCaseReport',id,rev,{status=status,message=message,metrics=metrics or {},canRun=canRun==true,runId=runId or ''})
 end
 local function capabilities(id)
     if spectate(id) then return type(GetGameTimer)=='function' end
+    if vehicle(id) then return QAVehicleObserver.capable(id,_ENV) end
     for _,n in ipairs({'GetGameTimer','GetEntityCoords','GetEntityHeading','GetEntitySpeed'}) do if type(_ENV[n])~='function' then return false end end
     local names=supported(id);if not names then return false end
     for _,name in pairs(names) do if type(_ENV[name])~='function' then return false end end
@@ -36,20 +38,22 @@ local function refresh()
     if completedSpectate and (id~=completedSpectate.id or rev~=completedSpectate.rev) then completedSpectate=nil end
     if running and (id~=running.id or rev~=running.rev) then running=nil end
     if running then return end
-    local ped,sid=actor(id,rev)
+    local ped,sid,mode=actor(id,rev)
     if completedSpectate and not ped then return end
     if completedSpectate and ped then completedSpectate=nil end
     local capable=capabilities(id)
     local camera,cameraWhy
     if spectate(id) then local ok,value,why=api('GetBoundCameraState',id,rev);if ok then camera,cameraWhy=value,why end end
-    local key=tostring(id)..':'..tostring(rev)..':'..tostring(ped)..':'..tostring(sid)..':'..tostring(capable)..':'..tostring(camera and camera.generation or cameraWhy)
+    local key=tostring(id)..':'..tostring(rev)..':'..tostring(ped)..':'..tostring(sid)..':'..tostring(mode)..':'..tostring(capable)..':'..tostring(camera and camera.generation or cameraWhy)
     if shown==key then return end
     shown=key
     if not supported(id) then
         local adapter=type(QAHeadlessCases)=='table' and QAHeadlessCases.describe(id)
         report(id,rev,'NOT_RUN',adapter and adapter.message or 'Use the case guide: visual or lab execution requires its specific fixture.',nil,false)
+    elseif vehicle(id) and not QAVehicleObserver.private(mode) then
+        report(id,rev,'NOT_RUN','Vehicle receiver measurement requires a private bound actor and explicit lab grant.',nil,false)
     elseif not capable then
-        report(id,rev,'BLOCKED','Required motion read capabilities unavailable.',nil,false)
+        report(id,rev,'BLOCKED','Required receiver read capabilities unavailable.',nil,false)
     elseif not ped or not sid then
         report(id,rev,'NOT_RUN','Bind an authorized remote lab actor to this case first.',nil,false)
     elseif spectate(id) then
@@ -63,12 +67,12 @@ AddEventHandler(E..'selected',function() shown=nil;refresh() end)
 AddEventHandler(E..'runRequested',function(id,rev)
     local current,r=selection()
     if running or id~=current or rev~=r or not supported(id) or not capabilities(id) then return end
-    local ped,sid=actor(id,rev)
-    if not ped or not sid then shown=nil;refresh();return end
+    local ped,sid,mode=actor(id,rev)
+    if not ped or not sid or vehicle(id) and not QAVehicleObserver.private(mode) then shown=nil;refresh();return end
     local camera
     if spectate(id) then local ok,value=api('GetBoundCameraState',id,rev);if ok then camera=value end;if not camera then shown=nil;refresh();return end end
     seq=seq+1
-    running={id=id,rev=rev,ped=ped,sid=sid,started=GetGameTimer(),stats=camera and QASpectate.new(camera.generation) or QAMotion.new(),runId=('motion-%d-%d'):format(rev,seq),spectate=camera~=nil}
+    running={id=id,rev=rev,ped=ped,sid=sid,started=GetGameTimer(),stats=camera and QASpectate.new(camera.generation) or vehicle(id) and QAVehicleObserver.new(id) or QAMotion.new(),runId=((vehicle(id) and 'vehicle' or 'motion')..'-%d-%d'):format(rev,seq),spectate=camera~=nil,vehicle=vehicle(id),mode=mode}
     report(id,rev,'RUNNING','Sampling the observed actor; no gameplay effects.',nil,false,running.runId)
 end)
 CreateThread(function()
@@ -78,9 +82,9 @@ CreateThread(function()
             local id,rev=selection()
             if id~=run.id or rev~=run.rev then running=nil;shown=nil
             else
-                local ped,sid=actor(id,rev)
+                local ped,sid,mode=actor(id,rev)
                 local elapsed=(GetGameTimer()-run.started)&0xffffffff
-                if ped~=run.ped or sid~=run.sid then
+                if ped~=run.ped or sid~=run.sid or run.vehicle and (mode~=run.mode or not QAVehicleObserver.private(mode)) then
                     running=nil;shown=nil
                     report(id,rev,'ABORTED','Actor changed, left scope or permission expired.',nil,false,run.runId)
                 elseif run.spectate then
@@ -105,6 +109,16 @@ CreateThread(function()
                             -- Retain terminal result after the observer camera closes.
                             completedSpectate={id=id,rev=rev}
                         end
+                    end
+                elseif run.vehicle then
+                    local accepted,reason=QAVehicleObserver.sample(run.stats,elapsed,_ENV,ped)
+                    if not accepted then
+                        running=nil
+                        report(id,rev,'BLOCKED',reason or 'Vehicle receiver sampling failed.',nil,true,run.runId)
+                    elseif elapsed>=6000 then
+                        local status,msg,metrics=QAVehicleObserver.report(run.stats)
+                        running=nil
+                        report(id,rev,status,msg,metrics,true,run.runId)
                     end
                 else
                     local ok,accepted=pcall(function()

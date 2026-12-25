@@ -2857,6 +2857,159 @@
       "id": "W2",
       "title": "Spreading fire (molotov, petrol, a burning car)",
       "requires": "explicit trusted matching local VI:MP bot/server binaries; loopback actor and independent observer; no public server"
+    },
+    "QA.CLIENT.MAP.PARSER": {
+      "mode": "cpp_mapper",
+      "checks": [],
+      "scope": "Exact own stable mapper unit suite: RMP/XML parser, malformed records, unsupported record omission, lifecycle; fake game only.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.CLIENT.MAP.PARSER",
+      "title": "CLIENT / MAP / PARSER",
+      "requires": "operator-owned local VI:MP source checkout and installed toolchain; offline only"
+    },
+    "QA.CLIENT.MAP.PLACEMENT": {
+      "mode": "cpp_mapper",
+      "checks": [],
+      "scope": "Exact own mapper fake game: distance/cap/hysteresis, hide/restore, recreation and unload; no actual geometry or visual placement proof.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.CLIENT.MAP.PLACEMENT",
+      "title": "CLIENT / MAP / PLACEMENT",
+      "requires": "operator-owned local VI:MP source checkout and installed toolchain; offline only"
+    },
+    "QA.CLIENT.MAP.STREAM": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "proto-lib",
+          "name": "streamfile::tests::paths"
+        },
+        {
+          "target": "proto-lib",
+          "name": "streamfile::tests::names"
+        },
+        {
+          "target": "server-lib",
+          "name": "stream::tests::paths"
+        },
+        {
+          "target": "server-lib",
+          "name": "stream::tests::builds_an_index_with_a_revision"
+        },
+        {
+          "target": "cli-bin",
+          "name": "streamcache::tests::lists"
+        },
+        {
+          "target": "cli-bin",
+          "name": "streamcache::tests::downloads_lays_out_and_clears"
+        },
+        {
+          "target": "cli-bin",
+          "name": "streamcache::tests::a_wrong_file_stops_it"
+        },
+        {
+          "target": "cli-bin",
+          "name": "streamcache::tests::a_server_that_does_not_answer_streams_nothing"
+        },
+        {
+          "target": "cli-bin",
+          "name": "streamcache::tests::a_game_that_cannot_load_them_downloads_nothing"
+        }
+      ],
+      "scope": "Map stream path validation, manifest and download cache behavior; no actual map mount or rendering.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.CLIENT.MAP.STREAM",
+      "title": "CLIENT / MAP / STREAM",
+      "requires": "operator-owned local VI:MP source checkout and installed toolchain; offline only"
+    },
+    "QA.CLIENT.MAP.REVISION": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-lib",
+          "name": "stream::tests::builds_an_index_with_a_revision"
+        },
+        {
+          "target": "server-lib",
+          "name": "stream::tests::hello_check"
+        },
+        {
+          "target": "cli-bin",
+          "name": "streamcache::tests::a_running_game_keeps_the_folders_it_reads"
+        },
+        {
+          "target": "cli-bin",
+          "name": "streamcache::tests::a_wrong_file_stops_it"
+        },
+        {
+          "target": "server-sim",
+          "name": "streamed_files_are_checked_on_hello_stream"
+        },
+        {
+          "target": "server-sim",
+          "name": "changed_streamed_files_reach_live_games"
+        }
+      ],
+      "scope": "Map revision, hash compatibility, cache retention, simulated live stream change; real client mount/revision visual not observed.",
+      "result_scope": "headless only; no visual certification",
+      "id": "QA.CLIENT.MAP.REVISION",
+      "title": "CLIENT / MAP / REVISION",
+      "requires": "operator-owned local VI:MP source checkout and installed toolchain; offline only"
+    },
+    "EXT.DIST.L01": {
+      "mode": "candidate_tests",
+      "checks": [
+        "EXT.DIST.L01"
+      ],
+      "scope": "Actual filesystem registry candidate tests: explicit inert installation paths including Unicode/spaces, persistence, moved/relink and rejected paths. No shipping launcher, Windows real-runtime or game access.",
+      "result_scope": "private prototype only; no visual certification",
+      "id": "EXT.DIST.L01",
+      "title": "EXT.DIST.L01",
+      "requires": "Explicit hash-pinned first-party candidate directory supplied by operator, Python3 and Node v24+. No network except loopback."
+    },
+    "EXT.DIST.L02": {
+      "mode": "candidate_tests",
+      "checks": [
+        "EXT.DIST.L02"
+      ],
+      "scope": "Actual first-party inert child manager test process: readiness, timeout, cancellation, duplicate run, owned cleanup, unrelated synthetic process unaffected. Not game launch.",
+      "result_scope": "private prototype only; no visual certification",
+      "id": "EXT.DIST.L02",
+      "title": "EXT.DIST.L02",
+      "requires": "Explicit hash-pinned first-party candidate directory supplied by operator, Python3 and Node v24+. No network except loopback."
+    },
+    "EXT.DIST.L03": {
+      "mode": "candidate_tests",
+      "checks": [
+        "EXT.DIST.L03"
+      ],
+      "scope": "Manager inert protocol connect→running→shutdown and cleanup witness only; not actual server admission, game or launcher controls restoration.",
+      "result_scope": "private prototype only; no visual certification",
+      "id": "EXT.DIST.L03",
+      "title": "EXT.DIST.L03",
+      "requires": "Explicit hash-pinned first-party candidate directory supplied by operator, Python3 and Node v24+. No network except loopback."
+    },
+    "EXT.DIST.M01": {
+      "mode": "real_fixture",
+      "checks": [
+        "EXT.DIST.M01"
+      ],
+      "scope": "Audited Stable 0.3.9 sender against a private keyed HTTP receiver fixture: disabled no heartbeat, enabled exact six metadata fields, synthetic two-bot roster, private query, TTL expiration after shutdown. Recipient is a fixture, not real masterlist or launcher query.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.DIST.M01",
+      "title": "EXT / DIST / M01",
+      "requires": "Exact verified Stable 0.3.9 Windows server and bot binary hashes; only ephemeral IPv4 loopback."
+    },
+    "EXT.SRV.O02": {
+      "mode": "candidate_tests",
+      "checks": [
+        "EXT.SRV.O02"
+      ],
+      "scope": "Actual first-party private integration plus HTTP/SQLite receiver corpus: explicit consent header, zero persistence without consent, exact canonical preview payload, unique opaque receipts; cancel/repeated launch no automatic upload. Real UI/uploader and uncertain delivery dedup not implemented.",
+      "result_scope": "private prototype only; no visual certification",
+      "id": "EXT.SRV.O02",
+      "title": "EXT.SRV.O02",
+      "requires": "Explicit hash-pinned first-party candidate directory supplied by operator, Python3 and Node v24+. No network except loopback."
     }
   }
 }

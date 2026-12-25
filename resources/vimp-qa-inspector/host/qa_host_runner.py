@@ -15,7 +15,10 @@ import stat
 import subprocess
 import sys
 import qa_real_fixtures
+import qa_master_fixture
+import qa_launch_candidate
 import qa_bot_scenarios
+import qa_mapper
 import time
 from datetime import datetime, timezone
 
@@ -285,7 +288,7 @@ def dispatch(args):
     case=CASES[args.case]
     if args.cmd=="plan":
         a=dict(case)
-        a["command_example"]=f"python qa_host_runner.py run {args.case} --out evidence/{args.case}-NEW"+(" --bot-bin /path/to/vimp-bot --server-bin /path/to/vimp-server" if case["mode"] in ("bot_socket","bot_scenario") else " --server-bin /path/to/vimp-server" if case["mode"]=="real_fixture" else " --repo /path/to/local/VI-MP")
+        a["command_example"]=f"python qa_host_runner.py run {args.case} --out evidence/{args.case}-NEW"+(" --bot-bin /path/to/vimp-bot --server-bin /path/to/vimp-server" if case["mode"] in ("bot_socket","bot_scenario") or case["id"]==qa_master_fixture.CASE_ID else " --server-bin /path/to/vimp-server" if case["mode"]=="real_fixture" else " --candidate-root /path/to/private/launch-v2-qa-candidates" if case["mode"]=="candidate_tests" else " --repo /path/to/local/VI-MP")
         print(json.dumps(a,ensure_ascii=False,indent=2));return 0
     out=Path(args.out).resolve()
     out.mkdir(parents=True,exist_ok=False)
@@ -304,10 +307,16 @@ def dispatch(args):
             result["subchecks"].append(simulator_case(checks,out,args.repo))
         elif mode=="real_fixture":
             if case["mode"]!="real_fixture":raise Blocked("this case has no real server fixture")
-            result["subchecks"].append(qa_real_fixtures.fixture_case(case["id"],out,args.server_bin,sys.modules[__name__]))
+            result["subchecks"].append(qa_master_fixture.fixture_case(out,args.server_bin,args.bot_bin,sys.modules[__name__]) if case["id"]==qa_master_fixture.CASE_ID else qa_real_fixtures.fixture_case(case["id"],out,args.server_bin,sys.modules[__name__]))
+        elif mode=="cpp_mapper":
+            if case["mode"]!="cpp_mapper":raise Blocked("this case has no fixed mapper suite")
+            result["subchecks"].append(qa_mapper.mapper_case(out,args.repo,sys.modules[__name__]))
         elif mode=="bot_scenario":
             if case["mode"]!="bot_scenario":raise Blocked("this case has no fixed bot scenario")
             result["subchecks"].append(qa_bot_scenarios.scenario_case(case,out,args.server_bin,args.bot_bin,sys.modules[__name__]))
+        elif mode=="candidate_tests":
+            if case["mode"]!="candidate_tests":raise Blocked("no pinned launch candidate test")
+            result["subchecks"].append(qa_launch_candidate.case_run(case["id"],out,getattr(args,"candidate_root",None),sys.modules[__name__]))
         else:raise Blocked("invalid mode")
     except (Blocked,OSError,subprocess.SubprocessError) as e:
         result["subchecks"].append({"status":"BLOCKED","reason":str(e)})
@@ -349,7 +358,7 @@ def run_all(args):
         target=out/f"{i+1:03d}-{case}"
         # Never pass caller-configured arbitrary executable arguments or server address.
         run=argparse.Namespace(cmd="run",case=case,mode="auto",out=str(target),
-                               repo=args.repo,server_bin=args.server_bin,bot_bin=args.bot_bin)
+                               repo=args.repo,server_bin=args.server_bin,bot_bin=args.bot_bin,candidate_root=getattr(args,"candidate_root",None))
         try:
             rc=dispatch(run)
             result=json.loads((target/"result.json").read_text(encoding="utf8"))
@@ -427,7 +436,7 @@ def claim_one(queue,claims,results,args):
             print(f"queue: rejected nonce {nonce}",flush=True)
             return True
         run=argparse.Namespace(cmd="run",case=request["caseId"],mode="auto",out=str(results/nonce),
-                               repo=args.repo,server_bin=args.server_bin,bot_bin=args.bot_bin)
+                               repo=args.repo,server_bin=args.server_bin,bot_bin=args.bot_bin,candidate_root=getattr(args,"candidate_root",None))
         # Request cannot set mode, server address, executable, timeout, args, output path, or source directory.
         try:rc=dispatch(run)
         except (OSError,Blocked) as e:
@@ -455,9 +464,9 @@ def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__); sub=p.add_subparsers(dest="cmd",required=True)
     q=sub.add_parser("list");q.add_argument("--json",action="store_true")
     q=sub.add_parser("plan");q.add_argument("case",choices=CASES)
-    q=sub.add_parser("run");q.add_argument("case",choices=CASES);q.add_argument("--mode",choices=["auto","bot_socket","sim_tests","real_fixture","bot_scenario"],default="auto");q.add_argument("--out",required=True);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin")
-    q=sub.add_parser("run-all");q.add_argument("--out",required=True);q.add_argument("--kind",choices=["all","bot_socket","sim_tests","real_fixture","bot_scenario"],default="all");q.add_argument("--start-at",choices=CASES);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin")
-    q=sub.add_parser("watch");q.add_argument("--queue",required=True);q.add_argument("--results",required=True);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin");q.add_argument("--once",action="store_true")
+    q=sub.add_parser("run");q.add_argument("case",choices=CASES);q.add_argument("--mode",choices=["auto","bot_socket","sim_tests","real_fixture","bot_scenario","cpp_mapper","candidate_tests"],default="auto");q.add_argument("--out",required=True);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin");q.add_argument("--candidate-root")
+    q=sub.add_parser("run-all");q.add_argument("--out",required=True);q.add_argument("--kind",choices=["all","bot_socket","sim_tests","real_fixture","bot_scenario","cpp_mapper","candidate_tests"],default="all");q.add_argument("--start-at",choices=CASES);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin");q.add_argument("--candidate-root")
+    q=sub.add_parser("watch");q.add_argument("--queue",required=True);q.add_argument("--results",required=True);q.add_argument("--repo");q.add_argument("--server-bin");q.add_argument("--bot-bin");q.add_argument("--candidate-root");q.add_argument("--once",action="store_true")
     args=p.parse_args(argv)
     if args.cmd=="list":
         if args.json: print(json.dumps(MANIFEST,ensure_ascii=False,indent=2))

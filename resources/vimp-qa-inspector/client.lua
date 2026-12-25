@@ -26,7 +26,7 @@ end
 local function publish()
     local s=active;if not s then return end
     SendNUIMessage({type='qa:state',token=s.token,rev=s.rev,caseId=s.id,index=byId[s.id],total=#catalogue,
-        targetMode=s.targetMode,publicObserver=grantUntil and grantUntil.mode=='public-observer' or false,camera=s.cam and s.target and (s.rendered and 'tracking' or 'starting') or 'unavailable',
+        targetMode=s.targetMode,qaProfile=grantUntil and grantUntil.mode or nil,publicObserver=grantUntil and grantUntil.mode=='public-observer' or false,camera=s.cam and s.target and (s.rendered and 'tracking' or 'starting') or 'unavailable',
         fixtureStage=s.fixtureStage,status=s.report.status,runId=s.report.runId,metrics=s.report.metrics,canRun=s.canRun==true,
         message=s.message,zoom=s.orbit.radius,canReplay=s.localAdapter==true,
         suiteAllowed=grantUntil and grantUntil.mode=='local-visual' or false,suite=suite and QASuite.summary(suite) or nil,resumeSuite=grantUntil and grantUntil.mode=='local-visual' and resumeSuite and QASuite.summary(resumeSuite) or nil,
@@ -203,7 +203,8 @@ register('qaReady',function(d)
     return true
 end)
 register('qaMediaAck',function(d)
-    if type(QAMedia)~='table' or not same(d,active,true) or not grantUntil or grantUntil.mode~='local-visual' then return false,'Private local probe required' end
+    local roleRemote=active and active.id=='QA.EXT.TRAINER.UI.ROLE' and grantUntil and grantUntil.mode=='remote-visual'
+    if type(QAMedia)~='table' or not same(d,active,true) or not grantUntil or (grantUntil.mode~='local-visual' and not roleRemote) then return false,'Private authorized probe required' end
     return QAMedia.ack(d)
 end)
 register('qaClose',function(d) if not same(d,active,false) then return false,'Stale session' end;close();return true end)
@@ -391,7 +392,7 @@ exports('GetCaseActor',function(id,rev)
     if not trusted() or not s or s.headlessOnly or hostBusy(s) or s.pausedForGuide or not currentAllowed(s) or id~=s.id or rev~=s.rev or s.targetMode~='bound' or not s.boundActor or not s.boundHandle then return nil end
     local ok,ped=pcall(resolveActor,s.boundActor)
     if not ok or ped~=s.boundHandle or not pedValid(ped) or ped==PlayerPedId() then return nil end
-    return ped,s.boundActor
+    return ped,s.boundActor,grantUntil.mode
 end)
 -- Private script-camera observation only. This never invokes VimpSpectate,
 -- changes routing/culling/focus, or exposes the raw camera handle.
@@ -615,14 +616,17 @@ AddEventHandler(E..'selected',function(id,rev)
         fixtureReport(s,'Game-only capture not authorized for this run; unattended case not executed.','BLOCKED','BLOCKED');return
     end
     if type(QAMedia)=='table' and QAMedia.supports(id) then
-        s.localAdapter=grantUntil and grantUntil.mode=='local-visual'
+        local roleCase=id=='QA.EXT.TRAINER.UI.ROLE'
+        local mode=grantUntil and grantUntil.mode
+        local function allowed()return grantUntil and grantUntil.mode==mode and (mode=='local-visual' or (roleCase and mode=='remote-visual')) end
+        s.localAdapter=allowed()==true
         cameraClose(s);s.target=nil;s.targetMode='awaiting'
-        if not s.localAdapter then fixtureReport(s,'UI/capture probe requires private loopback grant.','BLOCKED','BLOCKED');return end
+        if not s.localAdapter then fixtureReport(s,'UI/capture probe requires private authorized lab.','BLOCKED','BLOCKED');return end
         stage(s,'PREPARING','Preparing private UI probe; game capture requires explicit per-run or per-case consent.')
         local epoch=previewEpoch
-        local ctx={mode='local-visual',authorized=true,token=s.token,rev=rev,
-            current=function()return grantUntil and grantUntil.mode=='local-visual' and fixtureCurrent(s,id,rev,epoch)==true end,
-            report=function(phase,status,message,metrics)if grantUntil and grantUntil.mode=='local-visual' and fixtureCurrent(s,id,rev,epoch) then fixtureReport(s,message,phase,status,metrics)end end}
+        local ctx={mode=mode,roleOnly=roleCase,authorized=true,token=s.token,rev=rev,
+            current=function()return allowed()==true and fixtureCurrent(s,id,rev,epoch)==true end,
+            report=function(phase,status,message,metrics)if allowed()==true and fixtureCurrent(s,id,rev,epoch) then fixtureReport(s,message,phase,status,metrics)end end}
         if captureSuite then
             ctx.suiteCaptureAllowed=function()
                 return suite==captureSuite and suite.running and suite.captureConsent==true

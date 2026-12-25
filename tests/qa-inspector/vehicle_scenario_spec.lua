@@ -10,6 +10,7 @@ local function fixture(overrides)
     e.GetGameTimer=function()return f.now end
     e.Wait=function(ms)
         f.now=f.now+ms
+        for _,obj in pairs(f.entities)do if obj.passDirection and not obj.frozen then obj.at.x=obj.at.x+obj.passDirection*2*ms/1000;obj.speed=2 end end
         if f.pushPending then local q=f.entities[f.pushPending];q.at.x=q.at.x+0.4;q.speed=0.3;f.pushPending=nil end
         for _,obj in pairs(f.entities)do if obj.ambient and obj.kind=='vehicle' and obj.speed and obj.speed>0 then obj.at.x=obj.at.x+obj.speed*ms/1000 end;if obj.ambient and obj.light and f.now>700 then obj.light=false;obj.speed=2 end;if obj.drivePending then obj.speed=0;obj.drivePending=nil end;if obj.tuningPending then obj.tuningItem=obj.tuningPending;obj.tuningPending=nil end end
         if f.waitHook then f.waitHook(ms)end
@@ -24,7 +25,7 @@ local function fixture(overrides)
     e.IsEntityAnObject=function(h)return E(h).kind=='object'end
     e.IsEntityAttached=function(h)return E(h).attached==true end
     e.GetEntityCollisionDisabled=function(h)return E(h).collisionDisabled==true end
-    e.GetEntityForwardVector=function(h)return {x=1,y=0,z=0}end
+    e.GetEntityForwardVector=function(h)return {x=E(h).heading==180 and -1 or 1,y=0,z=0}end
     e.IsEntityTouchingEntity=function(a,b)return f.contact and f.contact.car==a and f.contact.target==b or false end
     e.IsEntityAPed=function(h)return E(h).kind=='ped'end
     e.IsPedAPlayer=function(h)return E(h).player==true end
@@ -52,7 +53,7 @@ local function fixture(overrides)
         if f.spawnHook then f.spawnHook(h,kind)end
         return h
     end
-    e.CreateVehicle=function(k,x,y,z,heading,plate)local h=spawn(k,x,y,z,'vehicle');local x=E(h);x.plate=plate;x.lock=1;x.body=1;x.engine=1;x.engineRunning=false;x.dirt=0;x.roof=0;x.gear=0;x.siren=false;x.sirenAudio=false;x.alarm=false;x.door={};x.broken={};x.tyre={};x.window={};x.tuningItem=11;x.fuelCapacity=60;x.fuelLevel=18;return h end
+    e.CreateVehicle=function(k,x,y,z,heading,plate)local h=spawn(k,x,y,z,'vehicle');local x=E(h);x.heading=heading;x.plate=plate;x.lock=1;x.body=1;x.engine=1;x.engineRunning=false;x.dirt=0;x.roof=0;x.gear=0;x.siren=false;x.sirenAudio=false;x.alarm=false;x.door={};x.broken={};x.tyre={};x.window={};x.tuningItem=11;x.fuelCapacity=60;x.fuelLevel=18;return h end
     e.CreateObject=function(k,x,y,z,net,host,dynamic)assert(k=='0x9988776655443322' and net==false and host==false and dynamic==true);return spawn(k,x,y,z,'object')end
     e.DeleteObject=function(h)assert(E(h).kind=='object' and not E(h).net and not E(h).attached);f.deleted[#f.deleted+1]=h;f.entities[h]=nil end
     e.CreatePed=function(t,k,x,y,z,heading,net,host)assert(net==false and host==false);return spawn(k,x,y,z,'ped')end
@@ -81,7 +82,8 @@ local function fixture(overrides)
     e.TaskVehicleDriveToCoord=function(ph,vh,dest,sp,a,b,style,stop,rest)
         assert(ph~=1 and E(vh).driver==ph and sp==2.0 and a==0 and b==0 and style==786603 and stop==4.0 and rest==-1.0)
         assert(not E(vh).frozen,'a frozen car must never count as a driving stimulus')
-        if f.case=='V14' or f.case=='X2' or f.case=='X7' or f.case=='QA.EXTRA.VEHICLE.VELOCITY-COLLISION' then
+        if f.case=='V6' then E(vh).passDirection=dest.x>E(vh).at.x and 1 or -1;E(vh).speed=2;record('drive-passing')
+        elseif f.case=='V14' or f.case=='X2' or f.case=='X7' or f.case=='QA.EXTRA.VEHICLE.VELOCITY-COLLISION' then
             local target=f.created[2];local q=E(target);assert(not q.frozen,'target must remain unfrozen during collision')
             E(vh).at={x=q.at.x-2,y=q.at.y,z=q.at.z};E(vh).speed=1.5;f.contact={car=vh,target=target};f.pushPending=target;record('drive-contact')
         else E(vh).at={x=dest.x-3,y=dest.y,z=dest.z};E(vh).speed=1.5;E(vh).drivePending=true;record('drive')end
@@ -203,7 +205,7 @@ end
 
 for id,meta in pairs(QAVehicleAdapters.byId)do
     check(meta.coverage=='PARTIAL',id..' never falsely marked full')
-    local t=fixture().start(id).tick(35)
+    local t=fixture().start(id).tick(id=='V6' and 180 or 35)
     local last=t.reports[#t.reports]
     if not(last and last.status=='INCONCLUSIVE')then print(id,t.result,t.why,last and last.msg)end
     check(last and last.status=='INCONCLUSIVE' and (last.stage=='PLAYBACK' or (meta.adapter=='traffic' and last.stage=='READBACK')),id..' real preparation entry point')
@@ -400,4 +402,19 @@ check(targetShared.result==false and targetShared.entities[targetShared.created[
 local contactCancel=fixture().start('X7').tick(1)
 check(contactCancel.contact~=nil,'driver action in flight at cancellation');contactCancel.stop();check(#contactCancel.deleted==3,'cancel stops owned moving car and releases owned target/driver')
 print('wave3 B contact tests: '..(count-wave3B)..' additional action/negative assertions')
+local beforeC=count
+local pass=fixture().start('V6').tick(180);local pv=values(pass)
+check(pv['Relative order before']<=-10 and pv['Relative order after']>=1.5 and pv['Both drivers moving samples']>=5,'V6 actual relative-order crossing with simultaneous motion')
+check(pv['Driver A path']>=5 and pv['Driver B path']>=5,'V6 both exact actors move in opposite lanes')
+pass.stop();check(#pass.deleted==4,'V6 owned pair and own drivers cleaned')
+local stationary=fixture(function(f,e)local original=e.TaskVehicleDriveToCoord;e.TaskVehicleDriveToCoord=function(ph,vh,...)if vh==f.created[2]then return end;original(ph,vh,...)end end).start('V6').tick(220)
+check(stationary.result==false,'V6 no relative crossing when second actor does not move')
+local crossing=fixture(function(f,e)f.waitHook=function()if f.entities[f.created[1]] and f.entities[f.created[1]].passDirection then f.entities[f.created[1]].at.y=5 end end end).start('V6').tick(20)
+check(crossing.result==false and crossing.why:find('left its separated lane'),'V6 unsafe lane crossing refused')
+local passForeign=fixture(function(f,e)f.waitHook=function()local h=f.created[2];if h and f.entities[h] and f.entities[h].passDirection then f.entities[h].net=true end end end).start('V6').tick(20)
+check(passForeign.result==false and passForeign.entities[passForeign.created[2]] and not passForeign.entities[passForeign.created[2]].frozen,'V6 late shared car unchanged by cleanup')
+local deniedPass=fixture();deniedPass.ctx.config.allowDriving=false;deniedPass.start('V6').tick();check(deniedPass.result==false and #deniedPass.created==0,'V6 no ordinary grant')
+local falseOpposite=fixture(function(f,e)e.GetEntityForwardVector=function()return{x=1,y=0,z=0}end end).start('V6').tick(20)
+check(falseOpposite.result==false and falseOpposite.why:find('opposite lane') and not table.concat(falseOpposite.logs,','):find('drive-passing'),'V6 second vehicle orientation preflight')
+print('wave3 C passing tests: '..(count-beforeC)..' additional assertions')
 print('vehicle_spec: '..count..' checks passed')

@@ -176,7 +176,7 @@ class Bridge:
                 if result.exists() or result.is_symlink():
                     self.report(nonce,case,"BLOCKED"); return True
                 self.report(nonce,case,"RUNNING")
-                run=argparse.Namespace(cmd="run",case=case,mode="auto",out=str(result),repo=self.args.repo,
+                run=argparse.Namespace(cmd="run",case=case,mode="auto",out=str(result),repo=self.args.repo,candidate_root=getattr(self.args,"candidate_root",None),
                                        server_bin=self.args.server_bin,bot_bin=self.args.bot_bin)
                 previous=runner.CANCEL_CHECK
                 runner.CANCEL_CHECK=lambda: self.cancelled(nonce)
@@ -226,7 +226,7 @@ class Bridge:
 def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--results",required=True,help="private raw evidence directory outside inspector resource")
-    p.add_argument("--repo");p.add_argument("--server-bin");p.add_argument("--bot-bin")
+    p.add_argument("--repo");p.add_argument("--server-bin");p.add_argument("--bot-bin");p.add_argument("--candidate-root")
     a=p.parse_args(argv);bridge=None
     try:
         bridge=Bridge(Path(__file__).resolve().parents[1],a.results,a)

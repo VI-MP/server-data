@@ -117,3 +117,25 @@ server fixture subcheck explicitly verifies every criterion and reports an
 actual binary hash. `visual_status` remains `NOT_RUN` and
 `visual_applicable=false`: no gameplay or animation proof is implied. All other
 headless recipes continue to report only scoped headless success.
+
+### Map host cases
+
+`QA.CLIENT.MAP.PARSER` and `QA.CLIENT.MAP.PLACEMENT` use the exact
+VI:MP mapper C++ test from the operator's local source checkout. The reviewed
+mapper blobs are identical in v0.3.9 and the manifest reference commit.
+Install an existing C++17 GCC or Clang toolchain and use
+`python qa_host_runner.py run QA.CLIENT.MAP.PARSER --repo /path/to/VI-MP --out evidence/map-parser-new`.
+The runner verifies the Git objects and their SHA-256, compiles in an owned
+temporary directory, then removes the source copy and executable. It rejects
+unreviewed revisions. No game files or live server needed. Its fake game tests
+parser, local placement lifecycle and resource range/cap logic, not rendering.
+
+`QA.CLIENT.MAP.STREAM` and `QA.CLIENT.MAP.REVISION` use the same local repository
+with offline Cargo and fixed exact test names. These cover manifest/path and
+cache/readback behavior, not actual runtime mounting, streamed textures, or
+visual revision continuity. All four are partial whole-case routes.
+
+### Optional private distribution/diagnostic witnesses
+`EXT.DIST.M01` requires the **exact reviewed Stable 0.3.9 Windows server and bot binary SHA-256** values in `qa_master_fixture.py`. Unknown binaries are blocked before starting: an old server might ignore a custom masterlist URL. This fixture only binds to 127.0.0.1, uses a generated receiver key and private recipient, and checks off/zero-to-two-bot heartbeat metadata, query and expiry after process stop. No production masterlist contacts; the receiver expiry is a fixture, not deployed service proof.
+
+`EXT.DIST.L01/L02/L03` and `EXT.SRV.O02` require the operator to provide the private first-party Launch v2 QA candidate directory via `--candidate-root PATH` (for CLI or bridge). These source files are not included in this resource. The runner copies only exact hash-pinned files into fresh evidence directories; no game paths, arbitrary script arguments or downloads. Candidate tests require Python 3, and where applicable Node v24+. Exact candidate filesystem/inert subprocess/loopback SQLite receiver assertions are exercised, not a released launcher. L03 does not certify real server admission; O02 does not certify the missing actual uploader UI or uncertain-delivery deduplication. Whole cases remain INCONCLUSIVE and visual NOT_RUN; missing or changed candidate files are BLOCKED.

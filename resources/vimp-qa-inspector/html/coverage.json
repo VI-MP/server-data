@@ -336,6 +336,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "V4": [
@@ -353,6 +358,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "V5": [
@@ -370,6 +380,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "V7": [
@@ -387,6 +402,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "V9": [
@@ -404,6 +424,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "V10": [
@@ -421,6 +446,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "W13": [
@@ -472,6 +502,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "QA.EXTRA.VEHICLE.SIGN-PLATE": [
@@ -581,6 +616,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "D11": [
@@ -603,6 +643,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "D12": [
@@ -625,6 +670,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "D13": [
@@ -637,6 +687,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "D14": [
@@ -649,6 +704,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "D15": [
@@ -666,6 +726,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "D16": [
@@ -683,6 +748,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "D17": [
@@ -705,6 +775,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "D18": [
@@ -744,6 +819,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "D3": [
@@ -761,6 +841,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "D4": [
@@ -834,6 +919,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "D8": [
@@ -856,6 +946,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "D9": [
@@ -1244,6 +1339,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "QA.EXTRA.VEHICLE.DENSITY-MIX": [
@@ -1285,6 +1385,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "QA.EXTRA.VEHICLE.PARKED-HANDOVER": [
@@ -1319,6 +1424,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "QA.EXTRA.VEHICLE.TRAIN": [
@@ -1331,6 +1441,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "QA.EXTRA.VEHICLE.VELOCITY-COLLISION": [
@@ -1365,6 +1480,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "QA.WORLD.PED.SHARED": [
@@ -2811,6 +2931,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "local",
+      "runner": "inspector finite local NPC or prop contact",
+      "partial": true
     }
   ],
   "V13": [
@@ -2828,6 +2953,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "K1": [
@@ -2840,6 +2970,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "K2": [
@@ -2852,6 +2987,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "K3": [
@@ -2871,6 +3011,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "K5": [
@@ -2883,6 +3028,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "K7": [
@@ -2890,6 +3040,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "lab",
+      "runner": "vimp-qa private vehicle receiver",
+      "partial": true
     }
   ],
   "K8": [
@@ -4031,12 +4186,22 @@
   ],
   "QA.CLIENT.MAP.PARSER": [
     {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
     }
   ],
   "QA.CLIENT.MAP.PLACEMENT": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
     {
       "mode": "local",
       "runner": "inspector local fixture",
@@ -4050,12 +4215,22 @@
   ],
   "QA.CLIENT.MAP.STREAM": [
     {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
     }
   ],
   "QA.CLIENT.MAP.REVISION": [
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",
@@ -4558,6 +4733,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
     }
   ],
   "EXT.SRV.O03": [
@@ -4649,6 +4829,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
     }
   ],
   "EXT.DIST.L02": [
@@ -4656,6 +4841,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
     }
   ],
   "EXT.DIST.L03": [
@@ -4663,6 +4853,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
     }
   ],
   "EXT.DIST.M01": [
@@ -4670,6 +4865,11 @@
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
+    },
+    {
+      "mode": "headless",
+      "runner": "qa_host_runner.py",
+      "partial": true
     }
   ],
   "QA.EXT.TRAINER.SCENE.ROUNDTRIP": [
@@ -4771,12 +4971,22 @@
   ],
   "QA.EXT.TRAINER.UI.ROLE": [
     {
+      "mode": "local",
+      "runner": "inspector actual private profile UI/role callback probe",
+      "partial": true
+    },
+    {
       "mode": "guided",
       "runner": "QAGuided manual steps",
       "partial": false
     }
   ],
   "QA.EXT.TRAINER.UI.LOCALE": [
+    {
+      "mode": "local",
+      "runner": "inspector actual ES/EN shell locale probe",
+      "partial": true
+    },
     {
       "mode": "guided",
       "runner": "QAGuided manual steps",

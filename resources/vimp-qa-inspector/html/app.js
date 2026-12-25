@@ -35,7 +35,38 @@ function restoreCheckpoint(){
   }catch(_){/* unavailable or malformed checkpoint */}
 }
 let guides=new Map(),guideSession=null,guideObservations=new Map(),coverage=new Map(),guidedRuntime=null;
-const statuses={NOT_RUN:'NO EJECUTADO',RUNNING:'EN EJECUCIÓN',PASS:'PASS · RUNNER',FAIL:'FAIL · RUNNER',BLOCKED:'BLOQUEADO',INCONCLUSIVE:'NO CONCLUYENTE',ABORTED:'CANCELADO'};
+let uiLocale='es';
+const tr=(es,en)=>uiLocale==='en'?en:es;
+const statuses={NOT_RUN:['NO EJECUTADO','NOT RUN'],RUNNING:['EN EJECUCIÓN','RUNNING'],PASS:['PASS · RUNNER','PASS · RUNNER'],FAIL:['FAIL · RUNNER','FAIL · RUNNER'],BLOCKED:['BLOQUEADO','BLOCKED'],INCONCLUSIVE:['NO CONCLUYENTE','INCONCLUSIVE'],ABORTED:['CANCELADO','CANCELLED']};
+const statusLabel=k=>statuses[k]?tr(...statuses[k]):tr('SIN RESULTADO','NO RESULT');
+const staticLabels={
+ libraryTitle:['Casos de prueba','Test cases'],navHint:['← → Cambiar caso ','← → Change case '],
+ criterionHeading:['CRITERIO / NOTAS','CRITERIA / NOTES'],qaLocaleNote:['El contenido de los casos conserva su idioma original.','Case and guide content retains its original language.'],
+ metricsHeading:['MEDICIONES DEL RUNNER','RUNNER MEASUREMENTS'],hostHeading:['HOST HEADLESS · SIN VISUAL','HEADLESS HOST · NO VISUAL'],
+ suiteHeading:['SUITE AUTOMÁTICA PRIVADA','PRIVATE AUTOMATED SUITE'],
+ captureConsentLabel:['Autorizar las pruebas de captura del juego en esta ejecución (solo metadatos; no guarda ni envía imágenes).','Authorize game capture tests in this run (metadata only; images are not stored or transmitted).'],
+ hostStart:['EJECUTAR TEST HEADLESS','RUN HEADLESS TEST'],hostCancel:['CANCELAR TEST HEADLESS','CANCEL HEADLESS TEST'],
+ suiteStart:['INICIAR SUITE','START SUITE'],suiteStop:['DETENER SUITE','STOP SUITE'],suiteResume:['REANUDAR SUITE','RESUME SUITE'],
+ run:['INICIAR PRUEBA DE RED','START NETWORK TEST'],replay:['REPETIR ESCENA LOCAL','REPLAY LOCAL SCENE'],guide:['ABRIR GUÍA DE PRUEBA','OPEN TEST GUIDE'],
+ preview:['CÁMARA DEL PED LOCAL','LOCAL PED CAMERA'],previous:['← ANTERIOR','← PREVIOUS'],next:['SIGUIENTE →','NEXT →'],
+ offerAccept:['ABRIR INSPECTOR','OPEN INSPECTOR'],offerDecline:['CANCELAR','CANCEL'],guideClose:['CERRAR','CLOSE']
+};
+const optionLabels={group:{'':['Todas las áreas','All areas']},executionFilter:{'':['Todos los modos','All modes'],local:['Escena local','Local scene'],headless:['Bots / protocolo','Bots / protocol'],lab:['Laboratorio','Laboratory'],guided:['Guía manual','Manual guide']},suiteScope:{combined:['Todos · local + headless','All · local + headless'],combined_remaining:['Desde este caso · local + headless','From this case · local + headless'],combined_group:['Área actual · local + headless','Current area · local + headless'],all:['Todos · solo local','All · local only'],remaining:['Desde este caso','From this case'],group:['Área actual','Current area'],headless:['Todos headless (solo protocolo/simulador)','All headless (protocol/simulator only)'],headless_remaining:['Headless desde este caso','Headless from this case'],headless_group:['Headless área actual','Headless current area']}};
+function setLocale(lang){
+  if(lang!=='es'&&lang!=='en')return false;
+  uiLocale=lang;document.documentElement.lang=lang;$('qaLocale').value=lang;
+  for(const [id,labels] of Object.entries(staticLabels))text(id,tr(...labels));
+  for(const [id,labels] of Object.entries(optionLabels))for(const opt of $(id).options){if(labels[opt.value])opt.textContent=tr(...labels[opt.value]);}
+  $('search').placeholder=tr('Buscar ID, acción o área…','Search ID, action or area…');
+  for(const [id,labels] of Object.entries({search:['Buscar casos','Search cases'],group:['Filtrar por área','Filter by area'],executionFilter:['Filtrar por modo de ejecución','Filter by execution mode'],suiteScope:['Alcance de la suite','Suite scope'],previous:['Prueba anterior','Previous test'],next:['Prueba siguiente','Next test'],close:['Cerrar inspector','Close inspector']}))$(id).setAttribute('aria-label',tr(...labels));
+  const scope=$('suiteScope').value,consent=$('suiteCaptureConsent').checked,chosen=captureChosen;
+  renderCoverage();if(current)renderState(current);buildList(false);
+  $('suiteScope').value=scope;$('suiteCaptureConsent').checked=consent;captureChosen=chosen;
+  if(guideSession)renderGuide();
+  return true;
+}
+$('qaLocale').addEventListener('change',()=>setLocale($('qaLocale').value));
+
 function text(id,value){$(id).textContent=value==null?'':String(value)}
 function truncate(value,max){return typeof value==='string'?value.slice(0,max):''}
 async function post(name,body={}){
@@ -45,15 +76,15 @@ async function post(name,body={}){
   catch(e){return {ok:false,reason:'NUI request interrupted'}}finally{clearTimeout(t)}
 }
 function send(name,data={}){if(!current)return Promise.resolve({ok:false});return post(name,{token:current.token,rev:current.rev,...data})}
-function modeLabels(id){const modes=coverage.get(id)||[];const labels=modes.map(m=>({local:'LOCAL',headless:'BOT',lab:'LAB',guided:'GUIADA'}[m.mode]||m.mode)+(m.partial?' PARCIAL':''));if(guides.has(id)&&!modes.some(x=>x.mode==='guided'))labels.push('GUIADA');return labels}
-function renderCoverage(){const ids=catalog.map(c=>c.id);const auto=ids.filter(id=>(coverage.get(id)||[]).some(m=>m.mode==='local'||m.mode==='headless'||m.mode==='lab')).length;const guided=ids.filter(id=>guides.has(id)).length;text('coverageCount',auto+' con ejecución parcial · '+guided+' guías');}
+function modeLabels(id){const modes=coverage.get(id)||[];const labels=modes.map(m=>({local:'LOCAL',headless:'BOT',lab:'LAB',guided:tr('GUIADA','GUIDED')}[m.mode]||m.mode)+(m.partial?tr(' PARCIAL',' PARTIAL'):''));if(guides.has(id)&&!modes.some(x=>x.mode==='guided'))labels.push(tr('GUIADA','GUIDED'));return labels}
+function renderCoverage(){const ids=catalog.map(c=>c.id);const auto=ids.filter(id=>(coverage.get(id)||[]).some(m=>m.mode==='local'||m.mode==='headless'||m.mode==='lab')).length;const guided=ids.filter(id=>guides.has(id)).length;text('coverageCount',auto+tr(' con ejecución parcial · ',' with partial execution · ')+guided+tr(' guías',' guides'));}
 function buildList(scroll=false){
   const q=$('search').value.trim().toLocaleLowerCase(),g=$('group').value,m=$('executionFilter').value||'';
   filtered=catalog.filter(c=>(!g||c.group===g)&&(!m||(coverage.get(c.id)||[]).some(x=>x.mode===m)||(m==='guided'&&guides.has(c.id)))&&(!q||[c.id,c.title,c.group].join(' ').toLocaleLowerCase().includes(q)));
   const list=$('list'),prev=list.scrollTop;list.replaceChildren();
   const frag=document.createDocumentFragment();
   for(const c of filtered){const b=document.createElement('button');b.type='button';b.className='case'+(current?.caseId===c.id?' active':'');b.dataset.id=c.id;b.setAttribute('aria-current',current?.caseId===c.id?'true':'false');const id=document.createElement('span');id.className='case-id';id.textContent=c.id;const title=document.createElement('span');title.className='case-title';title.textContent=c.title;b.append(id,title);const labels=modeLabels(c.id);if(labels.length){const badge=document.createElement('span');badge.className='adapter-badge';badge.textContent=labels.join(' · ');b.append(badge)}b.addEventListener('click',()=>select(c.id));frag.append(b)}
-  list.append(frag);text('count',`${filtered.length} de ${catalog.length} casos`);text('catalogTotal',`${catalog.length} DEFINIDOS`);
+  list.append(frag);text('count',filtered.length+' '+tr('de','of')+' '+catalog.length+' '+tr('casos','cases'));text('catalogTotal',catalog.length+' '+tr('DEFINIDOS','DEFINED'));
   if(scroll){const a=list.querySelector('.active');if(a)a.scrollIntoView({block:'nearest'})}else list.scrollTop=prev;
   navState();
 }
@@ -72,31 +103,33 @@ async function select(id){
 function step(dir){if(!current||!filtered.length)return;let i=filtered.findIndex(x=>x.id===current.caseId);if(i<0)i=dir>0?-1:filtered.length;const n=filtered[i+dir];if(n)select(n.id)}
 function renderState(s){
   document.querySelector('.private').textContent=s.publicObserver===true?'AUTHORIZED OBSERVER':'PRIVATE QA';
-  const c=index.get(s.caseId),state=statuses[s.status]||'SIN RESULTADO';text('caseNumber',`CASE ${String(s.index||0).padStart(3,'0')} / ${s.total||catalog.length}`);text('caseId',s.caseId);text('caseTitle',c?.title||s.caseId);text('caseGroup',c?.group||'');text('notes',c?.notes||'Sin criterio disponible.');$('adapterModes').replaceChildren();for(const label of modeLabels(s.caseId)){const span=document.createElement('span');span.className='adapter-mode';span.textContent=label;$('adapterModes').append(span)}
+  const c=index.get(s.caseId),state=statusLabel(s.status);text('caseNumber',`CASE ${String(s.index||0).padStart(3,'0')} / ${s.total||catalog.length}`);text('caseId',s.caseId);text('caseTitle',c?.title||s.caseId);text('caseGroup',c?.group||'');text('notes',c?.notes||'Sin criterio disponible.');$('adapterModes').replaceChildren();for(const label of modeLabels(s.caseId)){const span=document.createElement('span');span.className='adapter-mode';span.textContent=label;$('adapterModes').append(span)}
   const availableModes=coverage.get(s.caseId)||[];const hints=[];
   if(availableModes.some(x=>x.mode==='local'))hints.push('Scene local: selección automática.');
   if(availableModes.some(x=>x.mode==='headless'))hints.push(s.hostAvailable?'Host privado disponible: resultado separado; no certifica visual.':'Bots: python qa_host_runner.py plan '+s.caseId);
   if(availableModes.some(x=>x.runner==='qa_state_adapter sample'))hints.push('Lab: qa_state_adapter sample '+s.caseId+' <NET> (owner/observer autorizados).');
   if(availableModes.some(x=>x.runner==='inspector private fixture'))hints.push('Escena de vehículo: solo QA local-visual privado.');
   text('adapterHelp',hints.join(' '));
-  const phases={PREPARING:'PREPARANDO',LOADING_MODEL:'CARGANDO MODELO',CREATING_ACTOR:'CREANDO PED',WAITING_RENDER:'ESPERANDO VISIBILIDAD',PLAYBACK:'REPRODUCCIENDO · LOCAL',BLOCKED:'BLOQUEADO',UNIMPLEMENTED:'SIN ADAPTADOR'}; text('runStatus',phases[s.fixtureStage]||state);$('runStatus').className='status '+(s.status==='PASS'?'pass':s.status==='FAIL'?'fail':s.status==='RUNNING'?'running':'not-run');
+  const phases={PREPARING:tr('PREPARANDO','PREPARING'),LOADING_MODEL:tr('CARGANDO MODELO','LOADING MODEL'),CREATING_ACTOR:tr('CREANDO PED','CREATING PED'),WAITING_RENDER:tr('ESPERANDO VISIBILIDAD','WAITING FOR VISIBILITY'),PLAYBACK:tr('REPRODUCIENDO · LOCAL','PLAYING · LOCAL'),BLOCKED:tr('BLOQUEADO','BLOCKED'),UNIMPLEMENTED:tr('SIN ADAPTADOR','NO ADAPTER')}; text('runStatus',phases[s.fixtureStage]||state);$('runStatus').className='status '+(s.status==='PASS'?'pass':s.status==='FAIL'?'fail':s.status==='RUNNING'?'running':'not-run');
   text('runSymbol',s.status==='PASS'?'✓':s.status==='FAIL'?'×':s.status==='RUNNING'?'…':'—');text('caseMessage',s.message||'Sin estado del runner.');text('runId',s.runId?`RUN ${s.runId}`:'');
-  $('metrics').replaceChildren();if(Array.isArray(s.metrics)&&s.metrics.length){for(const m of s.metrics.slice(0,8)){const row=document.createElement('div');row.className='metric';const label=document.createElement('span');label.textContent=truncate(m.label,48);const v=document.createElement('b');v.textContent=`${m.value??''} ${truncate(m.unit,12)}`;row.append(label,v);$('metrics').append(row)}}else{const p=document.createElement('p');p.textContent='Sin mediciones: no se ha recibido evidencia del runner.';$('metrics').append(p)}
-  text('modeChip',(s.targetMode==='case'||s.targetMode==='bound')?'ACTOR DEL CASO':s.targetMode==='fixture'?'PED QA LOCAL':s.targetMode==='preview'?'PREVIEW LOCAL':'ESPERANDO ACTOR');text('camLabel',s.camera==='tracking'?'CAMERA / TRACKING':s.camera==='starting'?'CAMERA / STARTING':'CAMERA / UNAVAILABLE');text('cameraHint',s.camera==='tracking'?'Vista real del juego':'Sin cámara confirmada');text('targetLabel',(s.targetMode==='case'||s.targetMode==='bound')?'ACTOR DE PRUEBA ASIGNADO':s.targetMode==='fixture'?'PED DE PRUEBA LOCAL · SIN SYNC':s.targetMode==='preview'?'PED LOCAL · NO CERTIFICA EL CASO':'ESPERANDO ACTOR DEL CASO');
+  $('metrics').replaceChildren();if(Array.isArray(s.metrics)&&s.metrics.length){for(const m of s.metrics.slice(0,8)){const row=document.createElement('div');row.className='metric';const label=document.createElement('span');label.textContent=truncate(m.label,48);const v=document.createElement('b');v.textContent=`${m.value??''} ${truncate(m.unit,12)}`;row.append(label,v);$('metrics').append(row)}}else{const p=document.createElement('p');p.textContent=tr('Sin mediciones: no se ha recibido evidencia del runner.','No measurements: no runner evidence has been received.');$('metrics').append(p)}
+  text('modeChip',(s.targetMode==='case'||s.targetMode==='bound')?'ACTOR DEL CASO':s.targetMode==='fixture'?'PED QA LOCAL':s.targetMode==='preview'?'PREVIEW LOCAL':'ESPERANDO ACTOR');text('camLabel',s.camera==='tracking'?'CAMERA / TRACKING':s.camera==='starting'?'CAMERA / STARTING':'CAMERA / UNAVAILABLE');text('cameraHint',s.camera==='tracking'?tr('Vista real del juego','Actual game view'):tr('Sin cámara confirmada','No confirmed camera'));text('targetLabel',(s.targetMode==='case'||s.targetMode==='bound')?'ACTOR DE PRUEBA ASIGNADO':s.targetMode==='fixture'?'PED DE PRUEBA LOCAL · SIN SYNC':s.targetMode==='preview'?'PED LOCAL · NO CERTIFICA EL CASO':'ESPERANDO ACTOR DEL CASO');
   text('zoom',typeof s.zoom==='number'?`${s.zoom.toFixed(2)} m`:'—');text('progressText',`${s.index||0} / ${s.total||catalog.length} · ${s.caseId}`);$('progress').style.width=`${Math.min(100,Math.max(0,100*(s.index||0)/(s.total||1)))}%`;
   $('run').disabled=s.canRun!==true||s.status==='RUNNING';$('replay').disabled=s.canReplay!==true;$('replay').classList.toggle('hidden',s.canReplay!==true);
   const hasGuide=guides.has(s.caseId);$('guide').disabled=!hasGuide;$('guide').classList.toggle('hidden',!hasGuide);
   const running=s.suite?.running===true;
-  $('suiteControls').classList.toggle('hidden',s.suiteAllowed!==true);
+  const suiteAllowed=s.suiteAllowed===true&&s.publicObserver!==true;
+  const hostAvailable=s.hostAvailable===true&&suiteAllowed;
+  $('suiteControls').classList.toggle('hidden',!suiteAllowed);
   const hostRunning=s.host?.status==='RUNNING';
-  $('hostControls').classList.toggle('hidden',s.hostAvailable!==true);
-  $('hostStart').disabled=running||hostRunning||s.hostAvailable!==true;$('hostCancel').disabled=running||!hostRunning;
+  $('hostControls').classList.toggle('hidden',!hostAvailable);
+  $('hostStart').disabled=running||hostRunning||!hostAvailable;$('hostCancel').disabled=running||!hostRunning||!hostAvailable;
   const hs=['RUNNING','PASS','FAIL','BLOCKED','INCONCLUSIVE','ABORTED'].includes(s.host?.status)?s.host.status:'NO EJECUTADO';
   text('hostStatus',hs+(s.host?.completeServer===true?' · Caso completo de servidor · Visual no aplica':' · Headless únicamente · Visual NOT_RUN')+(s.host?.nonce?' · '+truncate(s.host.nonce,32):''));
   for(const opt of $('suiteScope').querySelectorAll('.host-scope')){opt.disabled=s.hostSupported!==true;opt.hidden=s.hostSupported!==true;}
   if(s.hostSupported!==true&&$('suiteScope').value.startsWith('headless'))$('suiteScope').value='all';
-  $('suiteStart').disabled=running||hostRunning;$('suiteScope').disabled=running||hostRunning;$('suiteStop').disabled=!running;
-  $('suiteCaptureConsent').disabled=running||hostRunning||$('suiteScope').value.startsWith('headless');
+  $('suiteStart').disabled=!suiteAllowed||running||hostRunning;$('suiteScope').disabled=!suiteAllowed||running||hostRunning;$('suiteStop').disabled=!suiteAllowed||!running;
+  $('suiteCaptureConsent').disabled=!suiteAllowed||running||hostRunning||$('suiteScope').value.startsWith('headless');
   if(running||$('suiteScope').value.startsWith('headless')){$('suiteCaptureConsent').checked=false;captureChosen=false;}
   const resumable=s.resumeSuite?.nextId||(!running&&s.suite?.phase==='STOPPED'&&s.suite?.nextId);
   $('suiteResume').classList.toggle('hidden',!resumable||running);$('suiteResume').disabled=running||hostRunning||!resumable;
@@ -107,6 +140,40 @@ function renderState(s){
   navState();
   text('runHelp',s.canRun?'El runner de QA validará roles y requisitos.':s.canReplay?'La escena local se prepara al seleccionar; no certifica sincronización.':hasGuide?'Consulta los pasos de prueba y los requisitos. La ejecución de red requiere un laboratorio.':'No hay runner autorizado para este caso.');$('resetCam').disabled=s.camera==='unavailable';
 }
+// Scoped automatic checks of the real Inspector shell, not a synthetic mini-app.
+window.QAInspectorChecks=Object.freeze({
+  locale(){
+    if(!current||current.caseId!=='QA.EXT.TRAINER.UI.LOCALE'||current.publicObserver||guideSession)return null;
+    const saved=uiLocale,session=current;
+    const ids=()=>Array.from($('list').querySelectorAll('.case')).map(x=>x.dataset.id).join('|');
+    const before=ids(),filter=[$('search').value,$('group').value,$('executionFilter').value,$('suiteScope').value,$('suiteCaptureConsent').checked];
+    let english=false,spanish=false,stableIds=false,layout=false;
+    try{
+      setLocale('en');english=document.documentElement.lang==='en'&&$('libraryTitle').textContent==='Test cases'&&$('run').textContent==='START NETWORK TEST'&&$('search').placeholder==='Search ID, action or area…';
+      const enIds=ids();const longText=$('captureConsentLabel').textContent.includes('metadata only');
+      const box=$('qaLocale').getBoundingClientRect(),header=document.querySelector('.top').getBoundingClientRect();
+      layout=box.width>0&&box.height>0&&header.right<=window.innerWidth+2&&longText;
+      setLocale('es');spanish=document.documentElement.lang==='es'&&$('libraryTitle').textContent==='Casos de prueba'&&$('run').textContent==='INICIAR PRUEBA DE RED';
+      stableIds=before===enIds&&before===ids()&&current===session&&$('caseId').textContent===session.caseId&&JSON.stringify(filter)===JSON.stringify([$('search').value,$('group').value,$('executionFilter').value,$('suiteScope').value,$('suiteCaptureConsent').checked]);
+    }finally{setLocale(saved)}
+    return {english,spanish,stableIds,layout,restored:uiLocale===saved&&$('qaLocale').value===saved&&document.documentElement.lang===saved};
+  },
+  async role(){
+    const s=current;if(!s||s.caseId!=='QA.EXT.TRAINER.UI.ROLE'||s.publicObserver||!['local-visual','remote-visual'].includes(s.qaProfile))return null;
+    const local=s.qaProfile==='local-visual',host=local&&s.hostAvailable===true;
+    const controlsMatch=$('suiteControls').classList.contains('hidden')===!local&&$('hostControls').classList.contains('hidden')===!host&&(!local?$('suiteStart').disabled&&$('hostStart').disabled:true);
+    const live=()=>current?.token===s.token&&current?.rev===s.rev&&current?.caseId===s.caseId&&current?.qaProfile===s.qaProfile;
+    let denied=false;
+    // Negative actual NUI callbacks only in password-protected, unlisted
+    // remote-visual lab; never attempt a public production action.
+    if(!local&&controlsMatch){
+      const a=await send('qaSuiteStart',{scope:'all',captureConsent:false});
+      if(!live()||a.ok!==false||a.reason!=='Private local QA grant required.')return null;
+      const b=await send('qaHostStart');denied=b.ok===false&&b.reason==='Private host bridge or recipe unavailable.'&&live();
+    }
+    return {profile:s.qaProfile,controlsMatch,denied,stable:live()&&current?.host?.status!=='RUNNING'&&(local||current?.suite?.running!==true)};
+  }
+});
 window.addEventListener('message',e=>{
   const d=e.data;if(!d||typeof d!=='object')return;
   if((d.type==='qa:suite-result'||d.type==='qa:suite-snapshot')&&current?.token===d.token&&current.suiteAllowed===true&&validSummary(d.summary)){
@@ -132,11 +199,11 @@ async function replyOffer(accept){if(!offerId||offerBusy)return;offerBusy=true;c
 $('offerAccept').addEventListener('click',()=>replyOffer(true));$('offerDecline').addEventListener('click',()=>replyOffer(false));
 $('search').addEventListener('input',()=>buildList());$('group').addEventListener('change',()=>buildList());$('executionFilter').addEventListener('change',()=>buildList());$('previous').addEventListener('click',()=>step(-1));$('next').addEventListener('click',()=>step(1));$('close').addEventListener('click',()=>send('qaClose'));$('resetCam').addEventListener('click',()=>send('qaReset'));$('preview').addEventListener('click',()=>send('qaPreview'));$('run').addEventListener('click',()=>{if(current?.canRun)send('qaRun')});$('replay').addEventListener('click',()=>{if(current?.canReplay)send('qaReplay')});
 window.addEventListener('keydown',e=>{if(!current)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(!$('guidePanel').classList.contains('hidden'))closeGuide();else send('qaClose');return}if(['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();if(!e.repeat)step(e.key==='ArrowLeft'?-1:1)}});
-$('hostStart').addEventListener('click',async()=>{if(current?.hostAvailable&&!current.suite?.running){const r=await send('qaHostStart');if(!r.ok)text('hostStatus',truncate(r.reason,160));}});
+$('hostStart').addEventListener('click',async()=>{if(current?.hostAvailable&&current.publicObserver!==true&&!current.suite?.running){const r=await send('qaHostStart');if(!r.ok)text('hostStatus',truncate(r.reason,160));}});
 $('hostCancel').addEventListener('click',async()=>{if(current?.host?.status==='RUNNING'){const r=await send('qaHostCancel');if(!r.ok)text('hostStatus',truncate(r.reason,160));}});
 $('suiteCaptureConsent').addEventListener('change',e=>{captureChosen=e.isTrusted&&$('suiteCaptureConsent').checked===true;});
-$('suiteStart').addEventListener('click',async()=>{if(current?.suiteAllowed&&!current.suite?.running){const captureConsent=!$('suiteScope').value.startsWith('headless')&&captureChosen&&$('suiteCaptureConsent').checked===true;captureChosen=false;$('suiteCaptureConsent').checked=false;const r=await send('qaSuiteStart',{scope:$('suiteScope').value,captureConsent});if(!r.ok)text('suiteStatus',truncate(r.reason,160));}});
-$('suiteResume').addEventListener('click',async()=>{if(current?.suiteAllowed&&!current.suite?.running){const captureConsent=captureChosen&&$('suiteCaptureConsent').checked===true;captureChosen=false;$('suiteCaptureConsent').checked=false;const r=await send('qaSuiteResume',{captureConsent});if(!r.ok)text('suiteStatus',truncate(r.reason,160));}});
+$('suiteStart').addEventListener('click',async()=>{if(current?.suiteAllowed&&current.publicObserver!==true&&!current.suite?.running){const captureConsent=!$('suiteScope').value.startsWith('headless')&&captureChosen&&$('suiteCaptureConsent').checked===true;captureChosen=false;$('suiteCaptureConsent').checked=false;const r=await send('qaSuiteStart',{scope:$('suiteScope').value,captureConsent});if(!r.ok)text('suiteStatus',truncate(r.reason,160));}});
+$('suiteResume').addEventListener('click',async()=>{if(current?.suiteAllowed&&current.publicObserver!==true&&!current.suite?.running){const captureConsent=captureChosen&&$('suiteCaptureConsent').checked===true;captureChosen=false;$('suiteCaptureConsent').checked=false;const r=await send('qaSuiteResume',{captureConsent});if(!r.ok)text('suiteStatus',truncate(r.reason,160));}});
 $('suiteScope').addEventListener('change',()=>{if(current)renderState(current)});
 $('suiteStop').addEventListener('click',async()=>{if(current?.suite?.running){const r=await send('qaSuiteStop');if(!r.ok)text('suiteStatus',truncate(r.reason,160));}});
 function guideLive(){return guideSession&&current&&guideSession.token===current.token&&guideSession.rev===current.rev}

@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 import qa_host_runner as R
 import qa_real_fixtures as F
+import qa_master_fixture as M
 
 
 class FixtureBoundary(unittest.TestCase):
@@ -19,7 +20,7 @@ class FixtureBoundary(unittest.TestCase):
         root=Path(R.__file__).resolve().parents[1]
         coverage=json.loads((root/"html/coverage.json").read_text(encoding="utf-8"))
         ids={k for k,v in R.CASES.items() if v["mode"]=="real_fixture"}
-        self.assertEqual(ids,set(F.FIXTURES))
+        self.assertEqual(ids,set(F.FIXTURES)|{M.CASE_ID})
         for k in ids:
             self.assertEqual(R.CASES[k]["checks"],[k])
             self.assertIn({"mode":"headless","runner":"qa_host_runner.py","partial":k not in F.COMPLETE_SERVER_CASES},coverage[k])
@@ -32,7 +33,7 @@ class FixtureBoundary(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(R.run_all(a),2)
             result=json.loads((root/"summary.json").read_text())
-            self.assertEqual(result["counts"]["BLOCKED"],5)
+            self.assertEqual(result["counts"]["BLOCKED"],6)
             self.assertEqual(result["counts"]["PASS"],0)
             self.assertEqual(result["visual_status"],"NOT_RUN")
 

@@ -3,13 +3,13 @@ QAMedia={}
 local A=QAMedia
 local routes={['QA.CLIENT.NUI.READY']='ready',['QA.CLIENT.OVERLAY']='overlay',['QA.CLIENT.NUI.DUI']='dui',
  ['QA.CLIENT.INPUT']='input',['QA.CLIENT.CAPTURE.NATIVE']='capture',['QA.CLIENT.CAPTURE.OVERHEAD']='overhead',
- ['QA.EXT.VISE.UI.PHONE-LANG']='phone'}
+ ['QA.EXT.VISE.UI.PHONE-LANG']='phone',['QA.EXT.TRAINER.UI.LOCALE']='locale',['QA.EXT.TRAINER.UI.ROLE']='role'}
 function A.supports(id)return routes[id]~=nil end
 local active,seq=nil,0
 local function finite(v,a,b)return type(v)=='number' and v==v and v>=a and v<=b end
 local function integer(v,a,b)return finite(v,a,b) and v%1==0 end
 local function current(c)
- if type(c)~='table' or c.mode~='local-visual' or c.authorized~=true or not integer(c.token,1,0x7fffffff) or not integer(c.rev,1,0x7fffffff) or type(c.current)~='function' then return false end
+ if type(c)~='table' or (c.mode~='local-visual' and not(c.mode=='remote-visual' and c.roleOnly==true)) or c.authorized~=true or not integer(c.token,1,0x7fffffff) or not integer(c.rev,1,0x7fffffff) or type(c.current)~='function' then return false end
  local ok,v=pcall(c.current);return ok and v==true
 end
 local function call(e,n,...)
@@ -69,6 +69,12 @@ function A.ack(d)
  elseif route=='phone' then
   if d.action~='observe' or d.languageChanged~=true or d.layoutChanged~=true or d.navigationRestored~=true then return false,'Synthetic phone readback invalid' end
   a.languageChanged=true;a.layoutChanged=true;a.navigationRestored=true
+ elseif route=='locale' then
+  if s.c.mode~='local-visual' or d.action~='observe' or d.english~=true or d.spanish~=true or d.stableIds~=true or d.layout~=true or d.restored~=true then return false,'Real Inspector locale readback invalid' end
+  a.english=true;a.spanish=true;a.stableIds=true;a.layout=true;a.restored=true
+ elseif route=='role' then
+  if d.action~='observe' or d.profile~=s.c.mode or d.controlsMatch~=true or d.stable~=true or type(d.denied)~='boolean' or (s.c.mode=='remote-visual' and d.denied~=true) then return false,'Actual private role readback or negative callback invalid' end
+  a.profile=d.profile;a.controlsMatch=true;a.stable=true;a.denied=d.denied
  else return false,'No page acknowledgement for this route' end
  s.ack=a;return true
 end
@@ -154,7 +160,9 @@ local function browser(s,m)
  if s.route=='ready'then add(m,'pageReady',a.ready);return 'Own page acknowledged current revision; pre-load/native helper startup not certified.'
  elseif s.route=='overlay'then ensure(math.abs(a.alpha-.45)<.03,'DOM alpha differs');add(m,'computedAlpha',a.alpha);add(m,'visible',a.visible);add(m,'width',a.width,'px');add(m,'height',a.height,'px');return 'Own DOM overlay alpha/layout readback; no in-game compositor, frame-time or pixel certification.'
  elseif s.route=='input'then add(m,'voluntaryButtonCount',a.clickCount);return 'One explicit QA DOM button action acknowledged; raw keyboard/gamepad/ESC ownership unverified.'
- elseif s.route=='phone'then add(m,'languageChanged',a.languageChanged);add(m,'layoutChanged',a.layoutChanged);add(m,'navigationRestored',a.navigationRestored);return 'Synthetic own phone UI language/layout/navigation readback; no actual game phone or replicated animation.' end
+ elseif s.route=='phone'then add(m,'languageChanged',a.languageChanged);add(m,'layoutChanged',a.layoutChanged);add(m,'navigationRestored',a.navigationRestored);return 'Synthetic own phone UI language/layout/navigation readback; no actual game phone or replicated animation.'
+ elseif s.route=='locale'then add(m,'english',a.english);add(m,'spanish',a.spanish);add(m,'stableIds',a.stableIds);add(m,'layout',a.layout);add(m,'restored',a.restored);return 'Real Inspector shell changed between ES/EN with unchanged case IDs/filters and restored language. Authored catalog/guide text and external trainers are not translated or tested.'
+ elseif s.route=='role'then add(m,'profile',a.profile);add(m,'controlsMatch',a.controlsMatch);add(m,'stable',a.stable);add(m,'unauthorizedCallbacksDenied',a.profile=='remote-visual' and tostring(a.denied) or 'not attempted in local grant');return 'Actual private profile DOM controls observed; remote-visual lab additionally rejects private-only NUI callbacks. Public production, role revocation and server-side ACL require separate tests.' end
 end
 local function dui(s,m)
  local e=s.e
@@ -194,7 +202,7 @@ local function dui(s,m)
  return 'Own DUI page became available, acknowledged two distinct DOM state updates and received one native DUI mouse click. Picture capture/world texture assignment and actual rendered pixels not certified.'
 end
 function A.run(id,c)
- if not routes[id] or not current(c) or active then return false,'Private local grant required or previous probe active' end
+ if not routes[id] or not current(c) or active or (c.mode~='local-visual' and routes[id]~='role') then return false,'Private authorized probe required or previous probe active' end
  local e=c.env or _ENV;if type(e.CreateThread)~='function' or type(e.Wait)~='function' or type(e.GetGameTimer)~='function' then return false,'Runtime thread/timer unavailable' end
  seq=seq+1;local s={id=id,route=routes[id],c=c,e=e,nonce=seq};active=s
  local started,why=pcall(e.CreateThread,function()

@@ -17,6 +17,7 @@ local verifiedModels={
 }
 
 Q.byId={
+    V6={adapter='passing',coverage='PARTIAL',detail='Two owned local NPC-driven vehicles in separate opposing lanes; measured concurrent motion and relative-order crossing, no high-speed or player/remote replication certification.'},
     V14={adapter='contact',target='vehicle',coverage='PARTIAL',detail='Owned local NPC-driven car physically pushes exact empty unfrozen local target car; contact and forward displacement measured. Pushing by hand and shared ownership remain untested.'},
     X2={adapter='contact',target='vehicle',coverage='PARTIAL',detail='Exact local driven/parked car contact and target displacement; another player owning the target and remote collision replication untested.'},
     X7={adapter='contact',target='prop',coverage='PARTIAL',detail='Owned local car and documented dynamic prop exact pair contact plus forward displacement while both unfrozen. Remote collision replication untested.'},
@@ -64,7 +65,6 @@ Q.byId={
 local reasons={
     V2='Simultaneous seat contention requires two real consenting actors and authoritative seat reports.',
     V3='Natural jacking semantics need verified task-flag definitions and two consenting test actors.',
-    V6='Passing another player fast requires two consenting actors and an isolated road circuit.',
     V8='Passenger shooting is a separate multi-actor combat test, not a local parked preview.',
     V11='Owner disconnect needs two game clients, server leases and isolated fixture entities.',
     V12='Two game clients plus controlled network impairment and logs; not local playback.',
@@ -1173,6 +1173,134 @@ local function runContact(id,ctx,e,s,metrics)
     while ctx.isCurrent() and not s.closed do e.Wait(250);if ctx.isCurrent() then baseGuard()end end
 end
 
+-- Two own NPC drivers in physically separated parallel lanes. Opposing natural
+-- drives prove a relative-order crossing, not merely two moving coordinates.
+local function runPassing(id,ctx,e,s,metrics)
+    if not (ctx.config and ctx.config.allowDriving==true) then bad('Dual-driver passing requires explicit long isolated grant')end
+    requireFns(e,functions.vehicle)
+    requireFns(e,{'GetEntityForwardVector','GetModelDimensions','IsEntityFrozen','GetEntityCollisionDisabled',
+        'IsEntityTouchingEntity','TaskVehicleDriveToCoord','OverrideVehicleMaxSpeed','TaskEnterVehicle',
+        'ClearPedTasks','GetVehiclePedIsIn','SetVehicleDoorsLocked','vector3'})
+    if type(e.Citizen)~='table' or type(e.Citizen.PointerValueVector)~='function' then bad('Model bounds pointer API unavailable')end
+    local p,v=playerOrigin(e);if e.IsPedInAnyVehicle(v,false)~=false then bad('Viewer on foot required')end
+    local k=verifiedVehicleKey(e,'lowline')
+    local claim=loadModel(ctx,e,s,k,metrics,'Passing model ready')
+    local lo,hi=e.GetModelDimensions(k,e.Citizen.PointerValueVector(),e.Citizen.PointerValueVector())
+    if not point(lo) or not point(hi) or hi.x<=lo.x or hi.y<=lo.y or hi.z<=lo.z then bad('Fixture vehicle dimensions unavailable')end
+    local rx,ry=math.max(math.abs(lo.x),math.abs(hi.x)),math.max(math.abs(lo.y),math.abs(hi.y))
+    local radius=math.sqrt(rx*rx+ry*ry)
+    if radius<0.5 or radius>3.2 or hi.z-lo.z>3 then bad('Passing vehicle outside bounded model envelope')end
+    local start=ground(e,p,p.x+9,p.y);nearbyClear(e,start,{[v]=true},radius+2)
+    local a=spawnOwnedVehicle(ctx,e,s,metrics,k,start,0,true,'Passing vehicle A',function()
+        if d2(e.GetEntityCoords(v,false),p)>9 then bad('Viewer moved during passing preparation')end
+        nearbyClear(e,start,{[v]=true},radius+2)
+    end)
+    s.releaseClaim(claim)
+    local f=e.GetEntityForwardVector(a.handle)
+    if not point(f) or math.abs(f.z)>0.2 then bad('Passing scene direction unavailable')end
+    local norm=math.sqrt(f.x*f.x+f.y*f.y)
+    if norm<0.5 or norm>1.5 then bad('Invalid passing direction')end
+    local dx,dy=f.x/norm,f.y/norm;local length=12;local lanes=2*radius+2.5
+    local function offset(t,side)
+        local q=ground(e,p,start.x+dx*t-dy*side,start.y+dy*t+dx*side)
+        if math.abs(q.z-start.z)>0.35 then bad('Passing corridor not level')end;return q
+    end
+    local origins={start,offset(length,lanes)};local dests={offset(length,0),offset(0,lanes)}
+    local skip={[v]=true,[a.handle]=true}
+    local function corridor()
+        for side=0,1 do for step=0,6 do
+            local q=offset(length*step/6,side*lanes)
+            if d2(q,p)<(radius+3)^2 or d2(q,p)>30^2 then bad('Passing corridor approaches viewer or exceeds lab radius')end
+            nearbyClear(e,q,skip,radius+1.5)
+        end end
+    end
+    corridor()
+    local b=spawnOwnedVehicle(ctx,e,s,metrics,k,origins[2],180,true,'Passing vehicle B',function()
+        if not emptyVehicle(e,s,a) or d2(e.GetEntityCoords(v,false),p)>9 then bad('Passing fixture changed')end;corridor()
+    end)
+    skip[b.handle]=true
+    local bf=e.GetEntityForwardVector(b.handle)
+    if not point(bf) or math.abs(bf.z)>0.2 or bf.x*dx+bf.y*dy> -0.8 then bad('Second vehicle does not face opposite lane direction')end
+    local cars={a,b};local actors,seats={},{}
+    for i,c in ipairs(cars)do
+        local npcAt=offset(i==1 and 0 or length,i==1 and -(radius+1.5) or lanes+radius+1.5)
+        if d2(npcAt,p)<9 or d2(npcAt,p)>30^2 then bad('Driver staging outside lab envelope')end
+        nearbyClear(e,npcAt,skip,1.8)
+        local pc=loadModel(ctx,e,s,modelPed,metrics,'Passing actor model ready')
+        still(ctx);nearbyClear(e,npcAt,skip,1.8)
+        if not emptyVehicle(e,s,c) then bad('Passing car no longer empty')end
+        local h=e.CreatePed(4,modelPed,npcAt.x,npcAt.y,npcAt.z,0,false,false)
+        local actor=s.addEntity(h,modelPed,'ped');s.releaseClaim(pc);actors[i]=actor;skip[h]=true
+        e.SetBlockingOfNonTemporaryEvents(h,true)
+        local seat=e.GetDriverSeatIndex(c.handle)
+        if not integer(seat) or seat< -1 or seat>31 or e.IsVehicleSeatFree(c.handle,seat)~=true then bad('Passing driver seat unavailable')end;seats[i]=seat
+    end
+    local function driverOwned(i,requireSeat)
+        local c,actor,seat=cars[i],actors[i],seats[i]
+        if not s.localEntity(c,'vehicle') or not s.localEntity(actor,'ped') or e.GetVehicleNumberOfPassengers(c.handle)~=0 then return false end
+        local h=e.GetPedInVehicleSeat(c.handle,seat)
+        if requireSeat then return h==actor.handle and e.GetVehiclePedIsIn(actor.handle,false)==c.handle end
+        return h==0 or h==actor.handle
+    end
+    local function guard(requireSeat)
+        still(ctx);if d2(e.GetEntityCoords(v,false),p)>9 then bad('Passing viewer moved')end
+        local positions,along={},{}
+        for i,c in ipairs(cars)do
+            if not driverOwned(i,requireSeat) or e.GetEntityCollisionDisabled(c.handle)~=false then bad('Passing fixture ownership or occupancy changed')end
+            local q=e.GetEntityCoords(c.handle,false);if not point(q) or d2(q,p)<(radius+3)^2 or d2(q,p)>30^2 then bad('Passing actor out of bounded scene')end
+            local x,y=q.x-start.x,q.y-start.y;local t=x*dx+y*dy;local cross=-x*dy+y*dx
+            if t< -1 or t>length+1 or math.abs(cross-(i-1)*lanes)>0.75 or math.abs(q.z-start.z)>1.5 then bad('Passing driver left its separated lane')end
+            nearbyClear(e,q,skip,radius+1.5);positions[i]=q;along[i]=t
+        end
+        if d2(positions[1],positions[2])<(2*radius+0.5)^2 or e.IsEntityTouchingEntity(a.handle,b.handle)~=false then bad('Passing pair crossed safe separation; no collision allowed')end
+        return along
+    end
+    for i,c in ipairs(cars)do
+        local h=actors[i].handle;guard(false)
+        e.SetVehicleDoorsLocked(c.handle,1);e.TaskEnterVehicle(h,c.handle,10000,seats[i],1.0,1)
+        expect(ctx,e,function()guard(false)end,10000,function()return driverOwned(i,true)end,'Natural passing driver entry not observed')
+    end
+    if not ctx.track(actors[1].handle,'ped')then bad('Passing camera actor unavailable')end
+    local initial=guard(true);if initial[2]-initial[1]<10 then bad('Initial relative ordering invalid')end
+    corridor()
+    local moving={}
+    local function stopOwned(i)
+        if not moving[i] then return true end
+        if not driverOwned(i,true)then s.protectedVehicles[cars[i].handle]=true;return false end
+        e.ClearPedTasks(actors[i].handle,false,false);e.FreezeEntityPosition(cars[i].handle,true);moving[i]=false;return true
+    end
+    s.beforeVehicles[#s.beforeVehicles+1]=function()
+        local aa,bb=stopOwned(1),stopOwned(2);return aa and bb
+    end
+    for i,c in ipairs(cars)do
+        guard(true);e.OverrideVehicleMaxSpeed(c.handle,2.0);moving[i]=true;e.FreezeEntityPosition(c.handle,false)
+        local dest=dests[i];e.TaskVehicleDriveToCoord(actors[i].handle,c.handle,e.vector3(dest.x,dest.y,dest.z),2.0,0,0,786603,4.0,-1.0)
+    end
+    report(ctx,'Two own drivers on separated bounded lanes','PLAYBACK','RUNNING',metrics)
+    local at=time(e);local peak={0,0};local travel={0,0};local both=0;local samples=0;local final
+    repeat
+        local t=guard(true);final=t[1]-t[2];samples=samples+1
+        local active=true
+        for i,c in ipairs(cars)do
+            local speed=e.GetEntitySpeed(c.handle)
+            if not finite(speed) or speed<0 or speed>3.5 or e.IsEntityFrozen(c.handle)~=false then bad('Passing driver exceeded speed envelope or is frozen')end
+            peak[i]=math.max(peak[i],speed);if speed<0.2 then active=false end
+        end
+        travel[1]=math.max(travel[1],t[1]-initial[1]);travel[2]=math.max(travel[2],initial[2]-t[2])
+        if active then both=both+1 end
+        if final>=1.5 and travel[1]>=5 and travel[2]>=5 and both>=5 then break end
+        e.Wait(50)
+    until elapsed(e,at)>=10000
+    if final<1.5 or travel[1]<5 or travel[2]<5 or both<5 then bad('No measured two-driver relative-order passing with actual simultaneous motion')end
+    guard(true);if not stopOwned(1) or not stopOwned(2)then bad('Passing actor changed before stop')end
+    local result={};metric(result,'Relative order before',initial[1]-initial[2],'m');metric(result,'Relative order after',final,'m')
+    metric(result,'Both drivers moving samples',both);metric(result,'Driver A path',travel[1],'m');metric(result,'Driver B path',travel[2],'m')
+    metric(result,'Driver A peak',peak[1],'m/s');metric(result,'Driver B peak',peak[2],'m/s')
+    for _,m in ipairs(metrics)do result[#result+1]=m end
+    report(ctx,'LOCAL PREVIEW · '..id.detail,'PLAYBACK','INCONCLUSIVE',result)
+    while ctx.isCurrent() and not s.closed do e.Wait(250);if ctx.isCurrent() then guard(true)end end
+end
+
 function Q.run(case,ctx)
     local id=Q.byId[case]
     if not id then return false,Q.blocked[case] or 'No vehicle adapter for this case' end
@@ -1191,6 +1319,7 @@ function Q.run(case,ctx)
         elseif id.adapter=='water' then runWater(id,ctx,e,s,metrics)
         elseif id.adapter=='traffic' then runTraffic(id,ctx,e,s,metrics)
         elseif id.adapter=='contact' then runContact(id,ctx,e,s,metrics)
+        elseif id.adapter=='passing' then runPassing(id,ctx,e,s,metrics)
         else runVehicle(id,ctx,e,s,metrics) end
     end,function(x)return x end)
     s.cleanup()

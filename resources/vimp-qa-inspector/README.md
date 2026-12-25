@@ -1,7 +1,7 @@
 # VI:MP QA Inspector (experimental)
 Private, opt-in quality assurance for the VI:MP project. This resource contains a
 421-case catalog, orbital camera and a local automatic traversal, plus a host
-runner using exact bot lanes and Rust test names. The test catalog is a
+runner using exact bot lanes, server fixtures, and pinned source tests. The test catalog is a
 specification, **not a statement of completed or certified coverage**.
 
 ## Run the local Inspector
@@ -58,10 +58,10 @@ python host/qa_host_runner.py list
 python host/qa_host_runner.py run F2 --out evidence/f2 --server-bin /path/to/vimp-server --bot-bin /path/to/vimp-bot
 python host/qa_host_runner.py run-all --out evidence/headless --repo /path/to/VI-MP --server-bin /path/to/vimp-server --bot-bin /path/to/vimp-bot
 ```
-`run-all` runs all 170 registered headless recipes serially, snapshots a summary
+`run-all` runs all registered headless recipes serially, snapshots a summary
 after each case, and can resume in a new output directory using `--start-at`.
 It starts only owned disposable IPv4 loopback servers, never a public server.
-Use `--kind bot_socket`, `--kind sim_tests`, `--kind real_fixture` or `--kind bot_scenario` to restrict the run.
+Use `python host/qa_host_runner.py run-all --help` to list available recipe kinds and restrict the run.
 The game client is not opened by the host runner. Headless PASS is not visual PASS.
 
 ## Acceptance and outstanding work
@@ -69,13 +69,17 @@ Current catalog: 421 entries; 261 had some executable local/lab/headless route
 in the v0.8 baseline, 160 had no execution adapter. All 421 are traversable by
 the new local coordinator, **not all are executable or remotely validated**.
 A missing runner is BLOCKED; partial local playback is INCONCLUSIVE. The host
-runner is a separate entry point, not falsely connected to the Inspector.
+runner also works from the Inspector when the console enables the private host
+bridge and the operator starts its trusted local companion. See [HOST-BRIDGE.md](HOST-BRIDGE.md)
+for the combined mode, per-case local/headless results, and resume instructions.
+No companion running means no host execution. Use the live coverage audit below
+rather than relying on a stale count in this README.
 Full completion requires an automatically executable, scene-specific,
 end-to-end stimulus and observation for every case, including remote actor
 identity / ownership and video or verified native readback. Missing verified
 natives/fixtures stay blocked, never substitute unrelated actions or fabricate
-PASS. Camera capture tests still require explicit per-attempt consent;
-unattended capture cases are blocked. Do not enable this resource in releases
+PASS. Camera capture tests require explicit per-case or per-run consent;
+unconsented capture cases are blocked. Do not enable this resource in releases
 or public server configs until reviewed and the remaining coverage is completed.
 
 ## Tests (native boundary mocks)

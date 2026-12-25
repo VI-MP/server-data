@@ -20,3 +20,5 @@
 #guideExport{width:100%;background:#100d18;color:#eee;border:1px solid #695469;margin-top:8px;box-sizing:border-box;resize:vertical}
 
 .adapter-modes{display:flex;flex-wrap:wrap;gap:4px}.adapter-mode{font-size:10px;background:#32253c;color:#f5e3e9;padding:4px 6px;border-radius:3px}.adapter-badge{display:block;font-size:9px;color:#c9b6d0;letter-spacing:.5px;margin-top:3px}.case .adapter-badge{opacity:.85}
+
+#qaLocale{font:inherit;font-weight:700;font-size:11px;background:#171422;border:1px solid #57475e;color:var(--ink);padding:5px;border-radius:4px;min-width:48px} #qaLocaleNote{display:block;color:var(--faint);font-size:10px;margin:2px 0 6px}

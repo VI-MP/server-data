@@ -1,0 +1,2077 @@
+{
+  "schema": 1,
+  "reference_commit": "8ad6933f62c604020bf4eb75e937ad7e924cb946",
+  "cases": {
+    "F1": {
+      "mode": "bot_socket",
+      "checks": [
+        "turn"
+      ],
+      "scope": "Stationary heading changes, with holding intervals.",
+      "result_scope": "headless only; no visual certification",
+      "sim_checks": [
+        {
+          "target": "server-sim",
+          "name": "motion_controls_and_melee_reach_the_others"
+        }
+      ],
+      "id": "F1",
+      "title": "Standing still, turning on the spot",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "F2": {
+      "mode": "bot_socket",
+      "checks": [
+        "gait"
+      ],
+      "scope": "Deterministic gait changes. A game client must confirm animation and actual gait transitions.",
+      "result_scope": "headless only; no visual certification",
+      "id": "F2",
+      "title": "Walking, jogging, running, sprinting and the changes between them",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "F3": {
+      "mode": "bot_socket",
+      "checks": [
+        "stopturn"
+      ],
+      "scope": "Stops, direction changes and strafe stimulus; confirm distance and presentation from the live client.",
+      "result_scope": "headless only; no visual certification",
+      "sim_checks": [
+        {
+          "target": "bot-lanes",
+          "name": "every_lane_is_seen_as_it_is"
+        }
+      ],
+      "id": "F3",
+      "title": "Sudden stops, 180° turns, strafing",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "F5": {
+      "mode": "bot_socket",
+      "checks": [
+        "crouch"
+      ],
+      "scope": "Crouched movement; compare both stance transitions and gait in the live client.",
+      "result_scope": "headless only; no visual certification",
+      "id": "F5",
+      "title": "Crouching, stealth",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "F7": {
+      "mode": "bot_socket",
+      "checks": [
+        "jump",
+        "runjump"
+      ],
+      "scope": "Standing and running takeoff; verify landing and drift in the game.",
+      "result_scope": "headless only; no visual certification",
+      "id": "F7",
+      "title": "Jumping (standing, running)",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "F14": {
+      "mode": "bot_socket",
+      "checks": [
+        "injured"
+      ],
+      "scope": "Alternating healthy/injured locomotion; a live run is needed to verify animation.",
+      "result_scope": "headless only; no visual certification",
+      "id": "F14",
+      "title": "Walking hurt (low health)",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "F15": {
+      "mode": "bot_socket",
+      "checks": [
+        "teleport"
+      ],
+      "scope": "Marked displacement; also repeat with script/respawn/command paths on a live source.",
+      "result_scope": "headless only; no visual certification",
+      "id": "F15",
+      "title": "Teleports (scripts, respawn, `/tp`)",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "L5": {
+      "mode": "bot_socket",
+      "checks": [
+        "rifle"
+      ],
+      "scope": "Holster, draw and hold; also compare switching between two equipped weapons.",
+      "result_scope": "headless only; no visual certification",
+      "id": "L5",
+      "title": "Weapon in the hand, switching weapons",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "L6": {
+      "mode": "bot_socket",
+      "checks": [
+        "rifle"
+      ],
+      "scope": "Holstered rifle on the remote player before and after draw.",
+      "result_scope": "headless only; no visual certification",
+      "id": "L6",
+      "title": "Weapons carried on the body",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "C1": {
+      "mode": "bot_socket",
+      "checks": [
+        "aim"
+      ],
+      "scope": "Observer watches weapon pose and target direction; fast sweep needs a live source.",
+      "result_scope": "headless only; no visual certification",
+      "id": "C1",
+      "title": "Aiming (weapon up, where to)",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "C2": {
+      "mode": "bot_socket",
+      "checks": [
+        "shoot"
+      ],
+      "scope": "Single repeatable pistol actor and synthetic zero-damage shot events.",
+      "result_scope": "headless only; no visual certification",
+      "id": "C2",
+      "title": "Firing (every shot)",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "C7": {
+      "mode": "bot_socket",
+      "checks": [
+        "shoot",
+        "melee"
+      ],
+      "scope": "Paired punch-like melee stimulus only; live source for kick/knife/takedown.",
+      "result_scope": "headless only; no visual certification",
+      "sim_checks": [
+        {
+          "target": "server-sim",
+          "name": "motion_controls_and_melee_reach_the_others"
+        }
+      ],
+      "id": "C7",
+      "title": "Melee: punch, kick, knife, takedown",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "C8": {
+      "mode": "bot_socket",
+      "checks": [
+        "reload"
+      ],
+      "scope": "Fixed reload stimulus; this does not validate the observer's reload presentation.",
+      "result_scope": "headless only; no visual certification",
+      "id": "C8",
+      "title": "Reloading",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "V1": {
+      "mode": "bot_socket",
+      "checks": [
+        "carride"
+      ],
+      "scope": "Driver door/seat loop only; live passenger seat and late-join checks remain.",
+      "result_scope": "headless only; no visual certification",
+      "id": "V1",
+      "title": "Walking to a car and getting in (driver, passenger)",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "V4": {
+      "mode": "bot_socket",
+      "checks": [
+        "carride"
+      ],
+      "scope": "Ordinary exit only; a live actor covers exit at speed.",
+      "result_scope": "headless only; no visual certification",
+      "id": "V4",
+      "title": "Getting out, jumping out of a moving car",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "V5": {
+      "mode": "bot_socket",
+      "checks": [
+        "car"
+      ],
+      "scope": "Straight, reverse and braking; live source for curved paths, drifts and burnouts.",
+      "result_scope": "headless only; no visual certification",
+      "id": "V5",
+      "title": "Driving: straights, bends, drifts, handbrake, burnouts",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "V10": {
+      "mode": "bot_socket",
+      "checks": [
+        "steer"
+      ],
+      "scope": "Parked vehicle stimulus; a live run must also cover owner leaving and late join.",
+      "result_scope": "headless only; no visual certification",
+      "sim_checks": [
+        {
+          "target": "server-sim",
+          "name": "a_car_left_parked_stays_in_everyones_game"
+        }
+      ],
+      "id": "V10",
+      "title": "A car left parked",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "D2": {
+      "mode": "bot_socket",
+      "checks": [
+        "doors"
+      ],
+      "scope": "Alternates closed and one open panel at a time. Use a compatible four-door vehicle.",
+      "result_scope": "headless only; no visual certification",
+      "sim_checks": [
+        {
+          "target": "server-sim",
+          "name": "a_door_opened_on_a_copy_reaches_the_cars_owner"
+        }
+      ],
+      "id": "D2",
+      "title": "Doors, hood and trunk open or shut",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "D4": {
+      "mode": "bot_socket",
+      "checks": [
+        "lights"
+      ],
+      "scope": "Off, low and high beam phases; verify actual light output in the observer.",
+      "result_scope": "headless only; no visual certification",
+      "id": "D4",
+      "title": "Headlights, high beams",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "D5": {
+      "mode": "bot_socket",
+      "checks": [
+        "hazards"
+      ],
+      "scope": "Left, right, and both; visually check flash and exit behavior.",
+      "result_scope": "headless only; no visual certification",
+      "id": "D5",
+      "title": "Indicators, hazard lights",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "D6": {
+      "mode": "bot_socket",
+      "checks": [
+        "ambulance"
+      ],
+      "scope": "Horn epochs; check game audio against the horn-on intervals.",
+      "result_scope": "headless only; no visual certification",
+      "id": "D6",
+      "title": "Horn",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "D7": {
+      "mode": "bot_socket",
+      "checks": [
+        "ambulance"
+      ],
+      "scope": "Siren lights-only, sound-on and off epochs.",
+      "result_scope": "headless only; no visual certification",
+      "id": "D7",
+      "title": "Siren lights and sound",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "D8": {
+      "mode": "bot_socket",
+      "checks": [
+        "engine"
+      ],
+      "scope": "Explicit engine on/off/on while parked; compare sound and state at the observer.",
+      "result_scope": "headless only; no visual certification",
+      "id": "D8",
+      "title": "Engine on and off",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "D10": {
+      "mode": "bot_socket",
+      "checks": [
+        "vehhealth"
+      ],
+      "scope": "Normalized engine/body changes with return to baseline; smoke and fire not asserted.",
+      "result_scope": "headless only; no visual certification",
+      "sim_checks": [
+        {
+          "target": "server-sim",
+          "name": "a_vehicles_state_node_reaches_whoever_joins_later"
+        }
+      ],
+      "id": "D10",
+      "title": "Body and engine health, smoke, fire under the hood",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "D11": {
+      "mode": "bot_socket",
+      "checks": [
+        "detach"
+      ],
+      "scope": "Driver door detach stimulus only; dents, bumpers and other panels remain.",
+      "result_scope": "headless only; no visual certification",
+      "sim_checks": [
+        {
+          "target": "server-sim",
+          "name": "deformation_survives_loss_late_negotiation_scope_and_handover"
+        }
+      ],
+      "id": "D11",
+      "title": "Dents, bumpers and panels falling off",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "D12": {
+      "mode": "bot_socket",
+      "checks": [
+        "tyrewindow"
+      ],
+      "scope": "Slot zero tyre and window sequence; verify each on a supported fixture.",
+      "result_scope": "headless only; no visual certification",
+      "sim_checks": [
+        {
+          "target": "server-sim",
+          "name": "a_window_broken_on_a_copy_reaches_the_cars_owner"
+        }
+      ],
+      "id": "D12",
+      "title": "Burst tyres, broken windows",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "D17": {
+      "mode": "bot_socket",
+      "checks": [
+        "dirt"
+      ],
+      "scope": "Four repeatable dirt epochs, including a return to clean.",
+      "result_scope": "headless only; no visual certification",
+      "id": "D17",
+      "title": "Dirt, a washed car",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "R5": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_late_joiner_gets_the_name_and_model_with_30_percent_loss"
+        },
+        {
+          "target": "server-sim",
+          "name": "the_player_list_has_everyone_far_or_near_and_follows_joins_and_leaves"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered. The turn stimulus alone does not establish a join/range/drop witness.",
+      "result_scope": "headless only; no visual certification",
+      "sim_checks": [
+        {
+          "target": "server-sim",
+          "name": "a_late_joiner_gets_the_name_and_model_with_30_percent_loss"
+        },
+        {
+          "target": "server-sim",
+          "name": "the_player_list_has_everyone_far_or_near_and_follows_joins_and_leaves"
+        }
+      ],
+      "stimulus_lanes": [
+        "turn"
+      ],
+      "id": "R5",
+      "title": "A player joins near me",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "R6": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "range_decides_who_is_known"
+        },
+        {
+          "target": "server-sim",
+          "name": "player_scope_events_fire_when_players_enter_and_leave_range"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered. The turn stimulus alone does not establish a join/range/drop witness.",
+      "result_scope": "headless only; no visual certification",
+      "sim_checks": [
+        {
+          "target": "server-sim",
+          "name": "range_decides_who_is_known"
+        },
+        {
+          "target": "server-sim",
+          "name": "player_scope_events_fire_when_players_enter_and_leave_range"
+        }
+      ],
+      "stimulus_lanes": [
+        "turn"
+      ],
+      "id": "R6",
+      "title": "A player comes into range (300 m) or leaves it (350 m)",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "R7": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "quit_puts_everyone_out_with_its_reason"
+        },
+        {
+          "target": "server-sim",
+          "name": "the_player_list_has_everyone_far_or_near_and_follows_joins_and_leaves"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered. The turn stimulus alone does not establish a join/range/drop witness.",
+      "result_scope": "headless only; no visual certification",
+      "sim_checks": [
+        {
+          "target": "server-sim",
+          "name": "quit_puts_everyone_out_with_its_reason"
+        },
+        {
+          "target": "server-sim",
+          "name": "the_player_list_has_everyone_far_or_near_and_follows_joins_and_leaves"
+        }
+      ],
+      "stimulus_lanes": [
+        "turn"
+      ],
+      "id": "R7",
+      "title": "A player leaves or loses the connection",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "F8": {
+      "mode": "bot_socket",
+      "checks": [
+        "climb"
+      ],
+      "scope": "Climb lane stimulus only; surface and ladder variants are not established.",
+      "result_scope": "headless only; no visual certification",
+      "id": "F8",
+      "title": "Vaulting a fence, climbing a wall, a ladder",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "F9": {
+      "mode": "bot_socket",
+      "checks": [
+        "fall"
+      ],
+      "scope": "Fall lane only; landing/rolling remain visual.",
+      "result_scope": "headless only; no visual certification",
+      "id": "F9",
+      "title": "Falling, landing, rolling",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "F10": {
+      "mode": "bot_socket",
+      "checks": [
+        "ragdoll"
+      ],
+      "scope": "Ragdoll lane only; physical collision and cause are not checked.",
+      "result_scope": "headless only; no visual certification",
+      "id": "F10",
+      "title": "Ragdoll (run over, explosion, tripping)",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "F11": {
+      "mode": "bot_socket",
+      "checks": [
+        "swim"
+      ],
+      "scope": "Swim lane only; real water/diving presentation separate.",
+      "result_scope": "headless only; no visual certification",
+      "id": "F11",
+      "title": "Swimming, diving, under water",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "F12": {
+      "mode": "bot_socket",
+      "checks": [
+        "chute"
+      ],
+      "scope": "Parachute lane; in-game free fall and landing separate.",
+      "result_scope": "headless only; no visual certification",
+      "id": "F12",
+      "title": "Free fall, parachute",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "F13": {
+      "mode": "bot_socket",
+      "checks": [
+        "cover"
+      ],
+      "scope": "Cover lane stimulus, not all cover types or blind fire.",
+      "result_scope": "headless only; no visual certification",
+      "id": "F13",
+      "title": "Taking cover, moving in cover, blind fire",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "C4": {
+      "mode": "bot_socket",
+      "checks": [
+        "duel",
+        "victim"
+      ],
+      "scope": "Paired virtual duel lane; actual native hits must be observed separately.",
+      "result_scope": "headless only; no visual certification",
+      "sim_checks": [
+        {
+          "target": "server-sim",
+          "name": "a_hit_reaches_its_victim_and_only_it"
+        },
+        {
+          "target": "server-sim",
+          "name": "weapon_shots_and_health"
+        }
+      ],
+      "id": "C4",
+      "title": "A shot hits a player",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "C5": {
+      "mode": "bot_socket",
+      "checks": [
+        "duel",
+        "victim",
+        "ragdoll"
+      ],
+      "scope": "Paired hit stimulus and ragdoll nodes; native reaction separate.",
+      "result_scope": "headless only; no visual certification",
+      "id": "C5",
+      "title": "Hit reactions (flinch, stagger, fall)",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "C11": {
+      "mode": "bot_socket",
+      "checks": [
+        "driveby",
+        "gunner"
+      ],
+      "scope": "Paired vehicle/passenger drive-by lanes.",
+      "result_scope": "headless only; no visual certification",
+      "id": "C11",
+      "title": "Drive-by (shooting from a car)",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "V8": {
+      "mode": "bot_socket",
+      "checks": [
+        "driveby",
+        "gunner"
+      ],
+      "scope": "Paired gunner and drive-by lanes.",
+      "result_scope": "headless only; no visual certification",
+      "id": "V8",
+      "title": "A passenger leaning out and shooting",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "V9": {
+      "mode": "bot_socket",
+      "checks": [
+        "jumpout"
+      ],
+      "scope": "Jump-out lane only; vehicle physics requires game.",
+      "result_scope": "headless only; no visual certification",
+      "id": "V9",
+      "title": "The driver gets out and the car rolls on",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "K6": {
+      "mode": "bot_socket",
+      "checks": [
+        "chute"
+      ],
+      "scope": "Parachute lane; aircraft exit is not established.",
+      "result_scope": "headless only; no visual certification",
+      "id": "K6",
+      "title": "Jumping out of a plane, parachute",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "L1": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_late_joiner_gets_the_name_and_model_with_30_percent_loss"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "L1",
+      "title": "Model (character, an NPC model set by a script)",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "L2": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_players_outfit_parts_reach_whoever_joins_later"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "L2",
+      "title": "Clothes, changing clothes",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "L3": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_players_outfit_parts_reach_whoever_joins_later"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "L3",
+      "title": "Hats, glasses, masks, props in the hand, hair",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "L11": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_speaker_learns_who_hears_them"
+        },
+        {
+          "target": "server-sim",
+          "name": "proximity_voice_stays_in_the_routing_bucket"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "L11",
+      "title": "Talking on voice chat",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "C6": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_death_is_told_with_its_killer"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "C6",
+      "title": "Headshots, death",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "C12": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_window_broken_on_a_copy_reaches_the_cars_owner"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "C12",
+      "title": "Shooting a vehicle (tyres, windows, engine, tank)",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "C15": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_dropped_weapon_is_seen_by_all_and_taken_once_with_20_percent_loss"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "C15",
+      "title": "Weapons dropped and picked up",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "C18": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "with_vimp_pvp_off_no_hit_arrives"
+        },
+        {
+          "target": "server-sim",
+          "name": "passive_mode_and_its_cooldowns"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_canceled_weapon_damage_event_is_not_delivered"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "C18",
+      "title": "Friendly fire, passive mode, teams",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "V2": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "seats_are_given_once_and_only_near"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_passenger_who_says_it_sits_at_the_held_wheel_keeps_its_seat_and_no_one_sees_it_move"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "V2",
+      "title": "Two players race for the same seat",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "V3": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_jack_takes_the_seat_and_tells_the_one_pulled_out"
+        },
+        {
+          "target": "server-sim",
+          "name": "with_jacking_off_a_jack_is_refused_as_taken"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "V3",
+      "title": "Pulling a driver out (jacking)",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "V7": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_ride_in_someone_elses_car"
+        },
+        {
+          "target": "server-sim",
+          "name": "scripts_read_seats_the_server_believes"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "V7",
+      "title": "Passengers in a player's car",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "V11": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "when_its_owner_leaves_the_nearest_takes_it_else_the_server_keeps_it"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "V11",
+      "title": "The owner leaves the server while driving",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "V12": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_ride_in_someone_elses_car"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "V12",
+      "title": "Two players in a car, the driver with lag",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "V14": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_car_pushed_while_no_one_drives_it_goes_to_the_pusher"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "V14",
+      "title": "Pushing a stopped car by hand or with another car",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "D1": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "tuning_replays_before_geometry_under_loss_and_survives_scope_and_handover"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_vehicle_plate_and_its_revision_survive_a_driver_change"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "D1",
+      "title": "Model, paint, parts, liveries",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "X2": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_parked_car_about_to_be_hit_is_the_drivers_before_the_crash"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "X2",
+      "title": "A car hits another player's parked car",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "N1": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "people_are_shared_after_hello_npcs_within_their_own_limit"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "N1",
+      "title": "Pedestrians walking near a player",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "N2": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "people_are_shared_after_hello_npcs_within_their_own_limit"
+        },
+        {
+          "target": "server-sim",
+          "name": "worldsync_shares_people_and_traffic_together_or_neither"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "N2",
+      "title": "Two players on the same street, both games made people",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "N3": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "npc_handover_preserves_entity_when_owner_releases"
+        },
+        {
+          "target": "server-sim",
+          "name": "npc_silent_handover_removes_when_no_one_reports"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "N3",
+      "title": "The owner walks away or leaves",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "T1": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "traffic_and_crime_sync_end_to_end"
+        },
+        {
+          "target": "server-sim",
+          "name": "worldsync_shares_people_and_traffic_together_or_neither"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "T1",
+      "title": "Moving traffic near a player",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "T2": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_parked_car_a_player_drives_is_no_longer_traffic"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "T2",
+      "title": "Parked cars",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "T3": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_parked_car_a_player_drives_is_no_longer_traffic"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "T3",
+      "title": "A player takes a car from the traffic (pulls the NPC driver out)",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "T7": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "worldsync_shares_people_and_traffic_together_or_neither"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "T7",
+      "title": "The traffic of two games overlaps",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "W1": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "an_explosion_reaches_the_others_once"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_canceled_explosion_event_is_not_told_nor_its_hit"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "W1",
+      "title": "Explosions (any cause)",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "W4": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "broken_world_objects_persist_for_late_joiners"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "W4",
+      "title": "Breakable objects (street lights, hydrants, fences, glass)",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "W8": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_dropped_weapon_is_seen_by_all_and_taken_once_with_20_percent_loss"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "W8",
+      "title": "Pickups (money, health, ammo, weapons on the map)",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "W9": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "games_are_told_the_servers_clock_and_weather"
+        },
+        {
+          "target": "server-sim",
+          "name": "clock_scale_changes_reach_both_capable_clients"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "W9",
+      "title": "Time of day and weather",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "W13": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "resources_and_script_events_over_a_lossy_network"
+        },
+        {
+          "target": "server-sim",
+          "name": "spawn_resources_load_and_compile"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "W13",
+      "title": "Entities made by scripts (props, cars, people from resources)",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "P3": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "traffic_and_crime_sync_end_to_end"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "P3",
+      "title": "A player commits a crime seen by another game's NPCs",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "I3": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_ride_in_someone_elses_car"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "I3",
+      "title": "Getting into the same car",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "I6": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_speaker_learns_who_hears_them"
+        },
+        {
+          "target": "server-sim",
+          "name": "proximity_voice_stays_in_the_routing_bucket"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "I6",
+      "title": "Proximity voice, in the car, by radio",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "I7": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "chat_reaches_everyone_who_shows_it_in_order_with_30_percent_loss"
+        },
+        {
+          "target": "server-sim",
+          "name": "global_blips_are_gated_and_follow_far_players_life_and_disconnects"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_display_name_reaches_who_sees_the_player_and_who_joins_later"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "I7",
+      "title": "Chat bubbles, names, map blips",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "R1": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_death_is_told_with_its_killer"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "R1",
+      "title": "A player dies (any cause)",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "R4": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_death_is_told_with_its_killer"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "R4",
+      "title": "Kill feed",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "Q1": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "bot-lanes",
+          "name": "every_lane_is_seen_as_it_is"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "Q1",
+      "title": "A steady 30–80 ms",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "Q2": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "proto-lib",
+          "name": "tests::a_round_trip_longer_than_the_wait_is_seen"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "Q2",
+      "title": "150–300 ms",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "Q3": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "bot-lanes",
+          "name": "every_lane_survives_a_bad_network"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "Q3",
+      "title": "Jitter (10–150 ms swings)",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "Q4": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "bot-lanes",
+          "name": "every_lane_survives_a_bad_network"
+        },
+        {
+          "target": "bot-lanes",
+          "name": "what_is_drawn_follows_the_bots"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_recording_replays_closely_with_10_percent_loss"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_recording_replays_closely_with_30_percent_loss"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "Q4",
+      "title": "5–30 % packet loss",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "Q5": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "bot-lanes",
+          "name": "an_outage_loses_nothing"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "Q5",
+      "title": "A spike: 1–3 s with nothing",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "Q6": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "every_pose_reaches_the_others_whatever_the_senders_rhythm"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "Q6",
+      "title": "The sender's frame rate drops (20 fps)",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "Q8": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_ride_in_someone_elses_car"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "Q8",
+      "title": "Two players in a car with very different pings",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "Q9": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_crowd_gets_its_poses_soon_in_few_datagrams"
+        },
+        {
+          "target": "server-sim",
+          "name": "soak_one_hour_keeps_counters_bounded"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "Q9",
+      "title": "Many players (32–64) and NPCs in one place",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "Q10": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "an_old_client_is_told_to_update"
+        },
+        {
+          "target": "server-sim",
+          "name": "an_older_client_without_a_session_number_is_welcomed_again"
+        },
+        {
+          "target": "server-sim",
+          "name": "phase0_defaults_keep_old_clients_working"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "Q10",
+      "title": "An older client or server",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "NET-X01": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_lost_welcome_or_a_late_hello_of_the_same_start_keeps_the_session"
+        },
+        {
+          "target": "server-sim",
+          "name": "an_older_client_without_a_session_number_is_welcomed_again"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_late_welcome_of_an_earlier_start_is_not_taken"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_late_hello_of_an_earlier_start_is_ignored"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_client_that_starts_over_from_the_same_address_is_heard_again"
+        },
+        {
+          "target": "server-sim",
+          "name": "coming_back_from_a_new_address_drops_the_old_session_at_once"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "NET-X01",
+      "title": "NET-X01",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "NET-X02": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "phase0_hello_net_batch_quant_and_session_token_spoof_protection"
+        },
+        {
+          "target": "server-sim",
+          "name": "phase0_defaults_keep_old_clients_working"
+        },
+        {
+          "target": "server-sim",
+          "name": "scoped_player_baseline_survives_the_first_snapshot_being_dropped_with_legacy_fallback"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "NET-X02",
+      "title": "NET-X02",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "NET-X03": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "proto-lib",
+          "name": "tests::every_message_round_trips"
+        },
+        {
+          "target": "proto-lib",
+          "name": "tests::garbage_and_truncated_messages_are_refused"
+        },
+        {
+          "target": "proto-lib",
+          "name": "tests::a_hello_in_windows_1252_still_decodes"
+        },
+        {
+          "target": "proto-lib",
+          "name": "blob::tests::tuning_round_trips_in_order_and_rejects_ambiguous_or_malformed_equipment"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "NET-X03",
+      "title": "NET-X03",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "NET-X04": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "proto-lib",
+          "name": "tests::long_names_are_cut_on_a_character_boundary"
+        },
+        {
+          "target": "proto-lib",
+          "name": "tests::packed_chunks_are_independent_and_never_larger"
+        },
+        {
+          "target": "proto-lib",
+          "name": "tests::quantized_positions_are_exact_to_the_edge_of_their_range_and_clamped_past_it"
+        },
+        {
+          "target": "proto-lib",
+          "name": "blob::tests::too_big_is_dropped_and_the_next_one_still_arrives"
+        },
+        {
+          "target": "server-sim",
+          "name": "movement_check_ignores_stale_and_nonfinite_poses_for_sampling"
+        },
+        {
+          "target": "server-sim",
+          "name": "tick_rate_and_range_stay_within_limits_and_welcome_says_the_rate"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "NET-X04",
+      "title": "NET-X04",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "NET-X05": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "proto-lib",
+          "name": "tests::the_receiver_orders_and_drops_repeats"
+        },
+        {
+          "target": "proto-lib",
+          "name": "tests::the_sender_resends_until_acked"
+        },
+        {
+          "target": "proto-lib",
+          "name": "tests::newest_wins_over_a_lossy_link_and_every_event_arrives_once_in_order"
+        },
+        {
+          "target": "proto-lib",
+          "name": "tests::n1_rel_batch_and_piggyback_ack_round_trip"
+        },
+        {
+          "target": "proto-lib",
+          "name": "tests::n2_rto_and_fast_retransmit_on_ack_gap"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "NET-X05",
+      "title": "NET-X05",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "NET-X06": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "proto-lib",
+          "name": "tests::versions_and_times_wrap"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_late_welcome_of_an_earlier_start_is_not_taken"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_late_hello_of_an_earlier_start_is_ignored"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "NET-X06",
+      "title": "NET-X06",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "NET-X07": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "the_shared_clock_is_known_within_a_few_ms"
+        },
+        {
+          "target": "server-sim",
+          "name": "events_arrive_once_in_order_and_on_time_with_30_percent_loss"
+        },
+        {
+          "target": "bot-lanes",
+          "name": "every_lane_survives_a_bad_network"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "NET-X07",
+      "title": "NET-X07",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "NET-X08": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "bot-lanes",
+          "name": "every_lane_is_seen_as_it_is"
+        },
+        {
+          "target": "bot-lanes",
+          "name": "every_lane_survives_a_bad_network"
+        },
+        {
+          "target": "bot-lanes",
+          "name": "what_is_drawn_follows_the_bots"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_recording_replays_closely_with_10_percent_loss"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_recording_replays_closely_with_30_percent_loss"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "NET-X08",
+      "title": "NET-X08",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "NET-X09": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "bot-lanes",
+          "name": "an_outage_loses_nothing"
+        },
+        {
+          "target": "server-sim",
+          "name": "npc_silent_handover_removes_when_no_one_reports"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_new_owner_that_sends_nothing_for_2_s_loses_the_car"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "NET-X09",
+      "title": "NET-X09",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "NET-X10": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_crowd_gets_its_poses_soon_in_few_datagrams"
+        },
+        {
+          "target": "server-sim",
+          "name": "soak_one_hour_keeps_counters_bounded"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "NET-X10",
+      "title": "NET-X10",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "NET-X11": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_big_download_is_paced_and_does_not_hold_back_nodes"
+        },
+        {
+          "target": "server-sim",
+          "name": "latent_events_arrive_whole_at_their_rate_and_do_not_hold_back_the_others"
+        },
+        {
+          "target": "proto-lib",
+          "name": "tests::a_bulk_blob_is_paced_and_does_not_hold_back_nodes_or_mix_with_another_blob"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "NET-X11",
+      "title": "NET-X11",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "NET-X12": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "bot-lanes",
+          "name": "a_late_joiner_sees_the_same"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_late_observer_gets_current_weapon_and_only_live_shots"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_vehicles_state_node_reaches_whoever_joins_later"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_players_outfit_parts_reach_whoever_joins_later"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "NET-X12",
+      "title": "NET-X12",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "NET-X13": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "range_decides_who_is_known"
+        },
+        {
+          "target": "server-sim",
+          "name": "routing_buckets_hide_players_in_other_worlds"
+        },
+        {
+          "target": "server-sim",
+          "name": "instant_pose_relay_stops_before_next_tick_when_a_player_switches_buckets"
+        },
+        {
+          "target": "server-sim",
+          "name": "queued_pose_batch_is_rechecked_after_a_bucket_switch"
+        },
+        {
+          "target": "server-sim",
+          "name": "scoped_player_baseline_survives_the_first_snapshot_being_dropped_with_legacy_fallback"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "NET-X13",
+      "title": "NET-X13",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "NET-X14": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "seats_are_given_once_and_only_near"
+        },
+        {
+          "target": "server-sim",
+          "name": "owners_and_seats_respect_routing_buckets"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_new_driver_takes_the_car_and_an_old_epoch_is_dropped"
+        },
+        {
+          "target": "server-sim",
+          "name": "npc_handover_preserves_entity_when_owner_releases"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "NET-X14",
+      "title": "NET-X14",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "NET-X15": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_flood_of_events_is_thrown_away_and_then_the_client_is_put_out"
+        },
+        {
+          "target": "server-sim",
+          "name": "move_and_node_floods_are_dropped_and_normal_play_is_not"
+        },
+        {
+          "target": "server-sim",
+          "name": "unknown_peers_get_a_bounded_number_of_replies"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "NET-X15",
+      "title": "NET-X15",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "NET-X16": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_restarted_resource_reaches_players_in_and_later_with_20_percent_loss"
+        },
+        {
+          "target": "server-sim",
+          "name": "quit_puts_everyone_out_with_its_reason"
+        },
+        {
+          "target": "server-sim",
+          "name": "soak_one_hour_keeps_counters_bounded"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "NET-X16",
+      "title": "NET-X16",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "NET-X17": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "bot-lanes",
+          "name": "what_is_drawn_follows_the_bots"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "NET-X17",
+      "title": "NET-X17",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "NET-X18": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_players_outfit_parts_reach_whoever_joins_later"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_late_observer_gets_current_weapon_and_only_live_shots"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "NET-X18",
+      "title": "NET-X18",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "NET-X19": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "worldsync_shares_people_and_traffic_together_or_neither"
+        },
+        {
+          "target": "server-sim",
+          "name": "npc_handover_preserves_entity_when_owner_releases"
+        },
+        {
+          "target": "server-sim",
+          "name": "traffic_and_crime_sync_end_to_end"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "NET-X19",
+      "title": "NET-X19",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "NET-X20": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "bot-lanes",
+          "name": "the_judge_notices_what_is_missing"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "NET-X20",
+      "title": "NET-X20",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "EXT.SRV.A01": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "admin_commands_need_the_right_and_move_players"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.A01",
+      "title": "EXT / SRV / A01",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "EXT.SRV.A02": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_resource_command_typed_in_the_chat_is_not_shown_to_the_others"
+        },
+        {
+          "target": "server-sim",
+          "name": "admin_commands_need_the_right_and_move_players"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.A02",
+      "title": "EXT / SRV / A02",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "EXT.SRV.A03": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "bans_keep_players_out_until_they_end_and_kicks_say_why"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.A03",
+      "title": "EXT / SRV / A03",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "EXT.SRV.A04": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "each_license_keeps_its_number_on_the_server"
+        },
+        {
+          "target": "server-sim",
+          "name": "coming_back_from_a_new_address_drops_the_old_session_at_once"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.A04",
+      "title": "EXT / SRV / A04",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "EXT.SRV.A05": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "deferrals_keep_players_waiting_until_the_scripts_decide"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_password_server_lets_in_only_who_knows_it"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.A05",
+      "title": "EXT / SRV / A05",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "EXT.SRV.A08": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "hardcap_refuses_past_sv_maxclients"
+        },
+        {
+          "target": "server-sim",
+          "name": "move_and_node_floods_are_dropped_and_normal_play_is_not"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.A08",
+      "title": "EXT / SRV / A08",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "EXT.SRV.R01": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_restarted_resource_reaches_players_in_and_later_with_20_percent_loss"
+        },
+        {
+          "target": "server-sim",
+          "name": "spawn_resources_load_and_compile"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.R01",
+      "title": "EXT / SRV / R01",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "EXT.SRV.R06": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "javascript_and_csharp_client_scripts_are_listed_only_to_clients_that_run_them"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.R06",
+      "title": "EXT / SRV / R06",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "EXT.SRV.R08": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_caching_client_gets_hashes_and_only_the_files_it_asks_for"
+        },
+        {
+          "target": "server-sim",
+          "name": "streamed_files_are_checked_on_hello_stream"
+        },
+        {
+          "target": "server-sim",
+          "name": "changed_streamed_files_reach_live_games"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.R08",
+      "title": "EXT / SRV / R08",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "EXT.SRV.E01": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "resources_and_script_events_over_a_lossy_network"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.E01",
+      "title": "EXT / SRV / E01",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "EXT.SRV.E02": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "routing_buckets_hide_players_in_other_worlds"
+        },
+        {
+          "target": "server-sim",
+          "name": "entity_state_goes_only_to_who_sees_it"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.E02",
+      "title": "EXT / SRV / E02",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "EXT.SRV.E03": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "a_canceled_weapon_damage_event_is_not_delivered"
+        },
+        {
+          "target": "server-sim",
+          "name": "a_canceled_explosion_event_is_not_told_nor_its_hit"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.E03",
+      "title": "EXT / SRV / E03",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "EXT.SRV.E05": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "events_arrive_once_in_order_and_on_time_with_30_percent_loss"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.E05",
+      "title": "EXT / SRV / E05",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "EXT.SRV.E06": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "proto-lib",
+          "name": "tests::garbage_and_truncated_messages_are_refused"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.E06",
+      "title": "EXT / SRV / E06",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "EXT.SRV.E07": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "entity_state_goes_only_to_who_sees_it"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.E07",
+      "title": "EXT / SRV / E07",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "EXT.SRV.E08": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "entity_state_goes_only_to_who_sees_it"
+        },
+        {
+          "target": "server-sim",
+          "name": "client_state_writes_are_limited_and_a_removed_entity_is_told"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.E08",
+      "title": "EXT / SRV / E08",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "EXT.SRV.E09": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "client_state_writes_are_limited_and_a_removed_entity_is_told"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.E09",
+      "title": "EXT / SRV / E09",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "EXT.SRV.E10": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "events_arrive_once_in_order_and_on_time_with_30_percent_loss"
+        },
+        {
+          "target": "server-sim",
+          "name": "latent_events_arrive_whole_at_their_rate_and_do_not_hold_back_the_others"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.SRV.E10",
+      "title": "EXT / SRV / E10",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    },
+    "EXT.DIST.M02": {
+      "mode": "sim_tests",
+      "checks": [
+        {
+          "target": "server-sim",
+          "name": "an_old_client_is_told_to_update"
+        },
+        {
+          "target": "server-sim",
+          "name": "phase0_defaults_keep_old_clients_working"
+        },
+        {
+          "target": "server-sim",
+          "name": "worldsync_shares_people_and_traffic_together_or_neither"
+        }
+      ],
+      "scope": "Selected existing automated subtests listed by name. Remaining branches, exact timing/conditions and real-game evidence are not covered.",
+      "result_scope": "headless only; no visual certification",
+      "id": "EXT.DIST.M02",
+      "title": "EXT / DIST / M02",
+      "requires": "verified local checkout/build or local bot+server; no public server"
+    }
+  }
+}

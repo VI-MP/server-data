@@ -1,0 +1,72 @@
+# VI:MP QA Inspector (experimental)
+Private, opt-in quality assurance for the VI:MP project. This resource contains a
+421-case catalog, orbital camera and a local automatic traversal, plus a host
+runner using exact bot lanes and Rust test names. The test catalog is a
+specification, **not a statement of completed or certified coverage**.
+
+## Run the local Inspector
+Use an isolated loopback-only server / disposable player profile. Do not add
+these resources to the public or default server configuration.
+
+```cfg
+endpoint_add_udp "127.0.0.1:7788"
+set sv_master 0
+set vimp_qa_inspector 1
+set vimp_qa_profile local-visual
+ensure vimp-qa-inspector
+ensure vimp-qa
+```
+
+In the server console, use `qa_inspector grant <connected player ID>`, then
+type `/qa_inspect` in game chat to consent. Stand on clear level ground, on
+foot. Select a case to prepare its supported local fixture. Drag the camera,
+scroll to zoom, left/right to select cases. Under **Suite automática local**
+choose all, current group, or from current selection and click **Iniciar suite**.
+The controller advances after terminal results or a bounded 25-second timeout;
+it holds a looping playback for eight seconds to collect readbacks. It cleans
+up its own fixtures and never takes another resource's camera. Stop at any
+time; opening the pause menu or grant expiry cancels. A grant lasts at most
+15 minutes; save the local JSON and renew explicitly if more cases remain.
+The export is session-local; copy it before closing or refreshing. No telemetry
+or images are sent to a remote service.
+
+The optional companion `vimp-qa` observes an explicitly bound consenting actor;
+it does not claim ownership over that actor. Other optional private resources
+provide state and wardrobe fixture adapters and are not started by default.
+Runtime/model prerequisites and case-specific commands remain explicit.
+
+## Host runner (protocol / simulator)
+From this folder with a compatible, authorized local VI:MP checkout and binaries:
+```sh
+python host/qa_host_runner.py list
+python host/qa_host_runner.py run F2 --out evidence/f2 --server-bin /path/to/vimp-server --bot-bin /path/to/vimp-bot
+python host/qa_host_runner.py run-all --out evidence/headless --repo /path/to/VI-MP --server-bin /path/to/vimp-server --bot-bin /path/to/vimp-bot
+```
+`run-all` runs all 124 registered headless recipes serially, snapshots a summary
+after each case, and can resume in a new output directory using `--start-at`.
+It starts only owned disposable IPv4 loopback servers, never a public server.
+Use `--kind bot_socket` or `--kind sim_tests` to restrict the run.
+The game client is not opened by the host runner. Headless PASS is not visual PASS.
+
+## Acceptance and outstanding work
+Current catalog: 421 entries; 261 had some executable local/lab/headless route
+in the v0.8 baseline, 160 had no execution adapter. All 421 are traversable by
+the new local coordinator, **not all are executable or remotely validated**.
+A missing runner is BLOCKED; partial local playback is INCONCLUSIVE. The host
+runner is a separate entry point, not falsely connected to the Inspector.
+Full completion requires an automatically executable, scene-specific,
+end-to-end stimulus and observation for every case, including remote actor
+identity / ownership and video or verified native readback. Missing verified
+natives/fixtures stay blocked, never substitute unrelated actions or fabricate
+PASS. Camera capture tests still require explicit per-attempt consent;
+unattended capture cases are blocked. Do not enable this resource in releases
+or public server configs until reviewed and the remaining coverage is completed.
+
+## Tests (native boundary mocks)
+```sh
+python tests/qa-inspector/run_lua.py tests/qa-inspector/suite_spec.lua tests/qa-inspector/server_spec.lua tests/qa-inspector/client_spec.lua
+python -m unittest discover -s resources/vimp-qa-inspector/host -p test_batch.py
+```
+Run from repository root; Linux Lua 5.4 shared library required for the Python
+driver. Browser fixture: `CHROME_PATH=/path/to/chromium node tests/qa-inspector/ui_spec.cjs` with locally installed Playwright. These tests exercise the actual UI
+and script boundaries with substitute natives, not a running game.

@@ -1,0 +1,195 @@
+-- Private V07 own-resource runtime probes. No arbitrary NUI handles, game control mutation, audio or remote claims.
+QARuntimeState={}
+local A=QARuntimeState
+local routes={['QA.CLIENT.ZONES']='zone',['QA.CLIENT.PROMPT.NATIVE']='prompt',['QA.CLIENT.PROMPT.OPTIONS']='prompt-options',
+ ['QA.CLIENT.SETTINGS']='settings',['QA.CLIENT.VOICE']='voice',['QA.CLIENT.STATE.PLAYER']='player-bag',['QA.CLIENT.STATE.ENTITY']='entity-bag',
+ ['QA.CLIENT.MAP.HUD']='map',['QA.CLIENT.NUI.FOCUS']='focus',['W7']='door',['QA.EXTRA.WORLD.DOOR-STATE']='door',['QA.CLIENT.DOOR.FIXTURE']='door'}
+function A.supports(id)return routes[id]~=nil end
+local registries={door=nil,entity=nil};local active=nil;local settingRegistered=false
+local function requiref(e,n)if type(e[n])~='function' then error('Missing verified API: '..n,0) end;return e[n] end
+local function call(e,n,...)return requiref(e,n)(...)end
+local function assertq(v,msg)if not v then error(msg,0)end;return v end
+local function validN(v,lo,hi)return type(v)=='number' and v==v and v>=lo and v<=hi end
+local function int(v,lo,hi)return validN(v,lo,hi) and math.type(v)=='integer' end
+local function safeCurrent(c)
+ if type(c)~='table' or c.mode~='local-visual' or c.authorized~=true or not int(c.token,1,0x7fffffff) or type(c.current)~='function' then return false end
+ local ok,v=pcall(c.current);return ok and v==true
+end
+local function current(c)assertq(safeCurrent(c),'Private local grant or case expired')end
+local function position(e,h)
+ local p=call(e,'GetEntityCoords',h,false);assertq(p and validN(p.x,-1e5,1e5) and validN(p.y,-1e5,1e5) and validN(p.z,-1e5,1e5),'Invalid entity position');return p
+end
+local function ownPlayer(e)
+ local h=call(e,'PlayerPedId');assertq(int(h,1,0x7fffffff) and call(e,'DoesEntityExist',h)==true and call(e,'IsEntityAPed',h)==true and call(e,'IsPedAPlayer',h)==true,'Own player unavailable');return h
+end
+local function near(e,h)
+ local p=position(e,h);local q=position(e,ownPlayer(e));return (p.x-q.x)^2+(p.y-q.y)^2+(p.z-q.z)^2<=25
+end
+local function doorRead(e,h)
+ local id,locked,ratio=call(e,'VimpBuildingDoor',h,'read')
+ assertq(type(id)=='number' and math.type(id)=='integer' and id~=0 and type(locked)=='boolean' and validN(ratio,-1,1),'Verified building-door readback unavailable')
+ return id,locked,ratio
+end
+local function binding(e,c,kind,h,old,ownedCleanup)
+ if not ownedCleanup then current(c)end
+ assertq(int(h,1,0x7fffffff) and call(e,'DoesEntityExist',h)==true and (ownedCleanup and old~=nil or near(e,h)),'Fixture must be an existing entity within 5 m')
+ local model=call(e,'GetEntityModel',h);assertq(type(model)=='number' and math.type(model)=='integer' and model~=0,'Exact model identity unavailable')
+ if old then assertq(old.token==c.token and old.handle==h and old.model==model,'Fixture approval expired or identity changed')end
+ local rec={token=c.token,handle=h,model=model}
+ if kind=='door' then
+  assertq(call(e,'IsEntityAnObject',h)==true and call(e,'NetworkGetEntityIsNetworked',h)==false,'Door fixture must be a local object')
+  local doorId=doorRead(e,h);if old then assertq(old.doorId==doorId,'Building-door identity changed')end;rec.doorId=doorId
+ elseif kind=='entity' then
+  -- Only explicitly approved locally controlled shared non-player NPC or prop; no vehicle/remote-player fixture.
+  local obj=call(e,'IsEntityAnObject',h)==true
+  local npc=not obj and call(e,'IsEntityAPed',h)==true and call(e,'IsPedAPlayer',h)==false
+  assertq((obj or npc) and call(e,'NetworkGetEntityIsNetworked',h)==true and call(e,'NetworkHasControlOfEntity',h)==true,'Owned shared non-player fixture required')
+  local bag=call(e,'GetEntityStateBagNameFromHandle',h);assertq(type(bag)=='string' and bag:match('^entity:%d+$') and call(e,'GetEntityHandleFromStateBagName',bag)==h,'Canonical shared entity bag unavailable')
+  local net=tonumber(bag:match('^entity:(%d+)$'));assertq(int(net,1,65535) and call(e,'GetEntityFromStateBagName',bag)==net,'Canonical network identity unavailable')
+  if old then assertq(old.bag==bag and old.net==net,'Network identity changed')end;rec.bag=bag;rec.net=net
+ else error('Unsupported registration kind',0)end
+ return rec
+end
+function A.register(kind,h,c)
+ if kind~='door' and kind~='entity' then return false,'Specify door or entity' end
+ if not safeCurrent(c) then return false,'Private local grant required' end
+ local ok,v=pcall(binding,c.env or _ENV,c,kind,h,nil)
+ if not ok then registries[kind]=nil;return false,tostring(v) end
+ registries[kind]=v;return true,'Approved nearby fixture for this inspector session'
+end
+local function metric(m,label,v)
+ if type(v)=='boolean' then v=tostring(v)end
+ if type(v)=='number' and not validN(v,-1e12,1e12) then return end
+ if type(v)=='number' or type(v)=='string' then m[#m+1]={label=label,value=v,unit=''}end
+end
+local function readDoor(e,c,m)
+ local old=registries.door;assertq(old,'Register a nearby local door handle explicitly: qa_state_fixture door <handle>')
+ local rec=binding(e,c,'door',old.handle,old)
+ local id,locked,ratio=doorRead(e,rec.handle);assertq(id==rec.doorId,'Door identity changed')
+ metric(m,'doorId',('0x%016X'):format(id));metric(m,'locked',locked);metric(m,'openRatio',ratio)
+ return 'Local building-door state read; no lock/unlock, movement or network equivalence.'
+end
+local function zone(e,c,m,cleanup)
+ local p=position(e,ownPlayer(e));local x,y,z=p.x+1000,p.y,p.z
+ -- Synthetic point evaluation away from the viewer; never move anyone or emit scene-changing commands.
+ local shape=call(e,'CreateColshapeSphere',x,y,z,2);assertq(int(shape,0,0x7fffffff),'Sphere creation refused')
+ cleanup(function()if call(e,'DoesColshapeExist',shape)==true then call(e,'DeleteColshape',shape)end;return call(e,'DoesColshapeExist',shape)==false end)
+ assertq(call(e,'DoesColshapeExist',shape)==true and call(e,'IsColshapeSphere',shape)==true,'Sphere identity unavailable')
+ local found,sx,sy,sz,r=call(e,'GetColshapeSphereData',shape);assertq(found==true and validN(sx,x-.01,x+.01) and validN(sy,y-.01,y+.01) and validN(sz,z-.01,z+.01) and validN(r,1.99,2.01),'Sphere data differs')
+ local center=call(e,'IsPointInsideColshape',shape,x,y,z);local inner=call(e,'IsPointInsideColshape',shape,x+1.9,y,z)
+ local outer=call(e,'IsPointInsideColshape',shape,x+2.1,y,z);local above=call(e,'IsPointInsideColshape',shape,x,y,z+3)
+ assertq(center==true and inner==true and outer==false and above==false,'Sphere point containment mismatch')
+ metric(m,'center',center);metric(m,'inside',inner);metric(m,'outside',not outer);metric(m,'heightExcluded',not above)
+ return 'Own colshape data/point geometry measured and removed; actual crossing events and bucket behavior untested.'
+end
+local function prompt(e,c,m,cleanup,opts)
+ local h=call(e,'UiPromptRegisterBegin');assertq(int(h,1,0x7fffffff),'Prompt allocation refused')
+ -- Even a begin/end sequence that fails has an owned allocation; delete it rather than relying on registration validity.
+ cleanup(function()call(e,'UiPromptDelete',h);return call(e,'UiPromptIsValid',h)==false end)
+ local key=call(e,'GetHashKey','INPUT_ENTER');assertq(type(key)=='number' and math.type(key)=='integer' and key~=0,'Documented prompt input key unavailable')
+ local slot=call(e,'UiPromptSetControlAction',h,key);assertq(int(slot,0,3),'Prompt control slot refused')
+ call(e,'UiPromptSetText',h,'QA private prompt');call(e,'UiPromptSetStandardMode',h,1);call(e,'UiPromptRegisterEnd',h)
+ assertq(call(e,'UiPromptIsValid',h)==true,'Registered prompt not valid')
+ call(e,'UiPromptSetEnabled',h,true);assertq(call(e,'UiPromptIsEnabled',h)==true,'Prompt enable readback mismatch')
+ metric(m,'valid',true);metric(m,'controlSlot',slot);metric(m,'enabled',true)
+ if opts then
+  call(e,'UiPromptSetText',h,'QA private prompt B');call(e,'UiPromptSetEnabled',h,false);assertq(call(e,'UiPromptIsEnabled',h)==false,'Prompt disable readback mismatch')
+  call(e,'UiPromptSetEnabled',h,true);assertq(call(e,'UiPromptIsEnabled',h)==true,'Prompt re-enable readback mismatch');metric(m,'disabledThenRestored',true)
+  return 'Own prompt label/enable lifecycle exercised; list-menu/options render and actual user key action unverified.'
+ end
+ local pressed=call(e,'UiPromptIsJustPressed',h);assertq(type(pressed)=='boolean','Pressed-state getter unavailable');metric(m,'pressedAtSample',pressed)
+ return 'Own prompt registration, control slot, readback and deletion; actual user press/ESC sequence and rendering unverified.'
+end
+local function settings(e,c,m)
+ local key='qa_runtime_state_probe'
+ if not settingRegistered then
+  call(e,'RegisterVimpSetting',key,'QA private preference','boolean',false);settingRegistered=true
+ end
+ local v=call(e,'GetVimpSetting',key);assertq(type(v)=='boolean','Resource-local setting value unavailable')
+ metric(m,'ownBoolean',v);metric(m,'registered',true)
+ return 'Resource-owned QA preference registered/read; manual F2 toggle and rejoin persistence remain unverified. Row expires with resource stop; no value forced.'
+end
+local function voice(e,c,m)
+ local v=call(e,'GetVimpVoiceState');if v==nil then metric(m,'voiceOff',true);return 'Passive voice HUD state reports off; no microphone or routing action.' end
+ assertq(type(v)=='table','Voice state read invalid');local known=false
+ for _,k in ipairs({'talking','monitor','muted','serverMuted'})do if type(v[k])=='boolean' then metric(m,k,v[k]);known=true end end
+ if v.mode=='ptt' or v.mode=='open' or v.mode=='listen' then metric(m,'mode',v.mode);known=true end
+ if validN(v.heardBy,0,65535) then metric(m,'heardBy',v.heardBy);known=true end
+ assertq(known,'No documented voice state fields')
+ return 'Passive documented local voice status only; no voice capture, PTT, channel/route mutation or recipient certification.'
+end
+local function playerBag(e,c)
+ ownPlayer(e);local pid=call(e,'PlayerId');assertq(int(pid,0,0x7fffffff),'Local player index unavailable')
+ local sid=call(e,'GetPlayerServerId',pid);assertq(int(sid,1,65535),'Local player server identity unavailable')
+ local bag='player:'..sid;assertq(call(e,'GetPlayerFromStateBagName',bag)==sid,'Own player bag identity differs')
+ local proxy=e.LocalPlayer;assertq(type(proxy)=='table' or type(proxy)=='userdata','LocalPlayer bag unavailable');return bag,proxy.state
+end
+local function statebag(e,c,m,cleanup,entity)
+ local bag,proxy,verify
+ if entity then
+  local old=registries.entity;assertq(old,'Register approved own shared entity: qa_state_fixture entity <handle>')
+  local rec=binding(e,c,'entity',old.handle,old);bag=rec.bag;proxy=call(e,'Entity',rec.net).state
+  verify=function(ownedCleanup)local ok,b=pcall(binding,e,c,'entity',rec.handle,rec,ownedCleanup);return ok and b.bag==bag end
+ else
+  bag,proxy=playerBag(e,c);verify=function()local ok,b=pcall(playerBag,e,c);return ok and b==bag end
+ end
+ assertq(proxy~=nil and type(proxy.set)=='function','Documented state bag proxy unavailable')
+ local key='vimpqa:runtime-state-scratch';local marker='qa-local-roundtrip'
+ assertq(call(e,'StateBagHasKey',bag,key)==false,'Scratch key already present or unavailable; will not overwrite')
+ cleanup(function()
+  if not verify(true) then return false end
+  local present=call(e,'StateBagHasKey',bag,key);if present==false then return true end
+  if present~=true or call(e,'GetStateBagValue',bag,key)~=marker then return false end
+  proxy:set(key,nil,false);return call(e,'StateBagHasKey',bag,key)==false
+ end)
+ current(c);assertq(verify(),'Bag identity changed');proxy:set(key,marker,false)
+ assertq(call(e,'StateBagHasKey',bag,key)==true and call(e,'GetStateBagValue',bag,key)==marker,'Nonreplicated scratch roundtrip failed')
+ metric(m,'canonicalIdentity',true);metric(m,'localRoundtrip',true)
+ return 'Explicit own bag nonreplicated scratch readback, removal verified separately; server and receiver routing not tested.'
+end
+local function map(e,c,m,cleanup)
+ local id='qa-runtime-state-tab';local group='qa-runtime-state-group'
+ -- Unique resource-scoped IDs, no built-in IDs or existing resource-owned categories touched.
+ assertq(call(e,'CreateMapCategory',id,'QA private category')==true,'Own category creation refused (existing/capability)')
+ cleanup(function()return call(e,'RemoveMapCategory',id)==true end)
+ assertq(call(e,'CreateMapGroup',id,group,'QA group')==true,'Own group creation refused')
+ assertq(call(e,'AddMapHeading',group,'QA heading')==true and call(e,'SetMapCategoryHighlighted',id,true)==true,'Own category heading/highlight refused')
+ assertq(call(e,'SetMapCategoryVisible',id,false)==true and call(e,'SetMapCategoryVisible',id,true)==true,'Own category visibility rejected')
+ metric(m,'categoryAccepted',true);metric(m,'groupAccepted',true);metric(m,'headingAccepted',true);metric(m,'hideShowAccepted',true)
+ return 'Own map category/group registry lifecycle only; empty categories may not render; no blip/model hash guessed, minimap pixels unverified.'
+end
+local function focus(e,c,m)
+ local a=call(e,'IsNuiFocused');local b=call(e,'IsNuiFocusKeepingInput')
+ assertq(c.focusRequested==true and type(a)=='boolean' and type(b)=='boolean' and a==true and b==false,'Inspector keyboard focus/keep-input readback mismatch')
+ metric(m,'focused',a);metric(m,'keepInput',b)
+ return 'Global focus readback while inspector session requested focus; no focus-owner getter or native keyboard/close certification.'
+end
+local function finish(s)
+ if s.cleaned then return s.clean end;s.cleaned=true;local ok=true
+ for i=#s.cleanup,1,-1 do local good,v=pcall(s.cleanup[i]);if not good or v~=true then ok=false end end
+ s.clean=ok;return ok
+end
+function A.cancel()local s=active;active=nil;if s then finish(s) end end
+function A.run(id,c)
+ local route=routes[id];if not route or not safeCurrent(c) then return false,'Private local grant required' end
+ if active then return false,'Previous state probe active' end
+ local e=c.env or _ENV;if type(e.CreateThread)~='function' then return false,'Missing verified API: CreateThread' end
+ local s={cleanup={}};active=s
+ local function cleanup(f)s.cleanup[#s.cleanup+1]=f end
+ local ok,why=pcall(requiref(e,'CreateThread'),function()
+  if active~=s or not safeCurrent(c) then if active==s then active=nil end;finish(s);return end
+  local m={};local good,msg=pcall(function()
+   current(c)
+   if route=='zone' then return zone(e,c,m,cleanup) elseif route=='prompt' or route=='prompt-options' then return prompt(e,c,m,cleanup,route=='prompt-options')
+   elseif route=='settings' then return settings(e,c,m) elseif route=='voice' then return voice(e,c,m)
+   elseif route=='player-bag' or route=='entity-bag' then return statebag(e,c,m,cleanup,route=='entity-bag')
+   elseif route=='map' then return map(e,c,m,cleanup) elseif route=='door' then return readDoor(e,c,m)
+   elseif route=='focus' then return focus(e,c,m) end
+   error('Unknown probe',0)
+  end)
+  local clean=finish(s);if #s.cleanup>0 then metric(m,'cleanupVerified',clean)end
+  if active==s then active=nil;if safeCurrent(c) and type(c.report)=='function' then c.report('READBACK',good and clean and 'INCONCLUSIVE' or 'BLOCKED',good and clean and msg or 'Probe blocked: '..tostring(msg)..(clean and '' or '; own cleanup unverified'),m)end end
+ end)
+ if not ok then if active==s then active=nil end;finish(s);return false,tostring(why)end
+ return true,'Scoped runtime readback started'
+end

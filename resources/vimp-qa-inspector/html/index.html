@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VI:MP • QA Inspector</title><link rel="stylesheet" href="style.css">
+</head><body>
+<section id="qaOffer" class="hidden" aria-hidden="true" role="dialog" aria-label="Invitación QA"><div><h2>Inspección de QA</h2><p>El administrador te invitó a una sesión de pruebas. Se abrirá una vista de cámara local; no se ejecutará una prueba de red sin autorización específica.</p><button id="offerAccept" class="primary">ABRIR INSPECTOR</button><button id="offerDecline" class="secondary">CANCELAR</button></div></section>
+<main id="app" class="hidden" aria-hidden="true">
+<header class="top"><div class="brand"><span class="brandmark">VI:MP</span><span class="brandcaption">QUALITY ASSURANCE / INSPECTOR</span></div><div class="runcontext"><span id="modeChip" class="chip">PREVIEW LOCAL</span><span class="private">PRIVATE QA</span><button id="close" class="close" aria-label="Cerrar inspector">ESC <b>×</b></button></div></header>
+<section class="workspace">
+<aside class="sidebar" aria-label="Catálogo de pruebas">
+<div class="sidehead"><span class="eyebrow">TEST LIBRARY</span><h2>Casos de prueba</h2><div id="searchBox"><input id="search" type="search" placeholder="Buscar ID, acción o área…" aria-label="Buscar casos" autocomplete="off"></div>
+<select id="group" aria-label="Filtrar por área"><option value="">Todas las áreas</option></select><select id="executionFilter" aria-label="Filtrar por modo de ejecución"><option value="">Todos los modos</option><option value="local">Escena local</option><option value="headless">Bots / protocolo</option><option value="lab">Laboratorio</option><option value="guided">Guía manual</option></select><div id="coverageCount" class="count">Cargando cobertura…</div><div class="count" id="count">Cargando catálogo…</div></div>
+<div id="list" class="list" aria-label="Lista de casos"></div>
+<div class="sidefoot">← → Cambiar caso <span id="catalogTotal"></span></div>
+</aside>
+<section class="viewport" id="viewport" aria-label="Vista orbital del ped. Arrastrar para rotar, rueda para zoom." tabindex="0">
+<div class="viewport-head"><div class="frame-label"><b id="camLabel">CAMERA / WAITING</b><small id="cameraHint">Cámara orbital de la escena real</small></div><button type="button" id="resetCam" class="smallbutton" aria-label="Restablecer cámara">↺ RESET VIEW</button></div>
+<div class="reticle" aria-hidden="true"><i></i><i></i></div>
+<div class="viewhelp"><span>ARRASTRA PARA GIRAR</span><span>RUEDA PARA ZOOM</span><span id="zoom">3.40 m</span></div>
+<div class="targetlabel" id="targetLabel">Vista local de referencia</div>
+</section>
+<aside class="details" aria-label="Detalles del caso">
+<div class="detailhead"><div class="eyebrow" id="caseNumber">CASE 001</div><div id="caseId" class="caseid">—</div><h1 id="caseTitle">Selecciona una prueba</h1><div class="category" id="caseGroup">—</div></div>
+<div class="statuscard"><div><span class="eyebrow">RUN STATUS</span><b id="runStatus" class="status not-run">NO EJECUTADO</b></div><div class="statusicon" id="runSymbol">—</div><p id="caseMessage">Esperando un actor.</p><small id="runId"></small></div>
+<div class="sectionlabel">CRITERIO / NOTAS</div><p id="notes" class="notes">—</p><div id="adapterModes" class="adapter-modes"></div><div id="adapterHelp" class="notes"></div>
+<div class="sectionlabel">MEDICIONES DEL RUNNER</div><div id="metrics" class="metrics"><p>Sin mediciones aún.</p></div>
+<div id="suiteControls" class="hidden"><div class="sectionlabel">SUITE AUTOMÁTICA LOCAL</div>
+<select id="suiteScope" aria-label="Alcance de la suite"><option value="all">Todos los casos</option><option value="remaining">Desde este caso</option><option value="group">Área actual</option></select>
+<button id="suiteStart" class="primary">INICIAR SUITE</button><button id="suiteStop" class="secondary" disabled>DETENER SUITE</button>
+<p id="suiteStatus" class="notes">Solo laboratorio privado; no certifica red.</p>
+<details><summary>Resultados JSON (sesión local)</summary><textarea id="suiteExport" rows="4" readonly aria-label="Resultados de suite"></textarea></details></div><div class="actions"><button id="run" class="primary" disabled>INICIAR PRUEBA DE RED</button><button id="replay" class="secondary hidden" disabled>REPETIR ESCENA LOCAL</button><button id="guide" class="secondary hidden" disabled>ABRIR GUÍA DE PRUEBA</button><button id="preview" class="secondary">CÁMARA DEL PED LOCAL</button></div><div class="disclaimer" id="runHelp">Seleccionar no ejecuta ni certifica una prueba.</div>
+</aside>
+</section>
+<footer class="bottom"><div><span class="eyebrow">CASE NAVIGATION</span><span class="progressText" id="progressText">—</span></div><div class="track"><i id="progress"></i></div><div class="nav"><button id="previous" aria-label="Prueba anterior">← ANTERIOR</button><button id="next" aria-label="Prueba siguiente">SIGUIENTE →</button></div></footer>
+<section id="guidePanel" class="guide-panel hidden" aria-hidden="true" role="dialog" aria-label="Guía de prueba">
+<header><h2 id="guideTitle">Guía de prueba</h2><button id="guideClose" class="secondary" type="button">CERRAR</button></header>
+<p id="guideMode"></p><div id="guideContent"></div>
+<label for="guideNote" id="guideNoteLabel" class="hidden">Nota o referencia</label><input id="guideNote" class="hidden" maxlength="180" aria-label="Observación o nombre local de evidencia" placeholder="Nota breve; no datos personales"><div id="guideActions"><button id="guideStart" class="primary">COMENZAR SESIÓN GUIADA</button><button id="guideControl" class="secondary hidden">VOLVER AL JUEGO · /qa_resume</button><button id="guideContinue" class="secondary hidden">CONFIRMAR PASO REALIZADO</button><button id="guideBlocked" class="secondary hidden">REQUISITO NO DISPONIBLE / CANCELAR</button><button id="guideEvidence" class="secondary hidden">REGISTRAR REFERENCIA</button><button id="guideFinish" class="secondary hidden">TERMINAR · REVISIÓN PENDIENTE</button><button id="guideObserved" class="secondary hidden">OBSERVADO</button><button id="guideIssue" class="secondary hidden">PROBLEMA OBSERVADO</button><button id="guideInconclusive" class="secondary hidden">NO CONCLUYENTE</button></div><p id="guideResult"></p><details><summary>Exportar observaciones de esta sesión (JSON)</summary><textarea id="guideExport" rows="5" readonly aria-label="Observaciones de QA"></textarea></details>
+</section></main><script src="guided.js"></script><script src="app.js"></script><script src="media_qa.js"></script></body></html>

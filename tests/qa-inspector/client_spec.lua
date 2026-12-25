@@ -1,0 +1,247 @@
+local C,E,H,N,T,X={},{},{},{},{},{};local messages,requests,steps,camCalls,positions={},{},{},{},{};local clock=10;local focus=false;local otherCamera=false;local camera=nil;local scripted=false;local entity={[5]={x=10,y=20,z=30},[6]={x=11,y=22,z=30},[7]={x=15,y=25,z=30}};local localPed=5;local invoking=nil;local created=100;local destroyed={};local keep=false
+local paused,loading=false,false
+function IsPauseMenuActive()return paused end
+function VimpIsLoadingScreenShown()return loading end
+function GetGameTimer()return clock end
+function RegisterCommand(n,f)C[n]=f end
+function RegisterNetEvent(n,f)E[n]=f end
+function AddEventHandler(n,f)H[n]=f end
+function RegisterNUICallback(n,f)N[n]=f end
+function TriggerServerEvent(n,...)requests[#requests+1]={n=n,...}end
+function TriggerEvent(n,...)steps[#steps+1]={n=n,...}end
+function SendNUIMessage(m)messages[#messages+1]=m end
+function exports(n,f)X[n]=f end
+function GetInvokingResource()return invoking end
+function PlayerPedId()return localPed end
+local remoteMap={[9]=6,[10]=7};function GetPlayerFromServerId(id)return remoteMap[id] and 1000+id or -1 end
+function GetPlayerServerId(idx)return idx-1000 end
+function GetPlayerPed(idx)return remoteMap[idx-1000] or 0 end
+function DoesEntityExist(h)return entity[h]~=nil end
+function IsEntityAPed(h)return entity[h]~=nil end
+function GetEntityCoords(h)return entity[h] end
+function DoesCamExist(h)return h==camera end
+function CreateCamera(hash,flag)created=created+1;camera=created;camCalls[#camCalls+1]='create';return camera end
+function SetCamActive(h,val)camCalls[#camCalls+1]=val and 'active' or 'inactive' end
+function SetCamCoord(h,v,b)positions[#positions+1]=v end
+function PointCamAtCoord()end
+function SetCamFov()end
+function RenderScriptCams(v,...)scripted=v;camCalls[#camCalls+1]=v and 'render' or 'unrender'end
+function DestroyCam(h,b)destroyed[#destroyed+1]=h;if h==camera then camera=nil end end
+function IsCamRendering(h)return h==camera and scripted and not otherCamera end
+function IsGameplayCamRendering()return not scripted and not otherCamera end
+function GetHashKey()return 1 end
+function vector3(x,y,z)return {x=x,y=y,z=z}end
+function SetNuiFocus(k,m)focus=k end
+function SetNuiFocusKeepInput(v)keep=v end
+function IsNuiFocused()return focus end
+function CreateThread(fn)T[#T+1]=coroutine.create(fn)end
+function Wait(ms)coroutine.yield(ms)end
+function GetCurrentResourceName()return 'vimp-qa-inspector'end
+local function tick()clock=clock+16;for _,t in ipairs(T)do if coroutine.status(t)~='dead' then local ok,r=coroutine.resume(t);assert(ok,r) end end end
+for _,f in ipairs({'catalog','orbit','suite','appearance','client'})do assert(loadfile('resources/vimp-qa-inspector/'..f..'.lua'))() end
+local count=0;local function check(ok,label)assert(ok,label);count=count+1 end
+local function state()return messages[#messages]end
+local function cb(n,body)local out;N[n](body,function(r)assert(not out,'callback twice');out=r end);assert(out,'callback absent');return out end
+local function body(data)local s=state();local d={token=s.token,rev=s.rev};for k,v in pairs(data or {})do d[k]=v end;return d end
+local function open()C.qa_inspect();E['vimp-qa-inspector:permission'](true,900000);tick()end
+local function trusted(fn,...)invoking='vimp-qa';local a,b=fn(...);invoking=nil;return a,b end
+check(#QAInspectorCatalog==421,'catalog count');C.qa_inspect();check(not focus and #requests==1,'requires permission');E['vimp-qa-inspector:permission'](false);check(not focus,'denied no focus');
+open();check(focus and scripted and state().camera=='tracking','camera and focus');check(state().status=='NOT_RUN' and state().targetMode=='preview' and not state().canRun,'honest preview');
+local old=positions[#positions];check(cb('qaOrbit',body({dx=100,dy=-20,dz=-100})).ok,'rotate accepted');tick();local new=positions[#positions];check(new.x~=old.x and new.y~=old.y,'orbit moved');check(cb('qaOrbit',body({dx=0/0,dy=0,dz=0})).ok==false,'nan rejected');entity[5]={x=13,y=20,z=30};tick();check(math.abs(positions[#positions].x-new.x-3)<0.0001,'follows ped');
+local prev=state();check(cb('qaSelect',body({id=QAInspectorCatalog[2].id})).ok,'select second');check(state().caseId==QAInspectorCatalog[2].id and state().status=='NOT_RUN','case changed');check(cb('qaSelect',{token=prev.token,rev=prev.rev,id=QAInspectorCatalog[3].id}).ok==false,'stale rev');
+check(X.SetCaseTarget(state().caseId,state().rev,6)==false,'untrusted adapter');check(trusted(X.SetCaseTarget,state().caseId,state().rev,6)==true,'trusted actor');check(state().targetMode=='case','case mode');
+check(trusted(X.SetCaseReport,state().caseId,state().rev,{status='PASS',runId='fixture-01',metrics={{label='Latency',value=36,unit='ms'}},canRun=true})==true,'trusted metrics');check(state().status=='PASS' and state().metrics[1].value==36,'real adapter status');
+local last=state();check(cb('qaSelect',body({id=QAInspectorCatalog[3].id})).ok,'next case');check(state().targetMode=='awaiting' and state().camera=='unavailable' and state().status=='NOT_RUN','not old case');check(trusted(X.SetCaseReport,last.caseId,last.rev,{status='PASS'})==false,'stale runner report rejected');
+local n=count;local calls=#camCalls;check(trusted(X.SetCaseTarget,state().caseId,state().rev,7)==true,'switch camera target');check(#camCalls==calls,'no repeated render toggle');tick();check(state().targetMode=='case','tracking next');entity[7]=nil;tick();check(focus and camera==nil and state().camera=='unavailable','missing actor releases camera but UI remains');
+check(cb('qaPreview',body({})).ok,'explicit local preview');tick();check(state().targetMode=='preview' and camera~=nil,'preview returns');local tok=state().token;local rev=state().rev;check(cb('qaClose',{token=tok,rev=rev}).ok,'close');check(not focus and not scripted and camera==nil,'restore focus and gameplay');check(cb('qaClose',{token=tok,rev=rev}).ok==false,'idempotent stale close');
+open();local renderCount=#camCalls;otherCamera=true;tick();check(not focus and camera==nil,'close on takeover');local stopped=false;for i=renderCount+1,#camCalls do if camCalls[i]=='unrender' then stopped=true end end;check(not stopped,'never turn off other camera');
+otherCamera=false;scripted=false;focus=true;C.qa_inspect();E['vimp-qa-inspector:permission'](true,900000);check(camera==nil and focus,'other NUI not stolen');focus=false;open();H.onClientResourceStop('vimp-qa-inspector');check(not focus and camera==nil and not scripted,'resource stop cleanup');
+open();E['vimp-qa-inspector:permission'](false);check(not focus and camera==nil,'revoke cleanup');
+open();clock=clock+901000;tick();check(not focus and camera==nil,'TTL cleanup');
+local orbit=QAOrbit.new();for i=1,500 do assert(QAOrbit.adjust(orbit,1000,1000,1000))end;check(orbit.radius==9 and orbit.pitch<=math.rad(65),'orbit max clamps');for i=1,500 do assert(QAOrbit.adjust(orbit,-1000,-1000,-1000))end;check(orbit.radius==1.45 and orbit.pitch>=math.rad(-8),'orbit min clamps');check(QAOrbit.pose(orbit,0/0,0,0)==nil,'bad coordinates rejected');
+entity[7]={x=15,y=25,z=30};open();local selected=state();E['vimp-qa-inspector:caseActor'](selected.caseId,selected.rev-1,9);check(state().targetMode=='preview','stale map ignored');E['vimp-qa-inspector:caseActor'](selected.caseId,selected.rev,9);check(state().targetMode=='bound' and state().status=='NOT_RUN','manual binding camera only')
+check(X.GetCaseActor(state().caseId,state().rev)==nil,'untrusted observer lookup forbidden')
+check(trusted(X.GetCaseActor,state().caseId,state().rev-1)==nil,'stale actor lookup forbidden')
+local ped,sid=trusted(X.GetCaseActor,state().caseId,state().rev)
+check(ped==6 and sid==9,'trusted observer receives bound actor only')
+tick();local prior=state();check(cb('qaSelect',body({id=QAInspectorCatalog[2].id})).ok,'switch mapped case');E['vimp-qa-inspector:caseActor'](prior.caseId,prior.rev,9);check(state().targetMode=='awaiting','old response ignored');E['vimp-qa-inspector:caseActor'](state().caseId,state().rev,10);check(state().targetMode=='bound','next bot mapped');tick();E['vimp-qa-inspector:actorGone'](state().caseId,10);check(state().targetMode=='awaiting' and not camera and focus,'unbound actor camera release');check(trusted(X.GetCaseActor,state().caseId,state().rev)==nil,'revoked actor not exposed');cb('qaClose',body({}));
+
+-- Public observer authority is restricted to the assigned nearby actor.
+C.qa_inspect();E['vimp-qa-inspector:permission'](true,900000,'public-observer');tick()
+local a=state();check(trusted(X.SetCaseTarget,a.caseId,a.rev,6)==false,'public core cannot choose arbitrary target')
+check(trusted(X.SetCaseReport,a.caseId,a.rev,{status='NOT_RUN',canRun=true})==true and not state().canRun,'public preview cannot run')
+entity[5]={x=10,y=20,z=30};entity[6]={x=12,y=20,z=30};E['vimp-qa-inspector:caseActor'](a.caseId,a.rev,9)
+check(state().targetMode=='bound','public nearby actor accepted')
+check(trusted(X.GetCaseActor,a.caseId,a.rev)==6,'public bound actor exposed only to trusted core')
+entity[6]={x=50,y=20,z=30};tick();check(state().targetMode=='awaiting' and not camera,'public distant actor drops camera')
+check(trusted(X.GetCaseActor,a.caseId,a.rev)==nil,'public distant actor no longer exposed')
+cb('qaClose',body({}))
+
+-- Local only fixtures (explicit viewer grant, actual resource-owned model identity).
+local fixtures,deleted,taskCount={}, {},0;local lastPed=50
+local modelLoaded,modelRequests,modelReleases=true,0,0
+function IsModelValid(k)return k==0x09F52475B7518AE5 end
+function HasModelLoaded(k)return modelLoaded end
+function RequestModel(k,arg)assert(k==0x09F52475B7518AE5 and arg==nil);modelRequests=modelRequests+1 end
+function SetModelAsNoLongerNeeded(k)assert(k==0x09F52475B7518AE5);modelReleases=modelReleases+1 end
+function CreatePed(_,model,x,y,z,heading,network,host)assert(network==false and host==false);lastPed=lastPed+1;entity[lastPed]={x=x,y=y,z=z};fixtures[lastPed]=model;return lastPed end
+function NetworkGetEntityIsNetworked(h)return fixtures[h]==nil end
+function IsPedAPlayer(h)return fixtures[h]==nil end
+function GetEntityModel(h)return fixtures[h]end
+function DeletePed(h)assert(fixtures[h]~=nil,'must delete only owned fixture');deleted[#deleted+1]=h;fixtures[h]=nil;entity[h]=nil end
+function GetGroundZFor_3dCoord()return true,30 end
+function IsPedInAnyVehicle()return false end
+local renderVisible=false;local renderAlpha=0;local renderOnScreen=false
+function IsEntityVisible(h)assert(fixtures[h]);return renderVisible end
+function GetEntityAlpha(h)assert(fixtures[h]);return renderAlpha end
+function IsEntityOnScreen(h)assert(fixtures[h]);return renderOnScreen end
+function SetEntityVisible(h,v)assert(fixtures[h] and v==true);renderVisible=true end
+function ResetEntityAlpha(h)assert(fixtures[h]);renderAlpha=255 end
+function SetBlockingOfNonTemporaryEvents(h)assert(fixtures[h])end
+function SetEntityInvincible(h)assert(fixtures[h])end
+function TaskTurnPedToFaceCoord(h,pos,duration)assert(fixtures[h] and duration==1500);taskCount=taskCount+1 end
+function TaskJump(h,b)assert(fixtures[h] and b==false);taskCount=taskCount+1 end
+function TaskWalkAway(h,p)assert(fixtures[h] and p==PlayerPedId());taskCount=taskCount+1 end
+function TaskHandsUp(h)assert(fixtures[h]);taskCount=taskCount+1 end
+function selectFixture()local a=state();H['vimp-qa-inspector:selected'](a.caseId,a.rev);tick()end
+modelLoaded=false
+C.qa_inspect();E['vimp-qa-inspector:permission'](true,900000,'public-observer');tick();selectFixture()
+check(state().fixtureStage=='LOADING_MODEL' and modelRequests==1 and taskCount==0 and lastPed==50,'load model before spawn')
+modelLoaded=true;tick()
+check(state().fixtureStage=='WAITING_RENDER' and taskCount==0,'no animation before display readiness')
+renderOnScreen=true;tick()
+check(modelReleases==1,'release only requested model after creation')
+check(state().targetMode=='fixture' and fixtures[lastPed]~=nil and taskCount==1,'F1 local ped and actual requested action')
+check(state().status=='INCONCLUSIVE' and state().fixtureStage=='PLAYBACK' and not state().canRun,'local fixture not sync evidence')
+check(fixtures[lastPed]=='0x09F52475B7518AE5' and renderVisible and renderAlpha==255,'known model and visibility recovery')
+check(trusted(X.SetCaseReport,state().caseId,state().rev,{status='PASS'})==false,'core cannot certify local fixture')
+local first=lastPed;selectFixture();check(lastPed==first,'same revision cannot duplicate fixture')
+local r=state();check(r.canReplay==true,'local scene exposes replay')
+check(cb('qaReplay',body({})).ok,'current local fixture can replay')
+check(fixtures[first]==nil and state().rev~=r.rev,'replay deletes prior fixture and advances revision')
+check(cb('qaReplay',{token=r.token,rev=r.rev}).ok==false,'stale replay rejected')
+selectFixture();check(lastPed~=first and fixtures[lastPed]~=nil,'replay creates own new ped')
+first=lastPed
+check(cb('qaSelect',body({id='F7'})).ok,'navigate to jump');selectFixture()
+check(fixtures[first]==nil and fixtures[lastPed]~=nil and taskCount==3,'jump scene replaces old actor')
+local second=lastPed;cb('qaClose',body({}));check(fixtures[second]==nil,'close immediately deletes own actor')
+modelLoaded=false
+C.qa_inspect();E['vimp-qa-inspector:permission'](true,900000,'public-observer');tick();selectFixture()
+check(state().fixtureStage=='LOADING_MODEL','new case waiting')
+local last=lastPed;check(cb('qaSelect',body({id='F3'})).ok,'navigate away during load');selectFixture();tick()
+check(lastPed==last and modelReleases==2,'cancelled load releases model; no stale ped')
+cb('qaClose',body({}))
+-- Timeout releases a claim, never invokes CreatePed or the animation.
+modelLoaded=false
+C.qa_inspect();E['vimp-qa-inspector:permission'](true,900000,'public-observer');tick();selectFixture()
+clock=clock+6100;tick()
+check(state().status=='BLOCKED' and lastPed==last and modelReleases==3,'loading timeout releases without spawning')
+cb('qaClose',body({}))
+print(('client checks: %d PASS'):format(count))
+
+H.onClientResourceStop('vimp-qa-inspector');focus=false;otherCamera=false;scripted=false
+local ev=E['vimp-qa-inspector:offer'];local nreq=#requests
+ev(700,30000);check(focus and not scripted and state().type=='qa:offer','offer only shows prompt')
+check(cb('qaOffer',{id=699,accept=true}).ok==false and #requests==nreq,'stale click denied')
+check(cb('qaOffer',{id=700,accept=false}).ok and not focus and #requests==nreq,'decline no request')
+ev(700,30000);check(not focus,'replay ignored')
+ev(701,30000);check(cb('qaOffer',{id=701,accept=true}).ok and not focus and #requests==nreq+1,'accept requests regular authorization')
+E['vimp-qa-inspector:permission'](true,900000,'public-observer');tick();check(focus and scripted,'normal permission opens')
+H.onClientResourceStop('vimp-qa-inspector');ev(702,1000);clock=clock+1500;tick();check(not focus and not scripted,'expired offer cleanup')
+ev(703,30000);E['vimp-qa-inspector:permission'](false);check(not focus,'revocation closes offer')
+focus=true;ev(704,30000);check(focus and state().type~='qa:offer','other focused page not stolen');focus=false
+print('invite client checks: 9 PASS')
+-- Guided gameplay control is private, scoped to the current authorized session.
+focus=false;otherCamera=false;scripted=false;modelLoaded=true
+C.qa_inspect();E['vimp-qa-inspector:permission'](true,900000,'public-observer');tick()
+check(not cb('qaGuideControl',body({})).ok,'public guide cannot release for gameplay fixture')
+cb('qaClose',body({}))
+C.qa_inspect();E['vimp-qa-inspector:permission'](true,900000,'local-visual');tick()
+local saved=state();check(cb('qaGuideControl',body({})).ok and not focus and not scripted,'private guide releases own camera and NUI')
+check(state().type=='qa:guide-suspend','guide suspend acknowledged')
+check(not cb('qaSelect',{token=saved.token,rev=saved.rev,id='F2'}).ok,'selection disallowed while guide suspended')
+focus=true;C.qa_resume();check(state().type=='qa:guide-suspend','guide cannot take another NUI focus')
+focus=false;C.qa_resume();check(focus and state().type=='qa:state' and state().rev==saved.rev,'resume returns original case')
+cb('qaClose',body({}));check(not focus and not scripted,'guide closes normally')
+print('guide control checks: 6 PASS')
+-- Integrate actual v0.6 playback module with the inspector's selection/revision/ownership.
+assert(loadfile('resources/vimp-qa-inspector/locomotion.lua'))()
+assert(loadfile('resources/vimp-qa-inspector/locomotion_next.lua'))()
+assert(loadfile('resources/vimp-qa-inspector/vehicle_adapters.lua'))()
+function TaskStandStill(h,ms)assert(fixtures[h] and ms==-1)end
+function ClearPedTasks(h,a,b)assert(fixtures[h] and a==false and b==false)end
+function IsPedStopped(h)assert(fixtures[h]);return true end
+function GetEntitySpeed(h)assert(fixtures[h]);return 0 end
+function GetEntityHeading(h)assert(fixtures[h]);return 0 end
+function IsPedWalking(h)assert(fixtures[h]);return true end
+function GetGamePool(kind)assert(kind=='CPed' or kind=='CVehicle');return {} end
+function SetEntityCoordsNoOffset(h,p,a,b,c,d)assert(fixtures[h] and type(p)=='table' and d==-1);entity[h]=p end
+entity[5]={x=10,y=20,z=30};modelLoaded=true;focus=false;scripted=false;otherCamera=false
+C.qa_inspect();E['vimp-qa-inspector:permission'](true,900000,'public-observer');tick()
+check(cb('qaSelect',body({id='F2'})).ok,'select F2 real adapter');selectFixture()
+check(state().fixtureStage=='PLAYBACK' and state().status=='INCONCLUSIVE','real F2 adapter routed from selection')
+local fh=lastPed;entity[fh]={x=15.6,y=20,z=30};clock=clock+1900;tick()
+check(fixtures[fh] and state().status=='INCONCLUSIVE','bounded stop before leash cleanup')
+clock=clock+800;tick();clock=clock+500;tick();clock=clock+500;tick()
+check(fixtures[fh] and state().targetMode=='fixture','F2 bounded reset keeps camera/actor')
+check(cb('qaSelect',body({id='V10'})).ok,'private vehicle case select');selectFixture()
+check(not fixtures[fh] and state().status=='BLOCKED' and not state().canReplay,'public vehicle case blocked before any creation')
+cb('qaClose',body({}));print('adapter integration checks: 6 PASS')
+
+-- Genuine pause guard: never create/capture over the engine menu, independent of WebView focus.
+paused=true;focus=false;scripted=false
+E['vimp-qa-inspector:offer'](800,120000);check(not focus,'invite not presented over pause')
+C.qa_inspect();E['vimp-qa-inspector:permission'](true,900000,'public-observer');check(not focus and not scripted,'command cannot open over pause')
+paused=false;loading=true;E['vimp-qa-inspector:offer'](801,120000);check(not focus,'invite not presented during loading')
+loading=false;C.qa_inspect();E['vimp-qa-inspector:permission'](true,900000,'public-observer');tick();selectFixture()
+check(focus and state().targetMode=='fixture','normal gameplay allows fixture')
+local h=lastPed;paused=true;tick();check(not focus and not scripted and not fixtures[h],'pause while active cleans fixture and camera')
+paused=false;print('pause guard checks: 5 PASS')
+
+-- Permission wire argument is passed only from an authorized private grant;
+-- a public/remote mode never enables discovery even if the flag is malformed.
+local priorCount=count
+local realRun=QAAppearance.run
+local discovery
+QAAppearance.run=function(id,ctx)
+    discovery=ctx.allowAmbientPropDiscovery
+    ctx.report('LOCAL_DONE','INCONCLUSIVE','test witness',{})
+    return true
+end
+local function propPermission(mode,flag)
+    focus=false;otherCamera=false;scripted=false
+    C.qa_inspect();E['vimp-qa-inspector:permission'](true,900000,mode,flag);tick()
+    discovery=nil
+    check(cb('qaSelect',body({id='QA.PROP.LOCAL.SPAWN'})).ok,'select prop case for permission witness');selectFixture()
+    local observed=discovery==true
+    cb('qaClose',body({}))
+    return observed
+end
+check(not propPermission('public-observer',true),'public wire flag ignored')
+check(not propPermission('remote-visual',true),'remote wire flag ignored')
+check(not propPermission('local-visual',nil),'legacy permission defaults off')
+check(not propPermission('local-visual','true'),'string flag rejected')
+check(propPermission('local-visual',true),'trusted local flag reaches appearance adapter')
+QAAppearance.run=realRun;print(('discovery client checks: %d PASS'):format(count-priorCount))
+
+
+-- Actual NUI entry point: private authorization, auto select, stale/manual rejection,
+-- terminal reports and cleanup; native boundary remains mocked.
+local before=count
+C.qa_inspect();E['vimp-qa-inspector:permission'](true,900000,'public-observer');tick()
+check(not cb('qaSuiteStart',body({scope='all'})).ok,'public cannot start suite')
+cb('qaClose',body({}))
+C.qa_inspect();E['vimp-qa-inspector:permission'](true,900000,'local-visual');tick()
+check(not cb('qaSuiteStart',body({scope='invalid'})).ok,'invalid scope blocked')
+check(cb('qaSuiteStart',body({scope='group'})).ok,'private group suite starts')
+check(not cb('qaSuiteStart',body({scope='all'})).ok,'duplicate blocked')
+tick();local sid=state().caseId;check(sid=='F1' and state().suite.running,'first case auto selected')
+check(not cb('qaSelect',body({id='F2'})).ok,'manual navigation rejected')
+check(not trusted(X.SetCaseTarget,sid,state().rev,6),'unrelated actor cannot replace local fixture')
+check(not trusted(X.SetCaseReport,sid,state().rev,{status='PASS'}),'unrelated report cannot certify suite')
+clock=clock+26000;tick();tick()
+check(state().caseId=='F2' and state().suite.done==1 and state().suite.counts.BLOCKED==1,'deadline advances to next case')
+check(cb('qaSuiteStop',body({})).ok,'operator cancels')
+check(not state().suite.running and state().suite.counts.ABORTED==1 and camera==nil,'cancel reports and releases view')
+cb('qaClose',body({}))
+print(('suite client integration: %d PASS'):format(count-before))

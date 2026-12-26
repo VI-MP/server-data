@@ -95,32 +95,54 @@ local function hospitalDoor(pos)
     return best
 end
 
--- After a death the game brings the player back at a hospital by itself. For the next seconds of that new life the
--- player is watched, and one who is at a hospital but not at its door (the roof) is put at the door, once.
+-- How long after coming back to life the player is watched (ms), and how long they must have stayed at the door, with
+-- the screen faded in, for it to be over.
+local WATCH_MS = 20000
+local STAYED_MS = 1500
+
+-- After a death the game brings the player back at a hospital by itself: alive while the screen is still black, on the
+-- roof or in the air above it, and held there until it fades in. A player moved only once is taken back up, so they are
+-- put at the door as often as it takes, until they stay there with the screen faded in.
 CreateThread(function()
     if type(Config.hospitals) ~= 'table' or #Config.hospitals == 0 then return end
     if Config.spawn and Config.respawn then return end  -- spawnmanager takes the player to Config.spawn
-    local died, aliveSince = false, nil
+    local died, aliveSince, stayedSince, moves = false, nil, nil, 0
     while true do
         Wait(100)
         local ped = PlayerPedId()
         if ped ~= 0 and IsEntityDead(ped) then
-            died, aliveSince = true, nil
+            died, aliveSince, stayedSince, moves = true, nil, nil, 0
         elseif ped ~= 0 and died then
-            aliveSince = aliveSince or GetGameTimer()
-            local pos = GetEntityCoords(ped)
+            local now, pos, shown = GetGameTimer(), GetEntityCoords(ped), worldUp()
+            aliveSince = aliveSince or now
             local door = hospitalDoor(pos)
             if door then
-                local dx, dy, dz = pos.x - door.x, pos.y - door.y, pos.z - door.z
-                if math.sqrt(dx * dx + dy * dy + dz * dz) > AT_DOOR then
+                local flat = math.sqrt((pos.x - door.x) ^ 2 + (pos.y - door.y) ^ 2)
+                -- Once at the door with the screen on, the player may walk away: only the height tells the roof then.
+                local atDoor = math.abs(pos.z - door.z) <= AT_DOOR and (flat <= AT_DOOR or stayedSince ~= nil)
+                if not atDoor then
+                    stayedSince = nil
                     RequestCollisionAtCoord(door.x + 0.0, door.y + 0.0, door.z + 0.0)
                     SetEntityCoords(ped, door.x + 0.0, door.y + 0.0, door.z + 0.0)
                     if door.heading then SetEntityHeading(ped, door.heading + 0.0) end
-                    print(('basic-gamemode: back at the hospital door, from %.1f %.1f %.1f'):format(pos.x, pos.y, pos.z))
+                    moves = moves + 1
+                    if moves == 1 then
+                        print(('basic-gamemode: to the hospital door, from %.1f %.1f %.1f'):format(pos.x, pos.y, pos.z))
+                    end
+                elseif shown then
+                    stayedSince = stayedSince or now
+                    if now - stayedSince >= STAYED_MS then
+                        print(('basic-gamemode: at the hospital door (moved %d times)'):format(moves))
+                        died = false
+                    end
                 end
+            end
+            if died and now - aliveSince > WATCH_MS then
+                -- Said with the place, so that a hospital missing from Config.hospitals can be added.
+                print(('basic-gamemode: %s, at %.1f %.1f %.1f'):format(
+                    door and 'could not keep the player at the hospital door' or 'back away from the known hospitals',
+                    pos.x, pos.y, pos.z))
                 died = false
-            elseif GetGameTimer() - aliveSince > 15000 then
-                died = false  -- came back somewhere else
             end
         end
     end

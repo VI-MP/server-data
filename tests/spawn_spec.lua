@@ -139,4 +139,36 @@ check(g.revives == 0 and g.body ~= 1, 'only a body: the game brings the player b
 g = run({}, 30000, { { 8000, die }, { 18000, hospital } })
 check(g.revives == 0 and #g.spawns == 0, 'nothing set: spawnmanager does nothing')
 
+-- Without a spawn point the game brings the player back at a hospital: on its roof or in the air, and holds them there
+-- until the screen fades in. They end at its door.
+local DOOR = { x = -1176.7, y = 1062.4, z = 6.5 }
+local function atDoor(g) return math.abs(g.pos.x - DOOR.x) < 1 and math.abs(g.pos.y - DOOR.y) < 1 and math.abs(g.pos.z - DOOR.z) < 1 end
+local function sky(w) w.dead, w.pos = false, { x = -1200.0, y = 1100.0, z = 90.0 } end
+local function held()
+    local events = { { 8000, die }, { 14000, function(w) w.up = false end } }
+    for t = 15500, 18790, 10 do events[#events + 1] = { t, sky } end
+    events[#events + 1] = { 18800, function(w) w.up = true end }
+    return events
+end
+g = run({}, 30000, held())
+check(atDoor(g), 'hospital: at the door, though the game holds the player in the air until it fades in')
+
+local events = held()
+events[#events + 1] = { 19000, function(w) w.pos.z = -20.0 end }
+g = run({}, 30000, events)
+check(atDoor(g), 'hospital: fell through ground that was not loaded: put back at the door')
+
+events = held()
+events[#events + 1] = { 19500, function(w) w.pos.x = DOOR.x + 10 end }
+g = run({}, 30000, events)
+check(math.abs(g.pos.x - DOOR.x - 10) < 1, 'hospital: a player who walks away from the door is not pulled back')
+
+events = held()
+events[#events + 1] = { 24000, function(w) w.pos.z = 40.0 end }
+g = run({}, 30000, events)
+check(g.pos.z == 40.0, 'hospital: once it is over the player can go up to the roof')
+
+g = run({}, 40000, { { 8000, die }, { 18000, function(w) w.dead, w.pos = false, { x = 3000.0, y = 0.0, z = 50.0 } end } })
+check(#g.moves == 0, 'back far from every known hospital: left alone')
+
 os.exit(failures == 0 and 0 or 1)

@@ -3,6 +3,12 @@
 Run `ensure vimp-appearance` after `chat` on a VI:MP freeroam server. Use a recent client with
 NUI, body and outfit editing enabled. Stand on foot and type `/character`.
 
+To change with one line instead, on foot: `/look cs_abel` (part of a name lists the looks that have it),
+`/look random`, `/look random cs_a`, `/look next`, `/look prev`, `/look near` (as the nearest person),
+`/look male`, `/look female`. It is not saved. To see how others see each look, start bots that dress as you:
+`vimp-bot --server 127.0.0.1:7788 --count 5 --copy-look <your name>`; the first wears what you wear, the next ones
+what you wore before.
+
 - **Build** selects either protagonist, presets, height, body fat and muscle. Changing models
   starts a new selection. Reset clears individual offsets and restores neutral proportions.
 - **NPCs** searches 2,202 candidate model names and categories. Nearby refreshes the list of

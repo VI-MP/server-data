@@ -31,6 +31,7 @@ for model, groups in pairs(Wardrobe) do
     end
 end
 
+local look
 local events, sent, focus, page, command, edit = {}, {}, false
 local model, worn, scale, clock = Models.female, 0, 0, 0
 function PlayerPedId() return 42 end
@@ -48,7 +49,7 @@ function GetPlayerOutfitRefs() return token end
 function IsGameplayCamRendering() return false end
 function SetNuiFocus(v) focus = v end
 function SendNUIMessage(v) page = v end
-function RegisterCommand(name, fn) assert(name == 'character') command = fn end
+function RegisterCommand(name, fn) if name == 'look' then look = fn else assert(name == 'character') command = fn end end
 function RegisterNUICallback(name, fn) if name == 'edit' then edit = fn end end
 function IsPedMale() return model == tonumber(Models.male) end
 function IsModelAPed(key) return key ~= 123 end
@@ -120,6 +121,20 @@ function GetEntityCoords(id) return {x=id,y=0,z=0} end
 function GetEntityModel(id) return id == 42 and tonumber(model) or GetModelKey(npc) end
 local near = StudioBrowse({mode='near',scan=true})
 assert(near.total == 1 and near.items[1].distance == 9)
+-- /look
+local pick = function(n) return n end
+assert(StudioFind({'male'}) == 'male' and StudioFind({npc}) == npc)
+assert(StudioFind({'near'}) == npc)
+local none, hint = StudioFind({'zzz'})
+assert(not none and hint:find('zzz'))
+none, hint = StudioFind({'cs_a'})
+assert(not none and hint:find('cs_abe_gonzales'))
+assert(StudioFind({'random','cs_abe'}, nil, pick):find('cs_abe', 1, true))
+local a = StudioFind({'next','cs_ab'}, 'none of these')
+local b = StudioFind({'next','cs_ab'}, a)
+assert(a == 'cs_abe_gonzales' and b == 'cs_abel' and StudioFind({'prev','cs_ab'}, b) == a)
+assert(StudioFind({'prev','cs_ab'}, a) ~= a)
+assert(not StudioFind({'cs','a'}) and StudioFind({'cs','abel'}) == 'cs_abel')
 command()
 click({action='model',model=npc})
 assert(page.profile.model == npc)

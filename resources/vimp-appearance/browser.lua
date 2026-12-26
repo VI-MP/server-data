@@ -57,6 +57,35 @@ local function scan()
     table.sort(nearby, function(a,b) return a.distance < b.distance end)
 end
 
+-- What /look asks for: the name of a model, or nil and what to say. `now`: the model worn, `random(n)`: 1 to n.
+function StudioFind(words, now, random)
+    index()
+    local first, rest = words[1], table.concat(words, '_', 2)
+    local step = ({random=0, next=1, prev=-1})[first]
+    if first == 'near' then
+        scan()
+        if nearby[1] then return nearby[1].id end
+        return nil, 'Nobody near to copy.'
+    end
+    if Models[first] then return first end
+    local q = (step and rest or table.concat(words, '_')):lower()
+    if not step and StudioModels[q] then return q end
+    local found, at = {}, nil
+    for _, row in ipairs(people) do
+        if row.id:lower():find(q,1,true) or row.group:lower():gsub(' ', '_'):find(q,1,true) then
+            found[#found+1] = row.id
+            if row.id == now then at = #found end
+        end
+    end
+    if #found == 0 then return nil, 'No look has "' .. q .. '" in its name.' end
+    if step == 0 then return found[random(#found)] end
+    if step then return found[((at or (step > 0 and 0 or 1)) - 1 + step) % #found + 1] end
+    if #found == 1 then return found[1] end
+    local some = {}
+    for i=1, math.min(8, #found) do some[i] = found[i] end
+    return nil, #found .. ' looks: ' .. table.concat(some, ', ') .. (#found > 8 and '...' or '')
+end
+
 function StudioBrowse(data)
     index()
     local mode = data.mode

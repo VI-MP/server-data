@@ -188,6 +188,32 @@ RegisterCommand('character', function()
     refresh(model and 'Preview live' or 'Select a model first')
 end, false)
 
+-- /look: another look with one line, no window. It is not saved: /character, Save does that.
+RegisterCommand('look', function(_, args)
+    local function say(text)
+        TriggerEvent('chat:addMessage', text)
+        print('look: ' .. text)
+    end
+    local now = current()
+    if not args or not args[1] then
+        say('You are ' .. (now or 'someone unknown') .. '. /look <name>, random, next, prev, near, male or female.')
+        return
+    end
+    if open or busy or saving then say('One moment, your look is still changing.') return end
+    local ped = PlayerPedId()
+    if ped == 0 or IsPlayerDead(PlayerId()) or IsPedInAnyVehicle(ped, false, false, false) then
+        say('Use /look on foot.')
+        return
+    end
+    local model, why = StudioFind(args, now, math.random)
+    if not model then say(why) return end
+    run(function()
+        local said = apply(defaults(model))
+        say(current() == model and 'You are ' .. model .. ' now.' or model .. ': ' .. said)
+        return said
+    end)
+end, false)
+
 RegisterNUICallback('browse', function(data, cb)
     if not open or type(data) ~= 'table' then cb({}) return end
     cb(StudioBrowse(data))

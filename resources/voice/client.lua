@@ -52,10 +52,17 @@ local function talkers()
     return names
 end
 
-local function line(text, y, colour, size)
+-- The right and bottom edges in the pixels we draw with: they move with the player's interface size and the shape of
+-- the window. A client without GetVimpDrawSize: a 16:9 window at 100%.
+local function edges()
+    if GetVimpDrawSize then return GetVimpDrawSize() end
+    return 1920, 1080
+end
+
+local function line(text, right, y, colour, size)
     local w = MeasureVimpText(text, size, 'plain')
-    DrawVimpRect(1896 - w - 20, y - 4, w + 20, size + 12, PLATE, 0.82)
-    DrawVimpText(text, 1886, y, size, 'plain', colour, 1, 2)
+    DrawVimpRect(right - w - 20, y - 4, w + 20, size + 12, PLATE, 0.82)
+    DrawVimpText(text, right - 10, y, size, 'plain', colour, 1, 2)
 end
 
 CreateThread(function()
@@ -74,19 +81,20 @@ CreateThread(function()
             if s.micLevel > 0.004 then loudAt = now end
             if s.talking and talkSince == 0 then talkSince, loudAt = now, now end
             if not s.talking then talkSince = 0 end
-            local y = 900
+            local w, h = edges()
+            local right, y = w - 24, h - 180
             if s.talking then
                 local text, colour = status(s, now)
                 if now - talkSince > 1200 and now - loudAt > 1200 then text, colour = 'THE MICROPHONE HEARS NOTHING', WARN end
-                line('TALKING  ·  ' .. text, y, colour, 18)
+                line('TALKING  ·  ' .. text, right, y, colour, 18)
             else
-                line(s.mode == 'open' and 'OPEN MIC' or ('PUSH ' .. s.key .. ' TO TALK'), y, MIST, 16)
+                line(s.mode == 'open' and 'OPEN MIC' or ('PUSH ' .. s.key .. ' TO TALK'), right, y, MIST, 16)
             end
-            if s.muted then y = y - 32; line('MUTED BY A SCRIPT', y, DANGER, 16) end
-            if s.monitor then y = y - 32; line('YOU HEAR YOURSELF (SETTINGS)', y, WARN, 16) end
+            if s.muted then y = y - 32; line('MUTED BY A SCRIPT', right, y, DANGER, 16) end
+            if s.monitor then y = y - 32; line('YOU HEAR YOURSELF (SETTINGS)', right, y, WARN, 16) end
             for _, name in ipairs(talkers()) do
                 y = y - 32
-                line(name, y, CREAM, 16)
+                line(name, right, y, CREAM, 16)
             end
             Wait(0)
         end

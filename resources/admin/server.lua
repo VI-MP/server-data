@@ -1,6 +1,7 @@
--- admin: /players, /tp <id|name>, /bring <id|name> and /announce <text>, typed in the chat or (without the
+-- admin: /players, /tp <id|name>, /bring <id|name>, /spectate <id|name> and /announce <text>, typed in the chat or (without the
 -- slash) in the server window. Each is restricted: a player needs ACE command.<name>, as with kick and ban.
--- /players and /announce work from the server window too; /tp and /bring need a player to move.
+-- /players and /announce work from the server window too; /tp, /bring and /spectate need
+-- a player.
 --
 -- The set of commands was suggested by VI-MP's admin menu (elaaabozak, plugin/vimp_admin.inc); no code from it.
 
@@ -108,6 +109,68 @@ RegisterCommand('bring', function(src, args)
         print(('%s brought %s'):format(GetPlayerName(src), GetPlayerName(id)))
     end
 end, true)
+
+-- /spectate <id|name>: that player is shown to the admin wherever they are (VimpSpectate), and spectate.lua puts the
+-- camera behind them. /spectate alone ends it, as does either of the two leaving.
+local watching = {} -- admin -> the player they watch
+
+local function unwatch(src, say)
+    if not watching[src] then return false end
+    watching[src] = nil
+    VimpSpectate(src, nil)
+    TriggerClientEvent('admin:spectateStop', src)
+    if say then reply(src, say) end
+    return true
+end
+
+if VimpSpectate then
+    RegisterCommand('spectate', function(src, args)
+        if #args == 0 and src ~= 0 and unwatch(src, 'back to your own player') then return end
+        local id = other(src, args, 'usage: /spectate <id|name>, and /spectate to end it')
+        if not id then return end
+        local at = where(id)
+        if not at then return reply(src, 'the server does not know where that player is yet') end
+        if GetPlayerRoutingBucket(src) ~= GetPlayerRoutingBucket(id) then
+            return reply(src, 'that player is in another routing bucket')
+        end
+        watching[src] = id
+        VimpSpectate(src, id)
+        TriggerClientEvent('admin:spectate', src, id, at.x, at.y, at.z)
+        reply(src, ('watching %s; /spectate to end it'):format(GetPlayerName(id)))
+        print(('%s watches %s'):format(GetPlayerName(src), GetPlayerName(id)))
+    end, true)
+end
+
+-- The admin's game ended it (their player died, another camera came on) or could not begin (`why`).
+RegisterNetEvent('admin:spectateEnd', function(why)
+    local src = source
+    if not watching[src] then return end
+    watching[src] = nil
+    VimpSpectate(src, nil)
+    reply(src, type(why) == 'string' and ('cannot watch now: %s'):format(why:sub(1, 60)) or 'back to your own player')
+end)
+
+AddEventHandler('playerDropped', function()
+    local gone = source
+    watching[gone] = nil
+    for admin, id in pairs(watching) do
+        if id == gone then unwatch(admin, 'that player left') end
+    end
+end)
+
+CreateThread(function()
+    while true do
+        Wait(500)
+        for admin, id in pairs(watching) do
+            local at = where(id)
+            if GetPlayerRoutingBucket(admin) ~= GetPlayerRoutingBucket(id) then
+                unwatch(admin, 'that player went to another routing bucket')
+            elseif at then
+                TriggerClientEvent('admin:spectateAt', admin, id, at.x, at.y, at.z)
+            end
+        end
+    end
+end)
 
 local function chat_moderation(src, args, muted)
     if #args == 0 then return reply(src, muted and 'usage: /mute <id|name>' or 'usage: /unmute <id|name>') end

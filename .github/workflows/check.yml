@@ -17,6 +17,10 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y lua5.4
       - name: Test spawnmanager and basic-gamemode
         run: lua5.4 tests/spawn_spec.lua
+      - name: Check admin's /spectate
+        run: |
+          for file in resources/admin/*.lua; do luac5.4 -p "$file" || exit 1; done
+          lua5.4 tests/spectate_spec.lua
       - name: Test the voice HUD's place
         run: lua5.4 tests/voice_hud_spec.lua
       - name: Test synctest

@@ -30,8 +30,43 @@ local function call(fn,...)
     local ok,a,b,c = pcall(fn,...)
     if ok then return a,b,c end
 end
+-- One native pause-map tab, with regular legend entries on earlier clients.
+local tab, group, mapAttempts, retryMap = false, false, 0, 0
+local function setupMap(t)
+    if tab or mapAttempts >= 3 or t < retryMap or type(SetBlipMapGroup) ~= 'function' then return end
+    mapAttempts, retryMap = mapAttempts + 1, t + 5000
+    tab = call(CreateMapCategory, 'derby', 'Derby Arcade') == true
+    if tab then
+        call(SetMapCategoryHighlighted, 'derby', true)
+        call(SetMapCategoryIconColor, 'derby', 0xff4f8b)
+        group = call(CreateMapGroup, 'derby', 'arenas', 'Arenas') == true
+    end
+end
+local function caption(v)
+    local desc = v.kind == 'garage' and 'Elige tu vehículo a pie con /ddgarage'
+        or v.kind == 'arena' and ('Entra a pie para competir · En cola: %d'):format(math.floor(v.queued or 0))
+        or 'Punto de encuentro · Acceso libre'
+    if v.caption ~= desc or v.title ~= v.label then
+        local label = v.label:gsub('[%c"~]', ' ')
+        if #label > 64 then label = label:sub(1, (utf8.offset(label, 0, 62) or 62) - 1) .. '…' end
+        if v.title ~= v.label then call(SetBlipCustomName, v.pin, label) end
+        call(SetBlipDescription, v.pin, desc)
+        v.caption, v.title = desc, v.label
+    end
+    local parent = tab and (v.kind == 'arena' and group and 'arenas' or 'derby') or false
+    if v.parent ~= parent then
+        local grouped = parent and call(SetBlipMapGroup, v.pin, parent) == true
+        call(SetBlipInLegend, v.pin, not grouped)
+        v.parent = parent
+    end
+end
+local function clearMarker(v)
+    if v.marker then call(DeleteWorldMarker, v.marker) end
+    v.marker, v.markerRetry = nil, nil
+end
 local function erase(zone)
     if not zone then return end
+    clearMarker(zone)
     if Citizen and type(Citizen.PointerValueIntInitialized)=='function' then
         for _,field in ipairs({'pin','area'}) do
             local h=zone[field]
@@ -68,8 +103,52 @@ local function rebuild()
     venues,ordered=nextSet,nextOrder
 end
 local function validHandle(h) return finite(h) and h>0 and h%1==0 end
+-- CreateWorldMarker persists across frames. Only use a few slots from the shared game pool.
+local function updateMarkers(nearby, now)
+    local enabled = ringEnabled and type(CreateWorldMarker)=='function' and type(DeleteWorldMarker)=='function'
+        and not (DerbyShowroomCamera and DerbyShowroomCamera.active())
+    local wanted = {}
+    if enabled then
+        for i=1,math.min(#nearby,4) do
+            local v = nearby[i].v
+            if v.kind ~= 'lobby' then wanted[v] = true end
+        end
+    end
+    for _,v in ipairs(ordered) do
+        if not wanted[v] then
+            clearMarker(v)
+        elseif not v.marker and (not v.markerRetry or now >= v.markerRetry) then
+            local h = call(CreateWorldMarker, 0x0C5B4035, v.x, v.y, v.z + 0.35,
+                0, 0, 0, 1.2, 1.2, 1.2, v.kind=='garage' and 'COLOR_BLUE' or 'COLOR_RED', 220)
+            if validHandle(h) then v.marker=h else v.markerRetry=now+5000 end
+        end
+    end
+end
+-- The fight is on a different level from the entry pads. Never use a circular
+-- boundary for a polygon, or a lobby height for a missing arena coordinate.
+local boundary
+local function updateBoundary(s)
+    local a = s.arena
+    if (s.phase ~= 'running' and s.phase ~= 'countdown') or type(a) ~= 'table'
+        or a.polygon or not coords(a) or not finite(a.radius) or a.radius < 1 then
+        erase(boundary)
+        boundary = nil
+        return
+    end
+    if not Citizen or type(Citizen.PointerValueIntInitialized) ~= 'function'
+        or type(RemoveBlip) ~= 'function' or type(BlipAddForRadius) ~= 'function' then return end
+    -- Round down to whole meters to avoid replacing a native handle for every snapshot.
+    local radius = math.floor(a.radius)
+    if boundary and boundary.x == a.x and boundary.y == a.y and boundary.z == a.z
+        and boundary.radius == radius then return end
+    erase(boundary)
+    boundary = nil
+    local area = call(BlipAddForRadius, STYLE, a.x, a.y, a.z, radius, false)
+    if validHandle(area) then boundary = {area=area, x=a.x, y=a.y, z=a.z, radius=radius} end
+end
 local function ensureBlips(t)
     if not Citizen or type(Citizen.PointerValueIntInitialized)~='function' or type(RemoveBlip)~='function' then return end
+    setupMap(t)
     for _,v in ipairs(ordered) do
         if not v.complete and v.attempts<3 and (not v.retry or t>=v.retry) then
             if not v.pin then
@@ -87,6 +166,7 @@ local function ensureBlips(t)
             v.complete=v.pin~=nil and (v.kind~='arena' or v.area~=nil or type(BlipAddForRadius)~='function')
             v.attempts=v.attempts+1; v.retry=t+5000
         end
+        if v.pin then caption(v) end
     end
 end
 local function quantize(n,scale) return math.floor(n*scale+0.5) end
@@ -171,6 +251,7 @@ if type(RegisterCommand)=='function' then
             ringEnabled=mode=='on'
             -- Remove the polygon immediately without touching labels, map pins or queue behaviour.
             if not ringEnabled then
+                for _,v in ipairs(ordered) do clearMarker(v) end
                 local rows={}
                 for i,r in ipairs(lastRows) do
                     if r.ring then
@@ -184,11 +265,12 @@ if type(RegisterCommand)=='function' then
                 send(rows)
             end
         end
-        call(TriggerEvent,'chat:addMessage',{args={'[Derby]',('Contorno %s. Uso: /ddring on|off (solo en esta sesión).'):format(ringEnabled and 'activado' or 'desactivado')}})
+        call(TriggerEvent,'chat:addMessage',{args={'[Derby]',('Marcadores %s. Uso: /ddring on|off (solo en esta sesión).'):format(ringEnabled and 'activados' or 'desactivados')}})
     end,false)
 end
 RegisterNetEvent('derby:state',function(s)
-    if type(s)~='table' then return end
+    if stopped or type(s)~='table' then return end
+    updateBoundary(s)
     if type(s.arenas)=='table' then serverArenas=s.arenas end
     if type(s.garage)=='table' then serverGarage=s.garage end
     rebuild()
@@ -199,6 +281,8 @@ end)
 AddEventHandler('onClientResourceStop',function(name)
     if name~=GetCurrentResourceName() then return end
     stopped=true
+    erase(boundary)
+    if tab then call(RemoveMapCategory, "derby") end
     for _,v in ipairs(ordered) do erase(v) end
     send({})
 end)
@@ -224,6 +308,7 @@ CreateThread(function()
                 if a.meters==b.meters then return a.v.id<b.v.id end
                 return a.meters<b.meters
             end)
+            updateMarkers(dist, now)
             local projecting=#dist>0 and canProject()
             if projecting then updateCamera(now) else cameraSample=nil end
             local car=#dist>0 and call(GetVehiclePedIsIn,ped,false) or nil
@@ -238,7 +323,9 @@ CreateThread(function()
                     ringRow,ringVenue=row,v
                 end
             end
-            if ringRow then ringRow.ring=outline(ringVenue) end
+            if ringRow and not ringVenue.marker then ringRow.ring=outline(ringVenue) end
+        else
+            updateMarkers({}, 0)
         end
         send(rows)
         Wait(#rows==0 and FAR_MS or (ringRow and ringHz==15 and FAST_RING_MS or NEAR_MS))

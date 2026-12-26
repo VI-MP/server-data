@@ -1,3 +1,4 @@
+DerbyWorldShowroom = {new=function() return {} end}
 local dir = arg[1] or 'resources/vimp-derby'
 dofile(dir .. '/preview_vehicle_client.lua')
 
@@ -42,7 +43,7 @@ assert(ctl.status() == 'idle' and camera == nil and not live[102])
 assert(table.concat(calls, ',') == 'begin1,cancel1,begin2,camera102,nudge-1,close,destroy102')
 
 assert(ctl.open(42, anchor))
-time = time + 5000
+time = time + 15000
 assert(ctl.step() == 'unavailable' and calls[#calls] == 'cancel3')
 assert(not ctl.open(42, {x = 0 / 0, y = 0, z = 0}))
 assert(calls[#calls] == 'cancel3')

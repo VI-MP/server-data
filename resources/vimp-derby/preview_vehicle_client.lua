@@ -1,5 +1,4 @@
--- A preview is not a Derby car. Never use CreateVehicle here: it can become a normal
--- synchronized car and its async completion can outlive the resource that requested it.
+-- One pending spawn or one owned display vehicle per selector.
 local M = {}
 DerbyGaragePreview = M
 
@@ -27,11 +26,11 @@ function M.new(adapter)
 		end
 	end
 
-	local function dispose()
+	local function dispose(keepCamera)
 		local oldTicket, oldEntity = ticket, entity
 		ticket, entity, started = nil, nil, nil
+		if not keepCamera and (oldEntity or a.stage) then invoke(a.closeCamera) end
 		if oldEntity then
-			invoke(a.closeCamera)
 			invoke(a.destroy, oldEntity)
 		end
 		if oldTicket then invoke(a.cancel, oldTicket) end
@@ -44,13 +43,14 @@ function M.new(adapter)
 	end
 
 	function self.open(model, anchor)
-		dispose()
 		if math.type(model) ~= 'integer' or model == 0 or type(anchor) ~= 'table'
 			or not finite(anchor.x) or not finite(anchor.y) or not finite(anchor.z)
 			or (anchor.heading ~= nil and not finite(anchor.heading)) then return fail() end
 		for _, name in ipairs({'begin', 'poll', 'cancel', 'destroy', 'exists', 'openCamera', 'closeCamera', 'time'}) do
 			if type(a[name]) ~= 'function' then return fail() end
 		end
+		if a.stage and invoke(a.stage, anchor) ~= true then return fail() end
+		dispose(a.stage ~= nil)
 		started = invoke(a.time)
 		if not finite(started) or started % 1 ~= 0 then return fail() end
 		ticket = invoke(a.begin, model, {x = anchor.x, y = anchor.y, z = anchor.z, heading = anchor.heading or 0})
@@ -61,8 +61,9 @@ function M.new(adapter)
 
 	function self.step()
 		if ticket then
+			if a.stage and invoke(a.cameraActive) ~= true then fail(); return phase end
 			local now = invoke(a.time)
-			if not finite(now) or (now - started) % 4294967296 >= 5000 then
+			if not finite(now) or (now - started) % 4294967296 >= 15000 then
 				fail()
 				return phase
 			end
@@ -87,7 +88,7 @@ function M.new(adapter)
 				setPhase('ready')
 			elseif phase == 'loading' then
 				local now = invoke(a.time)
-				if not finite(now) or (now - started) % 4294967296 >= 5000 then fail() end
+				if not finite(now) or (now - started) % 4294967296 >= 15000 then fail() end
 			end
 		end
 		return phase
@@ -107,20 +108,12 @@ function M.new(adapter)
 	return self
 end
 
--- Production remains fail-closed until the core supplies all five owner-scoped primitives.
--- These are resource-scoped game-thread functions (none may yield). The creator must hide,
--- freeze, disable collision and entry, and exclude the car from sync before exposing it.
--- Cancel must own disposal even when a worker finishes after the resource/VM is gone.
-local testProvider = DerbyWorldShowroomTest and DerbyWorldShowroomTest.new()
+local world = DerbyWorldShowroom.new()
 GarageShowroom = M.new({
-	begin = testProvider and testProvider.begin or type(ViBeginLocalVehiclePreview) == 'function' and function(model, anchor)
-		return ViBeginLocalVehiclePreview(model, anchor.x, anchor.y, anchor.z, anchor.heading)
-	end or nil,
-	poll = testProvider and testProvider.poll or ViPollLocalVehiclePreview,
-	cancel = testProvider and testProvider.cancel or ViCancelLocalVehiclePreview,
-	destroy = testProvider and testProvider.destroy or ViDeleteLocalVehiclePreview,
-	exists = testProvider and testProvider.exists or ViOwnsLocalVehiclePreview,
+	begin = world.begin, poll = world.poll, cancel = world.cancel,
+	destroy = world.destroy, exists = world.exists,
 	time = GetGameTimer,
+	stage = function(anchor) return DerbyShowroomCamera.stage(anchor) end,
 	openCamera = function(vehicle)
 		return DerbyShowroomCamera and type(DerbyShowroomCamera.rendered) == 'function'
 			and DerbyShowroomCamera.open(vehicle) or false

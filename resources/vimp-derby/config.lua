@@ -27,9 +27,14 @@ Config.LobbyGodmode          = true   -- protege mientras esperas en la cola del
 -- Altura = tolerancia vertical desde el centro; radio = distancia horizontal en metros.
 -- /ddadmin setentry <id> y /ddadmin setgarage recalibran las zonas sin cambiar el mapa del juego.
 Config.Entry = { radius = 5.0, height = 3.0, dwellMs = 750, leaveMargin = 1.0 }
+Config.GridCamera = true  -- toma breve del auto antes de la salida; vuelve al volante en los últimos dos segundos
 Config.Garage = {
     Zone = { x = -389.9, y = 477.1, z = 5.2, radius = 4.5, height = 3.0 },
     Key = 'J',
+    Showroom = {
+        Anchor = { x = -513.0, y = 563.1, z = 184.1, heading = 0.0 },
+        Camera = { x = -499.1, y = 563.8, z = 186.3, fov = 19.0 },
+    },
     -- Identificadores cortos para la interfaz; las claves de 64 bits se quedan en Lua.
     Models = {
         { id = 'dominatorbuggy', label = 'Dominator Buggy', model = 0x10B562DEC1E138AA },

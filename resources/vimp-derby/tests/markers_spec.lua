@@ -25,6 +25,13 @@ function GetFinalRenderedCamFov() return viewport.fov end
 function GetAspectRatio() return viewport.aspect end
 function SendNUIMessage(p) messages[#messages+1]=p end
 Citizen={PointerValueFloat=function() return {} end,PointerValueIntInitialized=function(h) return {h=h} end}
+local tab, captions, parents, names = nil, {}, {}, {}
+function CreateMapCategory(id,label) tab=id; return true end
+function CreateMapGroup(parent,id,label) return parent==tab and id=='arenas' end
+function SetBlipMapGroup(h,id) parents[h]=id;return true end
+function SetBlipCustomName(h,name) names[h]=name;return true end
+function SetBlipDescription(h,description) captions[h]=description;return true end
+function RemoveMapCategory(id) if id==tab then tab=nil end end
 function BlipAddForCoords(style,x,y,z) assert(style==0x811F9939 and type(z)=='number'); ctx[#ctx+1]={x=x,y=y,area=false};return #ctx end
 function BlipAddForRadius(style,x,y,z,r,ground) assert(r>0 and ground==false);ctx[#ctx+1]={x=x,y=y,r=r,area=true};return #ctx end
 function RemoveBlip(p) assert(not removed[p.h]);removed[p.h]=true end
@@ -38,6 +45,8 @@ local function tick(ms) now=now+(ms or 200);local ok,n=coroutine.resume(threads[
 local function rows() return messages[#messages].zones end
 local function find(kind) for _,r in ipairs(rows()) do if r.kind==kind then return r end end end
 assert(tick()==125 and #ctx==4 and projections==15)
+assert(tab=='derby' and names[2]=='Garaje' and parents[2]=='derby' and parents[3]=='arenas')
+assert(captions[2]:find('/ddgarage') and not parents[4])
 assert(find('lobby').inside and not find('garage').inside and not find('arena').inside)
 local e=Config.Arenas[1].entry
 actor={x=e.x,y=e.y,z=e.z}
@@ -89,11 +98,45 @@ local updated={arenas={{id='sahara',name='Sahara',queued=2,entry={x=e.x+14,y=e.y
 net['derby:state'](updated);tick();assert(#ctx==count+3 and removed[2] and removed[3] and removed[4])
 net['derby:state'](updated);tick();assert(#ctx==count+3)
 assert(not find('arena').inside and find('arena').queued==2)
+local markers, made, attempts = {}, 0, 0
+function CreateWorldMarker(kind,x,y,z,rx,ry,rz,sx,sy,sz,color,alpha)
+    attempts=attempts+1
+    if attempts==1 then return false,'not ready' end
+    assert(kind==0x0C5B4035 and alpha==220)
+    made=made+1
+    markers[made]=color
+    return made
+end
+function DeleteWorldMarker(h) assert(markers[h]); markers[h]=nil; return true end
+tick(); tick()
+assert(attempts==2 and made==1 and not find('arena').ring)
+tick(5100); tick()
+assert(attempts==3 and made==2 and not find('arena').ring)
+cmd.ddring(0,{'off'}); assert(next(markers)==nil)
+cmd.ddring(0,{'on'}); tick(); assert(made==4)
 GetScreenCoordFromWorldCoord=nil;tick()
 assert(find('arena').label=='Sahara' and find('arena').sx==nil and find('arena').ring==nil)
 actor.z=Config.Arenas[1].z; assert(tick()==750 and #rows()==0)
+assert(next(markers)==nil)
 local n=#messages;tick();assert(#messages==n)
 net['derby:state']({arenas={}}); tick()
+local arena = {x=10,y=20,z=42,radius=68}
+local playing = {phase='running',arena=arena}
+net['derby:state'](playing)
+local ring=#ctx
+assert(ctx[ring].area and ctx[ring].r==68)
+arena.radius=67.8
+net['derby:state'](playing)
+assert(removed[ring] and ctx[ring+1].r==67)
+arena.radius=67.4
+net['derby:state'](playing)
+assert(#ctx==ring+1)
+arena.polygon={{x=1,y=2}}
+net['derby:state'](playing)
+assert(removed[ring+1] and #ctx==ring+1)
+arena.polygon=nil
+net['derby:state'](playing)
 evt.onClientResourceStop('another');assert(not removed[1])
 evt.onClientResourceStop('vimp-derby');for i=1,#ctx do assert(removed[i],i) end
+assert(tab==nil)
 print('Derby marker lifecycle, camera/dedupe, capped ring projection, local toggle, recalibration and fallback passed')

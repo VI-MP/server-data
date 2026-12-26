@@ -38,7 +38,7 @@
 	let garageNoticeTimer = null, closing = false, ringStamp = '';
 	let previewModel = null, previewStatus = 'unavailable', previewSupported = false;
 	let previewSeq = 0, previewRequest = 0, previewDebounce = null, previewTimeout = null;
-	let modelCards = new Map(), garageNotice = '', equipRequest = null;
+	let garageNotice = '', equipRequest = null;
 	const same = (a, b) => a != null && b != null && String(a) === String(b);
 	const myQueue = () => state?.queue.find(mine);
 	const near = () => zones.filter(z => z.distance <= 22 || z.inside).sort((a,b) => Number(b.inside) - Number(a.inside) || a.distance - b.distance)[0];
@@ -126,43 +126,24 @@
 			const out=await r.json(); return out?.ok === true || out===true;
 		} catch (_) {return false;} finally {clearTimeout(timer);}
 	}
-	function refreshCards() {
-		const el=$('garage-models');
-		if (modelCards.size !== models.length || models.some(({id,label}, i) => modelCards.get(id)?.key !== i+'\0'+label)) {
-			const focused=document.activeElement?.dataset?.model;
-			modelCards=new Map();
-			el.replaceChildren();
-			for (const [idx,model] of models.entries()) {
-				const b=document.createElement('button'); b.type='button'; b.className='model'; b.dataset.model=model.id;
-				const numberTag=document.createElement('span'), title=document.createElement('b'), flag=document.createElement('span');
-				numberTag.className='model-no'; numberTag.textContent=String(idx+1).padStart(2,'0');
-				title.textContent=model.label; flag.className='model-flag';
-				b.append(numberTag,title,flag); el.append(b);
-				modelCards.set(model.id,{button:b,flag,key:idx+'\0'+model.label});
-			}
-			modelCards.get(focused)?.button.focus({preventScroll:true});
-		}
-		$('garage-total').textContent=String(models.length).padStart(2,'0');
-		for (const [id,{button,flag}] of modelCards) {
-			button.setAttribute('aria-pressed',String(previewModel===id));
-			flag.textContent=pending===id?'GUARDANDO…':selected===id?'✓ EQUIPADO':previewModel===id?'EN VISTA':'VER';
-		}
-	}
 	function drawGarageControls() {
-		refreshCards();
+		const index=models.findIndex(m=>m.id===previewModel);
+		$('garage-total').textContent=(index+1)+' / '+models.length;
 		const model=models.find(x=>x.id===previewModel);
-		const equipped=models.find(x=>x.id===selected);
 		const status=$('garage-preview-status'), label=$('garage-preview-model'), equip=$('garage-equip');
-		const fallback=$('garage-preview-fallback'), left=$('garage-previous'), right=$('garage-next');
+		const left=$('garage-previous'), right=$('garage-next');
 		if (label) label.textContent=model?.label??'Sin vehículo';
-		if (status) status.textContent=!model?'No hay vehículos disponibles.':previewStatus==='ready'?'Cámara del garaje lista.':previewStatus==='loading'?'Preparando el auto…':'Cámara del garaje no disponible. Aún puedes equipar el auto.';
-		if (fallback) show(fallback,!!model&&previewStatus==='unavailable');
+		if (status) status.textContent=!model?'No hay vehículos disponibles.':previewStatus==='ready'?'':previewStatus==='loading'?'Preparando el auto…':'No se pudo mostrar el auto. Puedes equiparlo igualmente.';
+		for (const id of ['garage-orbit-left','garage-orbit-right']) {
+			const button=$(id);
+			if (button) button.disabled=!model||previewStatus!=='ready';
+		}
 		if (equip) {
 			equip.disabled=!model||selected===previewModel||!!pending;
 			equip.textContent=pending?'Guardando…':model&&selected===previewModel?'Equipado':'Equipar auto';
 		}
 		for (const button of [left,right]) if (button) button.disabled=models.length < 2;
-		$('garage-feedback').textContent=garageNotice || (!model?'No hay autos habilitados.':pending?'Esperando confirmación…':equipped?'Equipado: '+equipped.label:'Elige un auto y presiona Equipar.');
+		$('garage-feedback').textContent=garageNotice || '';
 	}
 	function clearPreviewTimers() {
 		clearTimeout(previewDebounce); clearTimeout(previewTimeout);
@@ -184,7 +165,7 @@
 		if (!previewSupported) return;
 		previewDebounce=setTimeout(()=>{
 			if(!garageOpen||request!==previewRequest) return;
-			previewTimeout=setTimeout(()=>finishPreview(id,request,'unavailable'),7000);
+			previewTimeout=setTimeout(()=>finishPreview(id,request,'unavailable'),17000);
 			post('garagePreview',{id,request}).then(ok=>{if(!ok)finishPreview(id,request,'unavailable');});
 		},110);
 	}
@@ -209,7 +190,6 @@
 		if (models.length<2) return;
 		const model=models[(i+direction+models.length)%models.length];
 		browseModel(model.id);
-		modelCards.get(model.id)?.button.focus({preventScroll:true});
 	}
 	function renderGarage(m) {
 		const wasOpen=garageOpen, oldSelected=selected;
@@ -250,7 +230,7 @@
 			if (previewStatus!=='loading') clearTimeout(previewTimeout);
 		}
 		drawGarageControls();
-		if (!wasOpen) (modelCards.get(previewModel)?.button||$('garage-close')).focus({preventScroll:true});
+		if (!wasOpen) $('garage-next').focus({preventScroll:true});
 		resetZoneView();
 	}
 	let garageEscapeDown=false;
@@ -259,16 +239,26 @@
 		if(!await post('garageClose',{})&&garageOpen)$('garage-feedback').textContent='No se pudo cerrar. Pulsa Esc para reintentar.';
 		closing=false;
 	}
-	$('garage-models').addEventListener('click',e=>{const b=e.target.closest('[data-model]');if(b)browseModel(b.dataset.model);});
 	$('garage-close').addEventListener('click',closeGarage);
 	$('garage-equip')?.addEventListener('click',equipModel);
 	$('garage-previous')?.addEventListener('click',()=>browseAdjacent(-1));
 	$('garage-next')?.addEventListener('click',()=>browseAdjacent(1));
+	function orbit(direction) {
+		if (!garageOpen || !previewModel) return;
+		if (previewStatus==='ready') post('garageRotate',{direction});
+	}
+	$('garage-orbit-left')?.addEventListener('click',()=>orbit(-1));
+	$('garage-orbit-right')?.addEventListener('click',()=>orbit(1));
 	document.addEventListener('keydown',e=>{
 		if(!garageOpen)return;
 		// Keep NUI focus through this press: Windows still reports a held Escape to the game after WM_KEYDOWN.
 		if(e.key==='Escape'){e.preventDefault();if(!e.repeat)garageEscapeDown=true;return;}
 		if ((e.key==='Enter'||e.key===' ')&&e.repeat) {e.preventDefault();return;}
+		if (!e.ctrlKey&&!e.altKey&&!e.metaKey&&/^[qe]$/i.test(e.key)) {
+			e.preventDefault();
+			if (!e.repeat) orbit(e.key.toLowerCase()==='q'?-1:1);
+			return;
+		}
 		if (e.key==='ArrowLeft'||e.key==='ArrowRight') {
 			e.preventDefault();
 			if (!e.repeat) browseAdjacent(e.key==='ArrowLeft'?-1:1);

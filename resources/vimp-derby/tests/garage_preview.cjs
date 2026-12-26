@@ -1,7 +1,7 @@
 const fs=require('node:fs'), vm=require('node:vm'), assert=require('node:assert/strict');
 const real=fs.readFileSync(process.argv[2] ?? __dirname+'/../html/app.js','utf8');
 const code=real.slice(real.indexOf('let zones ='),real.indexOf('const same ='))+
-	real.slice(real.indexOf('function refreshCards()'),real.indexOf('function tickPower'));
+	real.slice(real.indexOf('function drawGarageControls()'),real.indexOf('function tickPower'));
 const models=[{id:'a',label:'Alpha'},{id:'b',label:'Bravo'},{id:'c',label:'Charlie'}], posts=[];
 const handlers={}, buttons=new Map(), nodes=new Map();
 function node() {
@@ -21,15 +21,17 @@ let rejected='';
 const context=vm.createContext(env);
 vm.runInContext(code+'\nthis.renderGarage=renderGarage;',context);
 const open=(values={})=>context.renderGarage({open:true,models,selected:'a',preview:'a',previewStatus:'ready',...values});
-const click=id=>$('garage-models').listeners.click({target:{closest:()=>({dataset:{model:id}})}});
 const activate=id=>$(id).listeners.click();
 const key=(type,value,repeat=false)=>handlers[type]({key:value,repeat,preventDefault(){}});
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 (async ()=>{
 	open();
+	key('keydown','q'); key('keydown','e',true); activate('garage-orbit-right');
+	assert.deepEqual(posts.map(p=>[p.route,p.body.direction]),[['garageRotate',-1],['garageRotate',1]]);
+	posts.length=0;
 	assert.equal($('garage-preview-model').textContent,'Alpha');
 	assert.equal($('garage-equip').disabled,true);
-	click('b'); click('b'); click('c');
+	activate('garage-next'); activate('garage-next');
 	assert.equal($('garage-preview-model').textContent,'Charlie');
 	assert.equal($('garage-preview-status').textContent,'Preparando el auto…');
 	assert.deepEqual(posts,[]);
@@ -41,7 +43,7 @@ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 	open({preview:'c',previewRequest:previewRequest-1});
 	assert.equal($('garage-preview-status').textContent,'Preparando el auto…');
 	open({preview:'c',previewRequest});
-	assert.equal($('garage-preview-status').textContent,'Cámara del garaje lista.');
+	assert.equal($('garage-preview-status').textContent,'');
 	activate('garage-equip'); activate('garage-equip');
 	assert.equal(posts.length,2);
 	assert.equal(posts[1].route,'garageSelect');
@@ -57,7 +59,7 @@ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 	key('keydown','ArrowRight'); await wait(135);
 	assert.equal($('garage-preview-model').textContent,'Bravo');
 	assert.equal(posts.length,3);
-	assert.equal($('garage-preview-fallback').shown,true);
+	assert.match($('garage-preview-status').textContent,/No se pudo mostrar/);
 	assert.equal($('garage-equip').disabled,false);
 	rejected='garageSelect';activate('garage-equip');await wait(0);
 	assert.match($('garage-feedback').textContent,/No se confirmó/);

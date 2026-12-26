@@ -319,44 +319,9 @@ local function samplePad(id, t)
 	return not optedOut[id] and t-prev.since >= dwell and enqueue(id,arenaId) or false
 end
 
--- A world-spawn trial is granted only by the server console, for one connected player.
--- Any additional player or round revokes it; the client also expires silent grants.
-local trialPlayer, trialUntil, trialNext
-RegisterCommand('ddshowroomtrial', function(src, args)
-	if src ~= 0 then return end
-	local cfg = (Config.Garage or {}).Showroom
-	local players = GetPlayers()
-	local listed = #players == 1 and positiveInteger(players[1])
-	local request = table.concat(args or {}, ' ')
-	local wants = positiveInteger(request)
-	if not wants and listed and request ~= '' and nameOf(listed):lower() == request:lower() then wants = listed end
-	if trialPlayer then TriggerClientEvent('derby:showroomTrial', trialPlayer, false) end
-	trialPlayer, trialUntil, trialNext = nil, nil, nil
-	if not (type(cfg) == 'table' and cfg.AllowWorldSpawnForTest == true
-		and phase == 'waiting' and not match and wants and listed == wants) then
-		log('showroom trial not started; needs the id of the only connected player and an idle Derby')
-		return
-	end
-	trialPlayer, trialUntil, trialNext = listed, now()+600000, 0
-	log('showroom trial enabled for one player (%d), max 10 minutes', listed)
-end, false)
-
-local function showroomTrial(players)
-	if not trialPlayer then return end
-	local t = now()
-	if phase ~= 'waiting' or match or t >= trialUntil or #players ~= 1 or positiveInteger(players[1]) ~= trialPlayer then
-		TriggerClientEvent('derby:showroomTrial',trialPlayer,false)
-		trialPlayer,trialUntil,trialNext=nil,nil,nil
-	elseif t >= trialNext then
-		trialNext=t+1000
-		TriggerClientEvent('derby:showroomTrial',trialPlayer,true)
-	end
-end
-
 local function pollPads()
 	local changed, seen = false,{}
 	local players = GetPlayers()
-	showroomTrial(players)
 	for _, v in ipairs(players) do
 		local id = positiveInteger(v)
 		if id then seen[id]=true; if samplePad(id,now()) then changed=true end end
@@ -425,7 +390,7 @@ local function snapshot()
 	if match then
 		s.matchId = match.id
 		local r = currentRadius()
-		s.arena = { id = match.arena.id, name = match.arena.name, x = match.arena.x, y = match.arena.y, radius = r,
+		s.arena = { id = match.arena.id, name = match.arena.name, x = match.arena.x, y = match.arena.y, z = match.arena.z, radius = r,
 			polygon = match.arena.polygon, scale = r / math.max(0.1, match.arena.radius) }
 		s.shrinking = match.goAt and (now() - match.goAt) / 1000 >= Config.ShrinkAfter or false
 		local alive, out = {}, {}
@@ -946,7 +911,6 @@ end)
 AddEventHandler('playerDropped', function()
 	local src = positiveInteger(source)
 	if not src then return end
-	if src == trialPlayer then trialPlayer,trialUntil,trialNext=nil,nil,nil end
 	local p = participant(src)
 	local wasQueued = dequeue(src)
 	optedOut[src], captures[src], padSample[src], profile[src], selectAt[src], garageListAt[src] = nil,nil,nil,nil,nil,nil

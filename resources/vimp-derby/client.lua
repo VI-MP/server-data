@@ -81,7 +81,7 @@ local function showGarage()
 		previewRequest = previewRequest, key = garageConfig().Key ~= false and (garageConfig().Key or 'J') or '' })
 end
 
--- The preview only uses the verified local showroom backend. Never create a playable/synced Derby car here.
+-- Preview cars are managed separately from the round and never receive a driver.
 local function showroom(method, ...)
 	if type(GarageShowroom) ~= 'table' then return nil end
 	return try(GarageShowroom[method], ...)
@@ -96,6 +96,11 @@ local function startPreview(model, request)
 	previewRequest = request
 	local config = garageConfig().Showroom
 	local anchor = type(config) == 'table' and config.Anchor
+	local zone = (state and state.garage) or garageConfig().Zone
+	if not anchor and zone then
+		-- Follow garage recalibration. Keep the car outside the pedestrian pad.
+		anchor = {x = zone.x - math.max(9.0, (zone.radius or 4.5) + 4.5), y = zone.y, z = zone.z, heading = 0}
+	end
 	local started = model and type(anchor) == 'table' and showroom('open', model.model, anchor) == true
 	previewStatus = started and 'loading' or 'unavailable'
 	if not started then showroom('close') end
@@ -320,7 +325,14 @@ local function deleteOwnedCar(record, moveDriver)
 	if not exists(veh) or not record.model then myCars[veh] = nil end
 end
 
+local function endGridShot(round)
+	if not round or not round.gridShot then return end
+	round.gridShot = nil
+	try(DerbyShowroomCamera.close)
+end
+
 local function deleteRoundCars(round, moveDriver)
+	endGridShot(round)
 	for _, record in pairs(myCars) do
 		if record.owner == round then deleteOwnedCar(record, moveDriver) end
 	end
@@ -454,6 +466,10 @@ RegisterNetEvent('derby:prepare', function(data)
 		if Config.LockDoors then try(SetVehicleDoorsLocked, veh, 4) end
 		finishMovement(job)
 		round.phase = 'frozen'
+		-- Only film the seated driver's real car, never a spare network vehicle.
+		if Config.GridCamera ~= false and DerbyShowroomCamera and not try(IsNuiFocused) then
+			round.gridShot = try(DerbyShowroomCamera.open, veh, true) == true
+		end
 		TriggerServerEvent('derby:ready', data.matchId)
 		hud({ type = 'personal', mode = 'ready', arena = data.arena.name })
 
@@ -468,6 +484,17 @@ RegisterNetEvent('derby:prepare', function(data)
 end)
 
 RegisterNetEvent('derby:countdown', function(matchId, seconds)
+	local round = cur
+	if round and round.matchId == matchId and round.gridShot and finite(seconds) then
+		-- The server announces the countdown once, not on every second.
+		if seconds <= 2 then endGridShot(round)
+		else
+			CreateThread(function()
+				Wait(math.floor((seconds - 2) * 1000))
+				if cur == round then endGridShot(round) end
+			end)
+		end
+	end
 	hud({ type = 'countdown', seconds = seconds, playing = cur ~= nil and cur.matchId == matchId and cur.alive })
 end)
 
@@ -727,6 +754,7 @@ end)
 RegisterNetEvent('derby:go', function(matchId)
 	if not cur or cur.matchId ~= matchId or not cur.alive or cur.phase ~= 'frozen' then return end
 	local round = cur
+	endGridShot(cur)
 	cur.phase = 'running'
 	showPower()
 	updateProtection()
@@ -752,6 +780,7 @@ RegisterNetEvent('derby:eliminated', function(matchId, reason, place, reasonCode
 	local round = cur
 	local job = startMovement()
 	if reasonCode == 'wrecked' and exists(round.veh) then explodeMyCar(round.veh) end
+	endGridShot(round)
 	round.alive, round.reported, round.phase = false, true, 'eliminated'
 	showPower()
 	hud({ type = 'personal', mode = 'eliminated', reason = reason, place = place })
@@ -765,6 +794,7 @@ RegisterNetEvent('derby:cleanup', function(matchId)
 	if not cur or cur.matchId ~= matchId or cur.phase == 'over' then return end
 	local round = cur
 	local wasAlive = round.alive
+	endGridShot(round)
 	round.phase = 'over'
 	showPower()
 	-- Preserve a return already in flight. Otherwise replace the eliminated/prepare job, so only this one moves.

@@ -23,6 +23,8 @@ jobs:
           lua5.4 tests/spectate_spec.lua
       - name: Test the voice HUD's place
         run: lua5.4 tests/voice_hud_spec.lua
+      - name: Test the chat's client script
+        run: lua5.4 tests/chat_client_spec.lua
       - name: Test synctest
         run: |
           for file in resources/synctest/*.lua; do luac5.4 -p "$file" || exit 1; done

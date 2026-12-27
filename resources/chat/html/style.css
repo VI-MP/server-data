@@ -1,0 +1,88 @@
+/* The look of the chat. Sizes are pixels of a 1920x1080 screen: --u is one of them in the window's own size, with the
+   player's interface size applied. The colours are the player's theme when they have one (app.js sets them). */
+@font-face { font-family: Barlow; font-weight: 600; src: url(fonts/BarlowCondensed-SemiBold.ttf); }
+@font-face { font-family: Barlow; font-weight: 700; src: url(fonts/BarlowCondensed-Bold.ttf); }
+@font-face { font-family: Barlow; font-weight: 800; src: url(fonts/BarlowCondensed-ExtraBold.ttf); }
+:root {
+  --night0: #0b0914; --night2: #1c1730; --flamingo: #ff4f8b; --sunset: #ff9a4d; --aqua: #27d3c3; --sun: #ffd166;
+  --sand: #fff3e4; --mist: #a99fc2; --mist2: #6f668c; --ok: #3ee0a1; --warn: #ffc247; --danger: #ff5a3c;
+  --scale: 1; --lift: 0; --u: calc(100vh / 1080 * var(--scale));
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+body { font: 600 calc(18 * var(--u)) / 1.2 "Segoe UI", system-ui, sans-serif; color: var(--sand); user-select: none; }
+
+/* Above VI:MP's connection badge; --lift: the game's minimap is up, bottom left. */
+#chat {
+  position: absolute; left: calc(24 * var(--u)); bottom: calc((84 + var(--lift)) * var(--u)); width: calc(660 * var(--u));
+  display: flex; flex-direction: column; align-items: flex-start; transition: bottom .15s linear;
+}
+
+/* ---- the lines ---- */
+#lines { width: 100%; display: flex; flex-direction: column; align-items: flex-start; }
+.line { width: 100%; margin-bottom: calc(2 * var(--u)); transition: opacity 1s linear; }
+.line.gone { opacity: 0; }
+.row { display: table; max-width: 100%; }
+/* One plate behind each row of a long line: the background follows the text (box-decoration-break). */
+.text {
+  -webkit-box-decoration-break: clone; box-decoration-break: clone; overflow-wrap: anywhere;
+  padding: calc(1.5 * var(--u)) calc(14 * var(--u)) calc(1.5 * var(--u)) calc(12 * var(--u));
+  background: linear-gradient(var(--edge), var(--edge)) 0 0 / calc(3 * var(--u)) 100% no-repeat, color-mix(in srgb, var(--night0) 58%, transparent);
+  line-height: calc(27 * var(--u));
+}
+.stamp { font-size: calc(15 * var(--u)); color: var(--mist2); margin-right: calc(10 * var(--u)); display: none; }
+.typing .stamp { display: inline; }
+.name { font: 800 calc(21 * var(--u)) / 1 Barlow, sans-serif; letter-spacing: .015em; color: var(--edge); margin-right: calc(8 * var(--u)); text-shadow: 0 calc(1 * var(--u)) calc(2 * var(--u)) rgb(0 0 0 / .6); }
+.tag {
+  display: inline-block; font: 800 calc(14 * var(--u)) / calc(18 * var(--u)) Barlow, sans-serif; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--night0); background: var(--edge); padding: 0 calc(10 * var(--u)); margin-right: calc(8 * var(--u)); vertical-align: calc(1 * var(--u));
+  clip-path: polygon(calc(3.8 * var(--u)) 0, 100% 0, calc(100% - 3.8 * var(--u)) 100%, 0 100%);
+}
+.system { --edge: var(--mist2); }
+.system .body { color: var(--mist); }
+.me .body { color: var(--sun); }
+.picked .row { display: block; width: 100%; background: var(--night2); position: relative; }
+.picked .text { background: linear-gradient(var(--flamingo), var(--flamingo)) 0 0 / calc(4 * var(--u)) 100% no-repeat; }
+.picked .row::after { content: "CTRL+C COPY"; position: absolute; right: calc(10 * var(--u)); top: calc(7 * var(--u)); font: 700 calc(13 * var(--u)) / 1 Barlow, sans-serif; letter-spacing: .1em; color: var(--flamingo); }
+.tip { font: 700 calc(13 * var(--u)) / calc(20 * var(--u)) Barlow, sans-serif; letter-spacing: .1em; color: var(--mist2); padding-left: calc(4 * var(--u)); }
+#newer {
+  font: 700 calc(14 * var(--u)) / calc(22 * var(--u)) Barlow, sans-serif; letter-spacing: .1em; color: var(--night0); background: var(--sun);
+  padding: 0 calc(12 * var(--u)); margin: calc(4 * var(--u)) 0 calc(2 * var(--u));
+  clip-path: polygon(calc(4.7 * var(--u)) 0, 100% 0, calc(100% - 4.7 * var(--u)) 100%, 0 100%);
+}
+
+/* ---- the commands that fit what is typed ---- */
+#hints {
+  width: 86%; padding: calc(5 * var(--u)) 0; margin-top: calc(6 * var(--u)); border-left: calc(3 * var(--u)) solid var(--aqua);
+  background: color-mix(in srgb, var(--night0) 88%, transparent); font: 600 calc(17 * var(--u)) / calc(30 * var(--u)) Barlow, sans-serif; letter-spacing: .015em;
+  display: grid; grid-template-columns: max-content 1fr max-content;
+}
+.hint { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; height: calc(30 * var(--u)); padding: 0 calc(12 * var(--u)) 0 calc(9 * var(--u)); column-gap: calc(12 * var(--u)); }
+.hint.on { background: var(--night2); box-shadow: calc(-3 * var(--u)) 0 var(--flamingo); }
+.hint b { font-weight: 800; font-size: calc(19 * var(--u)); color: var(--aqua); }
+.hint.server b { color: var(--sunset); }
+.hint span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--mist); }
+.hint i { font-style: normal; color: var(--sand); margin-right: calc(12 * var(--u)); }
+.hint em { font: 700 calc(13 * var(--u)) / calc(30 * var(--u)) Barlow, sans-serif; letter-spacing: .1em; color: var(--mist2); }
+.more { grid-column: 1 / -1; padding-left: calc(9 * var(--u)); font-size: calc(14 * var(--u)); line-height: calc(24 * var(--u)); letter-spacing: .1em; color: var(--mist2); }
+
+/* ---- the entry line ---- */
+#bar {
+  position: relative; width: 100%; height: calc(42 * var(--u)); margin: calc(10 * var(--u)) 0 0; padding: 0 calc(19 * var(--u)) 0 calc(8 * var(--u));
+  display: flex; align-items: center; gap: calc(12 * var(--u)); --kind: var(--flamingo);
+}
+#bar.cmd { --kind: var(--aqua); }
+#bar::before { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--night0) 90%, transparent); clip-path: polygon(0 0, 100% 0, calc(100% - 9 * var(--u)) 100%, 0 100%); }
+/* The brand's stripe: 5, 2 and 1 parts. */
+#bar::after {
+  content: ""; position: absolute; left: 0; top: 100%; width: 42%; height: calc(3 * var(--u)); transform: skewX(-12deg);
+  background: linear-gradient(90deg, var(--flamingo) 62%, transparent 62% 63%, var(--sunset) 63% 87%, transparent 87% 88%, var(--aqua) 88%);
+}
+#chip { flex: none; height: calc(30 * var(--u)); padding: 0 calc(14 * var(--u)); background: var(--kind); color: var(--night0); clip-path: polygon(calc(6.4 * var(--u)) 0, 100% 0, calc(100% - 6.4 * var(--u)) 100%, 0 100%); }
+#chip b { font: 800 calc(15 * var(--u)) / calc(30 * var(--u)) Barlow, sans-serif; letter-spacing: .1em; }
+#entry { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--sand); font: inherit; caret-color: var(--kind); user-select: text; }
+#entry::selection { background: color-mix(in srgb, var(--aqua) 42%, transparent); color: var(--sand); }
+#note { flex: none; font: 600 calc(14 * var(--u)) / 1 Barlow, sans-serif; letter-spacing: .1em; color: var(--mist2); }
+#note.near { color: var(--warn); }
+#note.flash { color: var(--ok); font-weight: 800; }

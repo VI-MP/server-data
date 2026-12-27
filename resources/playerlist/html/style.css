@@ -1,0 +1,42 @@
+/* The look of the player list. --u is one pixel of a 1920x1080 screen in the window's own size, with the player's
+   interface size applied. The colours are the player's theme when they have one (app.js sets them). */
+@font-face { font-family: Barlow; font-weight: 600; src: url(fonts/BarlowCondensed-SemiBold.ttf); }
+@font-face { font-family: Barlow; font-weight: 700; src: url(fonts/BarlowCondensed-Bold.ttf); }
+@font-face { font-family: Barlow; font-weight: 900; font-style: italic; src: url(fonts/BarlowCondensed-BlackItalic.ttf); }
+:root {
+  --night0: #0b0914; --flamingo: #ff4f8b; --sunset: #ff9a4d; --aqua: #27d3c3; --sun: #ffd166; --sand: #fff3e4;
+  --mist: #a99fc2; --mist2: #6f668c; --ok: #3ee0a1; --warn: #ffc247; --danger: #ff5a3c;
+  --scale: 1; --u: calc(100vh / 1080 * var(--scale));
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+body { font: 600 calc(20 * var(--u)) / 1 Barlow, sans-serif; color: var(--sand); user-select: none; }
+
+#list { position: absolute; top: calc(40 * var(--u)); right: calc(24 * var(--u)); width: calc(430 * var(--u)); padding-bottom: calc(8 * var(--u)); background: color-mix(in srgb, var(--night0) 78%, transparent); }
+#stripe { display: flex; gap: calc(3 * var(--u)); height: calc(4 * var(--u)); }
+#stripe i { flex: 5; background: var(--flamingo); transform: skewX(-12deg); }
+#stripe i:nth-child(2) { flex: 2; background: var(--sunset); }
+#stripe i:nth-child(3) { flex: 1; background: var(--aqua); }
+header { display: flex; align-items: center; gap: calc(8 * var(--u)); height: calc(46 * var(--u)); padding: 0 calc(14 * var(--u)); }
+h1 { flex: 1; margin: 0; font: italic 900 calc(26 * var(--u)) / 1 Barlow, sans-serif; }
+#summary { font-size: calc(16 * var(--u)); letter-spacing: .08em; text-transform: uppercase; color: var(--mist); }
+kbd { font: 700 calc(15 * var(--u)) / calc(19 * var(--u)) Barlow, sans-serif; letter-spacing: .06em; padding: 0 calc(5 * var(--u)); background: var(--mist); color: var(--night0); }
+#rows:empty::after { content: "Nobody near yet"; display: block; padding: calc(4 * var(--u)) calc(14 * var(--u)) calc(9 * var(--u)); font-size: calc(18 * var(--u)); color: var(--mist); }
+.row { display: flex; align-items: center; height: calc(31 * var(--u)); padding: 0 calc(14 * var(--u)); }
+.row:nth-child(even) { background: rgb(255 255 255 / .04); }
+.dot { flex: none; width: calc(8 * var(--u)); height: calc(8 * var(--u)); margin-right: calc(16 * var(--u)); background: var(--state); transform: skewX(-12deg); }
+.name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }
+.me .name { color: var(--sun); } .down .name { color: var(--danger); } .away .name { color: var(--mist); }
+.state { flex: none; margin-left: calc(10 * var(--u)); font: 700 calc(14 * var(--u)) / 1 Barlow, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--word); }
+.health { flex: none; width: calc(62 * var(--u)); height: calc(4 * var(--u)); margin-left: calc(10 * var(--u)); }
+.health.on { background: rgb(255 255 255 / .18); }
+.health i { display: block; height: 100%; background: var(--bar); }
+.far { flex: none; width: calc(58 * var(--u)); text-align: right; font-size: calc(17 * var(--u)); letter-spacing: .02em; color: var(--mist); }
+footer { padding: calc(8 * var(--u)) calc(14 * var(--u)) 0; font-size: calc(15 * var(--u)); letter-spacing: .08em; color: var(--mist2); }
+
+/* Who talks: three bars instead of the dot. In steps, so it draws 8 times a second and only while somebody talks. */
+.talking .dot { width: calc(12 * var(--u)); height: calc(14 * var(--u)); margin-right: calc(12 * var(--u)); background: none; transform: none; display: flex; gap: calc(1.5 * var(--u)); align-items: center; }
+.talking .dot::before, .talking .dot::after, .talking .dot i { content: ""; flex: 1; height: 100%; background: var(--aqua); animation: talk .5s steps(4) infinite alternate; }
+.talking .dot i { animation-delay: -.25s; } .talking .dot::after { animation-delay: -.375s; }
+@keyframes talk { from { transform: scaleY(.3); } to { transform: scaleY(1); } }
